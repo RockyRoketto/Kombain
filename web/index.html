@@ -1495,9 +1495,19 @@ __CSS__
         <div class="qr-info" id="qrInfo"></div>
         <div class="qr-check" id="qrCheck" role="status"></div>
         <div class="qr-warn" id="qrWarn"></div>
+        <div class="qr-ai-row hide" id="qrAiRow">
+          <button type="button" class="btn sm" id="qrAiFix" data-i18n="qr.aiFix" data-i18n-title="qr.aiFixT"></button>
+          <span class="note" id="qrAiFixSt"></span>
+        </div>
+        <div class="qr-tiles hide" id="qrAiTiles"></div>
       </section>
 
       <div class="col one qr-col" id="qrCol">
+        <section class="card cl-blk top qr-modecard" id="qrModeCard">
+          <h3 class="cl-cap"><span data-i18n="qr.bMode"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.modeQ"></span></button></h3>
+          <div class="cl-seg qr-mode" id="qrMode"><button type="button" data-v="plain" data-i18n="qr.mode.plain"></button><button type="button" data-v="pic" data-i18n="qr.mode.pic"></button><button type="button" data-v="ai" data-i18n="qr.mode.ai"></button></div>
+        </section>
+
         <section class="card cl-blk top" id="qrContent">
           <h3 class="cl-cap"><span data-i18n="qr.bContent"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.contentQ"></span></button></h3>
           <div class="cl-seg qr-kinds" id="qrKind">
@@ -1508,6 +1518,38 @@ __CSS__
           <div class="qr-batch hide" id="qrBatchBox">
             <div class="qr-bhead"><span class="note" id="qrBatchCnt"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" id="qrBatchQ"></span></button><button type="button" class="btn sm" id="qrBatchFile" data-i18n="qr.batchFile"></button></div>
             <textarea id="qrList" rows="5" spellcheck="false"></textarea>
+          </div>
+        </section>
+
+        <section class="card cl-blk top hide" id="qrPicCard">
+          <h3 class="cl-cap"><span data-i18n="qr.bPic"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.picQ"></span></button></h3>
+          <div class="cl-row qr-picsrc">
+            <div class="qr-picthumb" id="qrPicThumb"></div>
+            <div class="qr-picbtns">
+              <button type="button" class="btn sm" id="qrPicOpen" data-i18n="qr.picOpen"></button>
+              <button type="button" class="btn sm" id="qrPicGal" data-i18n="qr.picGal"></button>
+            </div>
+          </div>
+          <div class="cl-row qr-picgen"><input type="text" id="qrPicPrompt" maxlength="400" data-i18n-ph="qr.picPromptPh" spellcheck="false"><button type="button" class="btn sm" id="qrPicGen" data-i18n="qr.picGen"></button></div>
+          <div class="note qr-picst hide" id="qrPicGenSt"></div>
+          <div class="cl-row qr-rng"><span data-i18n="qr.htDot"></span><input type="range" class="vol" id="qrHtDot" data-origin="45" data-fill="left" min="25" max="70" step="1"><output id="qrHtDotV"></output><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.htDotQ"></span></button></div>
+          <div class="cl-row qr-rng"><span data-i18n="qr.htHalo"></span><input type="range" class="vol" id="qrHtHalo" data-origin="50" data-fill="left" min="0" max="100" step="5"><output id="qrHtHaloV"></output><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.htHaloQ"></span></button></div>
+          <div class="cl-row qr-htcol">
+            <span class="qr-lbl" data-i18n="qr.htCol"></span>
+            <div class="cl-seg" id="qrHtCol"><button type="button" data-v="pic" data-i18n="qr.htColPic"></button><button type="button" data-v="own" data-i18n="qr.htColOwn"></button></div>
+            <button type="button" class="cp-sw qr-sws" id="qrHtDark" data-i18n-aria="qr.htDark" data-i18n-title="qr.htDark"></button>
+            <button type="button" class="cp-sw qr-sws" id="qrHtLight" data-i18n-aria="qr.htLight" data-i18n-title="qr.htLight"></button>
+          </div>
+        </section>
+
+        <section class="card cl-blk top hide" id="qrAiCard">
+          <h3 class="cl-cap"><span data-i18n="qr.bAi"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.aiQ"></span></button></h3>
+          <div class="qr-ainone hide" id="qrAiNone"><span class="note" data-i18n="qr.aiNone"></span><button type="button" class="btn sm" id="qrAiToGen" data-i18n="qr.aiToGen"></button></div>
+          <div class="qr-aiset" id="qrAiSet">
+            <textarea id="qrAiPrompt" rows="3" maxlength="1000" data-i18n-ph="qr.aiPh" spellcheck="false"></textarea>
+            <div class="cl-row qr-aimodel"><select id="qrAiModel" data-i18n-title="qr.aiModel"></select><span class="qr-lbl" data-i18n="qr.aiN"></span><div class="cl-seg" id="qrAiN"><button type="button" data-v="4">4</button><button type="button" data-v="6">6</button><button type="button" data-v="8">8</button></div></div>
+            <div class="cl-row qr-rng"><span data-i18n="qr.aiStr"></span><input type="range" class="vol" id="qrAiStr" data-origin="60" data-fill="left" min="30" max="90" step="5"><output id="qrAiStrV"></output><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.aiStrQ"></span></button></div>
+            <div class="qr-go qr-aigo"><span class="note" id="qrAiProg"></span><button type="button" class="btn primary" id="qrAiGo" data-i18n="qr.aiGo"></button></div>
           </div>
         </section>
 
@@ -1580,6 +1622,7 @@ __CSS__
       </div>
       <input type="file" id="qrLogoFile" accept=".png,.svg,.jpg,.jpeg,.webp,image/png,image/svg+xml,image/jpeg,image/webp" class="hide">
       <input type="file" id="qrListFile" accept=".csv,.txt,text/csv,text/plain" class="hide">
+      <input type="file" id="qrPicFile" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="hide">
     </div>
     <!-- «PDF», web/js/pdf.js и pdf.go -->
     <div class="ut-pane hide" id="pdfView">
@@ -2476,7 +2519,7 @@ __CSS__
         <section class="gn-lb-sec">
           <h4 class="gn-cap" data-i18n="gg.send"></h4>
           <div class="gn-lb-row" id="gnLbSend">
-            <button type="button" class="btn sm" data-to="conv" data-i18n="tab.conv"></button><button type="button" class="btn sm" data-to="mont" data-i18n="tab.mont"></button><button type="button" class="btn sm" data-to="banner" data-i18n="ut.tBanner"></button><button type="button" class="btn sm" data-to="bmake" data-i18n="ut.tBm"></button><button type="button" class="btn sm" data-to="color" data-i18n="tab.color"></button>
+            <button type="button" class="btn sm" data-to="conv" data-i18n="tab.conv"></button><button type="button" class="btn sm" data-to="mont" data-i18n="tab.mont"></button><button type="button" class="btn sm" data-to="banner" data-i18n="ut.tBanner"></button><button type="button" class="btn sm" data-to="bmake" data-i18n="ut.tBm"></button><button type="button" class="btn sm" data-to="color" data-i18n="tab.color"></button><button type="button" class="btn sm" data-to="qr" data-i18n="ut.tQr"></button>
           </div>
         </section>
       </div>

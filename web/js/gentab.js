@@ -523,7 +523,7 @@ async function gnPoll() {
   if (tab !== 'gen') return;
   const r = await api('gen-state');
   if (!r.error) {
-    gn.tasks = r.tasks || [];
+    gn.tasks = (r.tasks || []).filter(x => !x.req || x.req.dest !== 'qr');   // варианты «QR-кодов» (qrpic.js) — не задачи этой вкладки
     gn.hw = r.hw; gn.model = r.model; gn.gpu = r.gpu;
     gnHistPush(r.hw);
     if (!gn.tasks.some(x => x.id === gn.view)) gn.view = gn.tasks.length ? gn.tasks[gn.tasks.length - 1].id : 0;

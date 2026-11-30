@@ -60,6 +60,7 @@ const TOURS = {
     {id: 'gv.out', sel: '#gnLbOut', kind: 'base'},
     {id: 'gv.save', sel: '#gnLbSave', kind: 'base'},
     {id: 'gv.send', sel: '#gnLbSend', kind: 'base'},
+    {id: 'gv.qr', sel: '#gnLbSend [data-to="qr"]', kind: 'new'},
   ],
   util: [   // общий для всех инструментов «Утилит»: рамка на видимом элементе выбранного инструмента
     {id: 'ut.tools', sel: '#utTools', kind: 'base'},
@@ -68,6 +69,7 @@ const TOURS = {
     {id: 'ut.cmp', sel: ['#bgList .cmpb:not(.ce-go)', '#upList .cmpb'], kind: 'base'},
     {id: 'ut.fix', sel: '#bgEdit', kind: 'base'},
     {id: 'ut.qr', sel: '#utTools [data-tool="qr"]', kind: 'new'},
+    {id: 'ut.qrMode', sel: '#qrMode', kind: 'new'},   // тут, а не в туре qr: у тура инструмента не больше 4 шагов
   ],
   // туры инструментов «Утилит» (UT_TOUR): идут сразу после непросмотренного общего тура util, одной лентой
   fav: [

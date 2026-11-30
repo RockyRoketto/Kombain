@@ -90,6 +90,7 @@ Image, QR code and PDF tools you would otherwise hunt for across different websi
 - **Banners** and **Banner builder:** one picture is placed on all 14 templates inside its safe zone, with a background element, shadow and glow.
 - **Favicons:** a full website set from one icon, with `site.webmanifest` and a ready `head.html`.
 - **QR codes:** a link, text, Wi-Fi, contact, email, call, SMS, place or event. Colors and gradients, dot and eye shapes, a logo, a frame with a caption; the app checks that the code reads. Batches from a list or CSV, PNG, SVG, JPG and WebP.
+- **QR over a picture:** the code as dots over your own picture (from disk, the generator gallery or a prompt), or a picture the AI paints right over the code: the app makes several variants, shows the readable ones first and can repair an unreadable one.
 - **Batch images:** size, format, metadata removal and a watermark for a whole pile.
 - **PDF:** images to PDF, compress to a target size, merge and split, repair, watermark, page numbers, AES-256 password.
 

@@ -29,6 +29,11 @@ const QR_EYE_I = ['square', 'round', 'circle', 'diamond', 'drop'];
 const QR_STYLE0 = {dot: 'square', dotC: '#000000', eyeO: 'square', eyeI: 'square', eyeOC: '#000000', eyeIC: '#000000', eyeSame: true,
   bg: '#ffffff', bgClear: false, quiet: 4, frame: 'none', frameText: '', frameC: '#000000', frameTC: '#ffffff',
   logoSize: 20, logoPad: 'square', logoPadC: '#ffffff'};
+// вид «Картинка» (полутон, qrpic.js): точка — доля клетки в %, подложка — сила ореола в %, цвета от картинки или свои
+const QR_HT0 = {dot: 45, halo: 50, col: 'pic', dark: '#141414', light: '#ffffff'};
+// вид «Нейросеть»: промт, модель (id из gen-info), сила в % (0,6 по умолчанию), сколько вариантов
+const QR_AI0 = {prompt: '', model: '', str: 60, n: 4};
+const QR_MODES = ['plain', 'pic', 'ai'], QR_PIC_KEY = 'k9000.qrPic';
 const qrLin = (a, b, p = [0, 0, 1, 1]) => ({g: 'lin', stops: [{at: 0, c: a}, {at: 1, c: b}], p});
 const qrRad = (a, b) => ({g: 'rad', stops: [{at: 0, c: a}, {at: 1, c: b}], p: [.5, .5, 1, .5]});
 // готовые стили: всё, чего нет, берётся из QR_STYLE0; у каждого точки заметно темнее фона
@@ -47,6 +52,7 @@ const QR_PRESETS = [
 
 const qr = {
   kind: 'url', f: {url: ''}, batch: false, list: '', st: {...QR_STYLE0}, logo: '', fmt: 'png', size: 1024, ecc: 'auto', dir: '',
+  mode: 'plain', ht: {...QR_HT0}, pic: '', picPrompt: '', ai: {...QR_AI0}, vars: [], vSel: -1, aiTask: 0, aiText: '', aiGeo: null, models: null, picTask: 0,
   m: null, mKey: '', text: '', seq: 0, ck: null, ckSeq: 0, ckT: 0, saveT: 0, busy: false, stop: false, imgs: new Map(), sample: null,
 };
 
@@ -64,12 +70,32 @@ function qrLoad() {
     if (Number.isFinite(o.size)) qr.size = Math.min(Math.max(Math.round(o.size), 64), 8192);
     if (['auto', 'L', 'M', 'Q', 'H'].includes(o.ecc)) qr.ecc = o.ecc;
     if (typeof o.dir === 'string') qr.dir = o.dir;
+    if (QR_MODES.includes(o.mode)) qr.mode = o.mode;
+    qr.ht = qrHtOk(o.ht);
+    if (typeof o.picPrompt === 'string') qr.picPrompt = o.picPrompt.slice(0, 400);
+    if (o.ai && typeof o.ai === 'object') {
+      if (typeof o.ai.prompt === 'string') qr.ai.prompt = o.ai.prompt.slice(0, 1000);
+      if (typeof o.ai.model === 'string') qr.ai.model = o.ai.model;
+      if (Number.isFinite(o.ai.str)) qr.ai.str = Math.min(Math.max(Math.round(o.ai.str / 5) * 5, 30), 90);
+      if ([4, 6, 8].includes(o.ai.n)) qr.ai.n = o.ai.n;
+    }
+    const pic = storeGet(QR_PIC_KEY);
+    if (typeof pic === 'string' && pic.startsWith('data:image/')) qr.pic = pic;
   } catch (e) {}
+}
+function qrHtOk(s) {
+  const o = {...QR_HT0};
+  if (!s || typeof s !== 'object') return o;
+  if (Number.isFinite(s.dot)) o.dot = Math.min(Math.max(Math.round(s.dot), 25), 70);
+  if (Number.isFinite(s.halo)) o.halo = Math.min(Math.max(Math.round(s.halo), 0), 100);
+  if (['pic', 'own'].includes(s.col)) o.col = s.col;
+  o.dark = cpValid(s.dark, o.dark, false); o.light = cpValid(s.light, o.light, false);
+  return o;
 }
 function qrSave() {
   clearTimeout(qr.saveT);
   qr.saveT = setTimeout(() => storeSet(QR_KEY, JSON.stringify({kind: qr.kind, f: qr.f, batch: qr.batch, list: qr.list, st: qr.st,
-    logo: qr.logo, fmt: qr.fmt, size: qr.size, ecc: qr.ecc, dir: qr.dir})), 300);
+    logo: qr.logo, fmt: qr.fmt, size: qr.size, ecc: qr.ecc, dir: qr.dir, mode: qr.mode, ht: qr.ht, picPrompt: qr.picPrompt, ai: qr.ai})), 300);
 }
 // стиль из хранилища или из «Моих стилей»: чужое и битое заменяется значением по умолчанию
 function qrStyleOk(s) {
@@ -88,7 +114,11 @@ function qrStyleOk(s) {
 }
 const qrStyles = () => { try { return (JSON.parse(storeGet(QR_STYLES_KEY)) || []).map(qrStyleOk).slice(0, QR_STYLES_N); } catch (e) { return []; } };
 const qrLogos = () => { try { return (JSON.parse(storeGet(QR_LOGOS_KEY)) || []).filter(s => typeof s === 'string' && s.startsWith('data:image/')).slice(0, QR_LOGOS_N); } catch (e) { return []; } };
-const qrEccOf = () => qr.ecc === 'auto' ? (qr.logo ? 'H' : 'M') : qr.ecc;
+// логотип только у обычного кода; пакета у «Нейросети» нет (одна картинка — один код)
+const qrLogoOn = () => qr.mode === 'plain' && !!qr.logo;
+const qrBatchOn = () => qr.batch && qr.mode !== 'ai';
+// картинка и нейросеть съедают часть модулей: запас по умолчанию H
+const qrEccOf = () => qr.ecc === 'auto' ? (qrLogoOn() || qr.mode !== 'plain' ? 'H' : 'M') : qr.ecc;
 
 // ---------- содержимое ----------
 const qrEsc = s => String(s).replace(/([\\;,:"])/g, '\\$1');                                  // Wi-Fi
@@ -297,8 +327,10 @@ function qrPlatePath(lg, pad) {
   if (pad === 'round') return qrRR(lg.px, lg.py, lg.ps, lg.ps, Array(4).fill(lg.ps * .22));
   return qrRect(lg.px, lg.py, lg.ps, lg.ps);
 }
-// всё, что надо нарисовать: слои с путями и заливками (в модулях; tr — сдвиг слоя)
-function qrScene(M, st, logo) {
+// всё, что надо нарисовать: слои с путями и заливками (в модулях; tr — сдвиг слоя).
+// pic — вид «Картинка»: {src, ht}; вместо точек и «глаз» полутон поверх картинки (S.pic, qrpic.js), рамка та же.
+function qrScene(M, st, logo, pic) {
+  if (pic) logo = false;
   const n = M.size, L = qrLayout(n, st, logo), dark = qrDarkFn(M, L);
   const eyeOC = st.eyeSame ? st.dotC : st.eyeOC, eyeIC = st.eyeSame ? st.dotC : st.eyeIC;
   const eo = qrEyes(n).map(([x, y, k]) => qrEyeOuter(st.eyeO, x, y, k)).join('');
@@ -310,9 +342,12 @@ function qrScene(M, st, logo) {
     push(qrRR(0, 0, L.w, L.h, Array(4).fill(L.bw * 2.2)), st.frameC, [L.w, L.h], all);
     if (!st.bgClear) push(qrRR(L.cx, L.cy, L.W, L.W, Array(4).fill(L.bw * 1.2)), st.bg, [L.W, L.W], all);
   } else if (!st.bgClear) push(qrRect(0, 0, L.w, L.h), st.bg, [L.w, L.h], all);
-  push(qrDotsPath(n, st.dot, dark), st.dotC, [n, n], code);
-  push(eo, eyeOC, [n, n], code, 'evenodd');
-  push(ei, eyeIC, [n, n], code);
+  if (pic) S.pic = {src: pic.src || '', ht: pic.ht, x: L.cx, y: L.cy, s: L.W, q: L.q, n, rows: M.rows, ver: M.version};
+  else {
+    push(qrDotsPath(n, st.dot, dark), st.dotC, [n, n], code);
+    push(eo, eyeOC, [n, n], code, 'evenodd');
+    push(ei, eyeIC, [n, n], code);
+  }
   if (L.logo && st.logoPad !== 'none') push(qrPlatePath(L.logo, st.logoPad), st.logoPadC, [n, n], code);
   if (L.logo) S.logo = {x: L.ox + L.logo.x, y: L.oy + L.logo.y, s: L.logo.s};
   if (L.fr !== 'none') {
@@ -342,6 +377,7 @@ function qrPaint(g, S, k, logoImg) {
     g.fill(new Path2D(l.d), l.rule || 'nonzero');
     g.restore();
   }
+  if (S.pic) qrHtPaint(g, S.pic, k);
   if (S.logo && logoImg && logoImg.naturalWidth) {
     const {x, y, s} = S.logo, r = logoImg.naturalWidth / logoImg.naturalHeight;
     const w = r >= 1 ? s : s * r, h = r >= 1 ? s / r : s;
@@ -388,6 +424,7 @@ function qrSvg(S, side, logoSrc) {
     const tr = l.tr[0] || l.tr[1] ? ` transform="translate(${qrN(l.tr[0])} ${qrN(l.tr[1])})"` : '';
     body.push(`<path${tr} ${fill}${l.rule ? ' fill-rule="evenodd"' : ''} d="${l.d}"/>`);
   });
+  if (S.pic) body.push(qrHtSvg(S.pic, defs));
   if (S.logo && logoSrc) body.push(`<image x="${qrN(S.logo.x)}" y="${qrN(S.logo.y)}" width="${qrN(S.logo.s)}" height="${qrN(S.logo.s)}" preserveAspectRatio="xMidYMid meet" href="${logoSrc}"/>`);
   if (S.text) {
     const c = cpParse(S.text.c) || {r: 0, g: 0, b: 0, a: 1};
@@ -462,6 +499,7 @@ function qrLum(c) {
 const qrCols = v => cpGrad(v) ? v.stops.map(s => s.c) : [v];
 const qrRatio = (a, b) => { const x = qrLum(a), y = qrLum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
 function qrWarnings(st) {
+  if (qr.mode === 'pic') return qrHtWarnings();
   const W = [], bg = st.bgClear ? ['#ffffff'] : qrCols(st.bg);
   const avg = cs => cs.reduce((s, c) => s + qrLum(c), 0) / cs.length;
   // прозрачный фон со светлыми точками: одна понятная подсказка вместо списка «слабый контраст»
@@ -486,16 +524,21 @@ function qrWarnings(st) {
 }
 
 // ---------- превью и проверка ----------
-const qrCur = () => qr.batch ? (qrRows()[0] || {f: {}}).f : qr.f;
+const qrCur = () => qrBatchOn() ? (qrRows()[0] || {f: {}}).f : qr.f;
+// вид «Картинка»: что передать в qrScene
+const qrPicOpt = () => qr.mode === 'pic' ? {src: qr.pic, ht: {...qr.ht}} : null;
+const qrSceneOf = M => qrScene(M, qr.st, qrLogoOn(), qrPicOpt());
 async function qrRender() {
   const seq = ++qr.seq, text = qrPayload(qr.kind, qrCur()), ecc = qrEccOf();
   const cv = $('qrCv'), g = cv.getContext('2d');
   qrBatchInfo();
+  qr.ck = null;
   if (!text) {
     qr.m = null; qr.text = '';
     g.clearRect(0, 0, cv.width, cv.height);
     $('qrPv').classList.add('empty');
-    $('qrInfo').textContent = t(qr.batch ? 'qr.emptyBatch' : 'qr.empty');
+    $('qrInfo').textContent = t(qrBatchOn() ? 'qr.emptyBatch' : 'qr.empty');
+    qrAiShow();
     qrCheckShow(null); qrWarnShow([]); qrButtons();
     return;
   }
@@ -510,7 +553,10 @@ async function qrRender() {
     return;
   }
   qr.m = M; qr.text = text;
-  const S = qrScene(M, qr.st, !!qr.logo), L = S.L, k = QR_PV / Math.max(L.w, L.h);
+  if (qr.mode === 'ai') { qrAiRender(seq); return; }   // свой показ: выбранный вариант или основа (qrpic.js)
+  qrAiShow();
+  if (qr.mode === 'pic' && qr.pic) qrImg(qr.pic);   // загрузка картинки сама перерисует превью
+  const S = qrSceneOf(M), L = S.L, k = QR_PV / Math.max(L.w, L.h);
   cv.width = Math.round(L.w * k); cv.height = Math.round(L.h * k);
   g.clearRect(0, 0, cv.width, cv.height);
   qrPaint(g, S, k, qrImg(qr.logo));
@@ -525,15 +571,18 @@ async function qrRender() {
 // проверка того, что уйдёт в файл: та же сцена в размере выгрузки (не больше 1200 точек)
 async function qrCheckOf(S, text, logoSrc) {
   const im = logoSrc ? await qrImgReady(logoSrc) : null;
+  if (S.pic && S.pic.src) await qrImgReady(S.pic.src);
   const cv = qrCanvas(S, Math.min(qr.size, QR_CHECK_MAX), im, qr.fmt === 'jpg');
   const png = await qrB64(await qrBlob(cv, 'png'));
   return api('qr-check', {png, want: text});
 }
 async function qrCheckRun(seq) {
   if (seq !== qr.seq || !qr.m) return;
-  const r = await qrCheckOf(qrScene(qr.m, qr.st, !!qr.logo), qr.text, qr.logo);
+  const r = await qrCheckOf(qrSceneOf(qr.m), qr.text, qrLogoOn() ? qr.logo : '');
   if (seq !== qr.seq) return;
-  qrCheckShow(r && !r.error ? r : null);
+  qr.ck = r && !r.error ? r : null;
+  qrCheckShow(qr.ck);
+  qrButtons();
 }
 function qrCheckShow(r) {
   const el = $('qrCheck');
@@ -549,12 +598,13 @@ function qrWarnShow(list) {
   if ($('qrWarn').innerHTML !== h) $('qrWarn').innerHTML = h;
 }
 function qrButtons() {
-  const n = qr.batch ? qrRows().filter(r => qrPayload(qr.kind, r.f)).length : 0;
-  $('qrSave').disabled = qr.busy ? false : qr.batch ? !n : !qr.m;
-  $('qrCopy').disabled = qr.busy || !qr.m;
-  $('qrCopy').classList.toggle('hide', qr.batch);
-  $('qrSave').textContent = qr.busy ? t('qr.stop') : qr.batch ? t('qr.saveAll', {n}) : t('qr.save');
-  $('qrDirRow').classList.toggle('hide', !qr.batch);
+  const batch = qrBatchOn(), n = batch ? qrRows().filter(r => qrPayload(qr.kind, r.f)).length : 0;
+  const ready = qr.mode === 'ai' ? !!qrAiCur() : !!qr.m;
+  $('qrSave').disabled = qr.busy ? false : batch ? !n : !ready;
+  $('qrCopy').disabled = qr.busy || !ready;
+  $('qrCopy').classList.toggle('hide', batch);
+  $('qrSave').textContent = qr.busy ? t('qr.stop') : batch ? t('qr.saveAll', {n}) : t('qr.save');
+  $('qrDirRow').classList.toggle('hide', !batch);
 }
 let qrRenderT = 0;
 function qrChanged() { qrSave(); clearTimeout(qrRenderT); qrRenderT = setTimeout(qrRender, 60); qrSync(); }
@@ -573,7 +623,7 @@ function qrFieldsDraw() {
     const type = kind === 'datetime-local' ? kind : 'text', mode = kind === 'tel' || kind === 'email' ? ` inputmode="${kind}"` : '';
     return `<label class="qr-fl${wide}">${lb}<input type="${type}"${mode} data-k="${k}" value="${val}"${ph} spellcheck="false"></label>`;
   }).join('');
-  box.classList.toggle('off', qr.batch);
+  box.classList.toggle('off', qrBatchOn());
 }
 $('qrFields').addEventListener('input', e => {
   const k = e.target.dataset.k; if (!k) return;
@@ -583,7 +633,7 @@ $('qrFields').addEventListener('input', e => {
 $('qrFields').addEventListener('change', e => { if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox') e.target.dispatchEvent(new Event('input', {bubbles: true})); });
 
 function qrBatchInfo() {
-  if (!qr.batch) return;
+  if (!qrBatchOn()) return;
   const rows = qrRows(), ok = rows.filter(r => qrPayload(qr.kind, r.f)).length;
   $('qrBatchCnt').textContent = rows.length ? t('qr.batchCnt', {n: ok, all: rows.length}) : t('qr.batchNone');
 }
@@ -645,17 +695,18 @@ function qrSync() {
   $('qrFrameSet').classList.toggle('off', st.frame === 'none');
   $('qrFrameTextColor').classList.toggle('hide', st.frame === 'under');
   $('qrBatch').checked = qr.batch;
-  $('qrBatchBox').classList.toggle('hide', !qr.batch);
-  $('qrFields').classList.toggle('off', qr.batch);
+  $('qrBatchBox').classList.toggle('hide', !qrBatchOn());
+  $('qrFields').classList.toggle('off', qrBatchOn());
   if (document.activeElement !== $('qrList')) $('qrList').value = qr.list;
   if (document.activeElement !== $('qrSize')) $('qrSize').value = qr.size;
   $('qrEcc').value = qr.ecc;
   if (document.activeElement !== $('qrDir')) $('qrDir').value = qr.dir;
-  plDir('qrDirLine', qr.batch ? qr.dir : '');
+  plDir('qrDirLine', qrBatchOn() ? qr.dir : '');
   const mine = qrStyles();
   $('qrPresets').querySelectorAll('[data-pre]').forEach(b => b.classList.toggle('on', qrSameSt({...QR_STYLE0, ...QR_PRESETS[+b.dataset.pre][1]}, st)));
   $('qrPresets').querySelectorAll('[data-mine]').forEach(b => b.classList.toggle('on', !!mine[+b.dataset.mine] && qrSameSt(mine[+b.dataset.mine], st)));
   $('qrStyleSave').disabled = mine.some(s => qrSameSt(s, st)) || QR_PRESETS.some(([, p]) => qrSameSt({...QR_STYLE0, ...p}, st));
+  qrModeSync();
   qrButtons();
 }
 
@@ -740,11 +791,12 @@ $('qrLogos').addEventListener('click', e => {
   qrLogosDraw();
 });
 $('qrLogoFile').addEventListener('change', async () => { const f = $('qrLogoFile').files[0]; $('qrLogoFile').value = ''; await qrTakeLogo(f); qrLogosDraw(); });
-// на поле бросили картинку — логотип, таблицу или текстовый файл — пакет
+// на поле бросили картинку — логотип (у «Картинки» — сама картинка), таблицу или текстовый файл — пакет
 async function qrDrop(e) {
   const f = e.dataTransfer.files[0];
   if (!f) return;
   if (/\.(csv|txt)$/i.test(f.name)) { await qrTakeList(f); return; }
+  if (qr.mode !== 'plain' && /\.(png|jpe?g|webp)$/i.test(f.name)) { await qrPicTake(f); return; }
   if (/\.(png|jpe?g|webp|svg)$/i.test(f.name)) { await qrTakeLogo(f); qrLogosDraw(); return; }
   say('warn', t('drop.notSuitableTitle'), t('qr.dropBad'));
 }
@@ -752,16 +804,29 @@ async function qrDrop(e) {
 // ---------- выгрузка ----------
 // файл кода: {ext, data}; data — base64 (PNG, JPG, WebP) или текст SVG
 async function qrFile(S, text) {
-  if (qr.fmt === 'svg') return {ext: 'svg', data: qrSvg(S, qr.size, qr.logo)};
-  const im = qr.logo ? await qrImgReady(qr.logo) : null;
+  if (S.pic && S.pic.src) await qrImgReady(S.pic.src);
+  const logo = qrLogoOn() ? qr.logo : '';
+  if (qr.fmt === 'svg') return {ext: 'svg', data: qrSvg(S, qr.size, logo)};
+  const im = logo ? await qrImgReady(logo) : null;
   const cv = qrCanvas(S, qr.size, im, qr.fmt === 'jpg');
   return {ext: qr.fmt, data: await qrB64(await qrBlob(cv, qr.fmt))};
 }
 // имя файла: из подписи пакета или главного поля, Go уберёт лишнее
 const qrNameOf = (f, name) => String(name || f[QR_MAIN[qr.kind]] || qrPayload(qr.kind, f) || 'qr').slice(0, 120);
+// «Не читается» молча не сохраняем: спросить
+const qrBadOk = async ck => !ck || ck.level !== 'bad' || await askYes(t('qr.badAsk'), t('qr.badSave'));
 async function qrSaveOne() {
-  if (!qr.m) return;
-  const S = qrScene(qr.m, qr.st, !!qr.logo), file = await qrFile(S, qr.text);
+  let file;
+  if (qr.mode === 'ai') {
+    const v = qrAiCur();
+    if (!v || !await qrBadOk(v.ck)) return;
+    file = await qrAiFile(v);
+  } else {
+    if (!qr.m) return;
+    if (qr.mode === 'pic' && !await qrBadOk(qr.ck)) return;
+    file = await qrFile(qrSceneOf(qr.m), qr.text);
+  }
+  if (!file) return;
   const r = await api('qr-save', {ext: file.ext, name: qrNameOf(qr.f), data: file.data});
   if (r.error) { say('err', t('qr.saveErr'), r.error); return; }
   if (!r.path) return;   // передумали
@@ -785,8 +850,8 @@ async function qrSaveAll() {
       const text = qrPayload(qr.kind, row.f), name = qrNameOf(row.f, row.name);
       const M = await qrMatrix(text, ecc);
       if (M.error) { errs.push(esc(name) + ': ' + esc(M.error)); continue; }
-      const S = qrScene(M, qr.st, !!qr.logo);
-      const ck = await qrCheckOf(S, text, qr.logo);
+      const S = qrSceneOf(M);
+      const ck = await qrCheckOf(S, text, qrLogoOn() ? qr.logo : '');
       if (!ck || ck.level !== 'ok') bad.push(esc(name) + (ck && ck.level === 'limit' ? ' — ' + esc(t('qr.ck.limit')) : ''));
       const file = await qrFile(S, text);
       const r = await api('qr-file', {dir: qr.dir, ext: file.ext, name, data: file.data});
@@ -801,24 +866,21 @@ async function qrSaveAll() {
     text: bad.length ? esc(t('qr.batchBad', {n: bad.length})) : '', list: [...errs, ...bad].slice(0, 12), ttl: errs.length || bad.length ? 0 : 7000,
     actions: done ? [{t: t('btn.openFolder'), primary: true, keep: true, fn: async () => { const x = await api('open-dir', {path: dir}); if (x.error) say('warn', t('folder.title'), x.error); }}] : []});
 }
-$('qrSave').addEventListener('click', () => { if (qr.busy) { qr.stop = true; return; } if (qr.batch) qrSaveAll(); else qrSaveOne(); });
+$('qrSave').addEventListener('click', () => { if (qr.busy) { qr.stop = true; return; } if (qrBatchOn()) qrSaveAll(); else qrSaveOne(); });
 $('qrCopy').addEventListener('click', async () => {
-  if (!qr.m) return;
-  const S = qrScene(qr.m, qr.st, !!qr.logo), im = qr.logo ? await qrImgReady(qr.logo) : null;
-  const png = await qrB64(await qrBlob(qrCanvas(S, Math.min(qr.size, 2048), im, false), 'png'));
-  const r = await api('qr-copy', {png});
+  let cv;
+  if (qr.mode === 'ai') {
+    const v = qrAiCur(); if (!v) return;
+    cv = await qrAiCanvas(v, Math.min(qr.size, 2048), false);
+  } else {
+    if (!qr.m) return;
+    const S = qrSceneOf(qr.m), im = qrLogoOn() ? await qrImgReady(qr.logo) : null;
+    if (S.pic && S.pic.src) await qrImgReady(S.pic.src);
+    cv = qrCanvas(S, Math.min(qr.size, 2048), im, false);
+  }
+  if (!cv) return;
+  const r = await api('qr-copy', {png: await qrB64(await qrBlob(cv, 'png'))});
   if (r.error) say('err', t('qr.copyErr'), r.error);
   else toast({type: 'ok', title: t('qr.copied'), ttl: 2000});
 });
-
-// ---------- запуск ----------
-qrLoad();
-qrShapesDraw();
-qrFieldsDraw();
-qrBatchHelp();
-qrLogosDraw();
-qrPresetsDraw();
-qrSync();
-qrRender();
-// смена языка в настройках: всё, что собирает код (поля, значки, плитки, подписи под кодом)
-function qrRelang() { qrShapesDraw(); qrFieldsDraw(); qrBatchHelp(); qrLogosDraw(); qrPresetsDraw(); qrSync(); qrRender(); }
+// запуск — в конце qrpic.js (там виды «Картинка» и «Нейросеть», их константы нужны уже первому показу)

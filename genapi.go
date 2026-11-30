@@ -33,7 +33,7 @@ func genQueueGet() *genQueue {
 			m, _ := in.model(id)
 			return aiModelSet(in, id, genLowVRAMFor(hwVRAMTotal(), m))
 		}
-		genQ = newGenQueue(genEng, resolve, genSave(aiGalleryDir), aiGPU)
+		genQ = newGenQueue(genEng, resolve, genSaveFor(genSave(aiGalleryDir), qrTmpSave), aiGPU)
 		ctx, cancel := context.WithCancel(context.Background())
 		genCancel = cancel
 		go genQ.Run(ctx)
@@ -138,6 +138,7 @@ type genAddReq struct {
 	Expanded    string   `json:"expanded,omitempty"`    // промт от помощника (пишется при «Создать», правится под картинкой); пусто — модель получает запрос как есть
 	Variants    []string `json:"variants,omitempty"`    // при 2–4 картинках у каждой свой промт от помощника; Expanded — первый из них
 	Refs        []GenRef `json:"refs,omitempty"`        // референсы (genref.go): «Основа» рисуется поверх, остальное уже в промте помощника
+	Dest        string   `json:"dest,omitempty"`        // qrAIDest — варианты «QR-кодов» (qrai.go): во временную папку, не в галерею; ставит только qr-ai
 }
 
 // genVariant: промт и запрос i-й картинки задачи. Готовая картинка запоминает только свой промт.
@@ -199,6 +200,7 @@ func (s *Server) genRoutes(mux *http.ServeMux) {
 	s.imgBatchRoutes(mux)
 	s.upRoutes(mux)
 	s.qrRoutes(mux)
+	s.qrAIRoutes(mux)
 	s.bmkRoutes(mux)
 	mux.HandleFunc("/api/gen-info", s.api(func(w http.ResponseWriter, r *http.Request) {
 		engine := fileExists(newSDServer().exe)
@@ -220,6 +222,8 @@ func (s *Server) genRoutes(mux *http.ServeMux) {
 		}
 		json.NewDecoder(r.Body).Decode(&in)
 		body := in.genAddReq
+		// метку QR ставит только qr-ai (qrai.go): обычный запрос всегда кладёт картинку в галерею
+		body.Dest = ""
 		if body.Inpaint != (in.Mask != "") || body.Inpaint && body.Init == "" { // повтор без маски не должен стать вариацией
 			writeJSON(w, map[string]any{"error": tr("inp.bad")})
 			return
