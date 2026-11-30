@@ -434,8 +434,9 @@ for (const id of ['bmTarget', 'bmTarget2']) $(id).addEventListener('click', e =>
 });
 let bmKMark = false;   // ползунок и число: один шаг отмены на всё движение
 $('bmK').addEventListener('input', () => {
+  const k = +$('bmK').value / 100;   // до bmMark: он перерисовывает панель и вернул бы ползунок назад
   if (!bmKMark) { bmMark(); bmKMark = true; }
-  bmSet({k: +$('bmK').value / 100});
+  bmSet({k});
 });
 $('bmK').addEventListener('change', () => { bmKMark = false; });
 $('bmKn').addEventListener('input', () => {

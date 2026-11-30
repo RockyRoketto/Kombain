@@ -410,8 +410,9 @@ bmFxOnCards('click', e => {
   }
 });
 ['Sh', 'Gl'].forEach(w => $(`bm${w}On`).addEventListener('change', e => {
+  const on = e.target.checked;   // до bmMark: он перерисовывает панель и вернул бы тумблер назад
   bmMark();
-  bmFxOf(bmFxObj)[w.toLowerCase()].on = e.target.checked;
+  bmFxOf(bmFxObj)[w.toLowerCase()].on = on;
   bmFxChanged();
 }));
 // сброс тени или свечения выбранного объекта: значения как в начале, включённость та же

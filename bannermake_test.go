@@ -273,6 +273,25 @@ func TestBmkObjSelect(t *testing.T) {
 	}
 }
 
+// bmMark перерисовывает панель (bmEditSync → bmFxSync), и тумблер или ползунок возвращается к старому значению:
+// новое надо прочитать из поля до вызова.
+func TestBmkReadBeforeMark(t *testing.T) {
+	for name, c := range map[string][2]string{
+		"bannerfx.js":   {"const on = e.target.checked;", "bmMark();\n  bmFxOf(bmFxObj)[w.toLowerCase()].on = on;"},
+		"bannermake.js": {"const k = +$('bmK').value / 100;", "if (!bmKMark) { bmMark(); bmKMark = true; }\n  bmSet({k});"},
+	} {
+		b, err := os.ReadFile(filepath.Join("web", "js", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := strings.ReplaceAll(string(b), "\r\n", "\n")
+		i, j := strings.Index(src, c[0]), strings.Index(src, c[1])
+		if i < 0 || j < 0 || i > j {
+			t.Errorf("%s: значение поля нужно прочитать до bmMark", name)
+		}
+	}
+}
+
 // Чистая логика нажатия (bmLpRule): тянуть можно только выбранный и только внутри его рамки; щелчок выбирает
 // верхний видимый объект в точке, если он не выбран. Таблица проверяется по тексту правила.
 func TestBmkPickRule(t *testing.T) {
