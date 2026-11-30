@@ -70,3 +70,7 @@ func pickColorSave(ext, name string) (string, error) {
 func pickScreenColor() (string, error) {
 	return "", errT("dlg.onlyWindows")
 }
+
+func pickQRSave(ext, name string) (string, error) {
+	return "", errT("dlg.onlyWindows")
+}

@@ -995,12 +995,14 @@ __CSS__
   <div class="main ut-main hide" id="utilView">
     <nav class="card cl-tools" id="utTools">
       <h2 data-i18n="ut.grpImg"></h2>
-      <button type="button" class="cl-tool" data-tool="util" data-i18n-title="ut.tFav"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/><rect x="5.5" y="11.5" width="4.5" height="4.5" rx="1"/></svg><span data-i18n="ut.tFav"></span></button>
-      <button type="button" class="cl-tool" data-tool="banner" data-i18n-title="ut.tBanner"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M3.5 17l5-4.5 3.5 3 3-2.5 5.5 4.5"/></svg><span data-i18n="ut.tBanner"></span></button>
-      <button type="button" class="cl-tool" data-tool="bmake" data-i18n-title="ut.tBm"><svg viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="7" rx="1.5"/><rect x="2.5" y="13.5" width="9" height="7" rx="1.5"/><rect x="14.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span data-i18n="ut.tBm"></span></button>
       <button type="button" class="cl-tool" data-tool="bgcut" data-i18n-title="ut.tBg"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M6.5 19c.6-3 2.7-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/></svg><span data-i18n="ut.tBg"></span></button>
       <button type="button" class="cl-tool" data-tool="upscale" data-i18n-title="ut.tUp"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="9" height="9" rx="1.5"/><path d="M12 12l8-8M14.5 4H20v5.5"/></svg><span data-i18n="ut.tUp"></span></button>
       <button type="button" class="cl-tool" data-tool="imgops" data-i18n-title="ut.tImg"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="13" height="13" rx="2"/><path d="M8 21h11a2 2 0 0 0 2-2V8"/><path d="M3 12l4-3.5 4 4 2-1.5 3 3"/></svg><span data-i18n="ut.tImg"></span></button>
+      <h2 data-i18n="ut.grpDesign"></h2>
+      <button type="button" class="cl-tool" data-tool="util" data-i18n-title="ut.tFav"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/><rect x="5.5" y="11.5" width="4.5" height="4.5" rx="1"/></svg><span data-i18n="ut.tFav"></span></button>
+      <button type="button" class="cl-tool" data-tool="banner" data-i18n-title="ut.tBanner"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M3.5 17l5-4.5 3.5 3 3-2.5 5.5 4.5"/></svg><span data-i18n="ut.tBanner"></span></button>
+      <button type="button" class="cl-tool" data-tool="bmake" data-i18n-title="ut.tBm"><svg viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="7" rx="1.5"/><rect x="2.5" y="13.5" width="9" height="7" rx="1.5"/><rect x="14.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span data-i18n="ut.tBm"></span></button>
+      <button type="button" class="cl-tool" data-tool="qr" data-i18n-title="ut.tQr"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 18.5v2M18.5 14h2"/></svg><span data-i18n="ut.tQr"></span></button>
       <h2 data-i18n="ut.grpDoc"></h2>
       <button type="button" class="cl-tool" data-tool="pdf" data-i18n-title="ut.tPdf"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15.5h6M9 19h3.5"/></svg><span data-i18n="ut.tPdf"></span></button>
     </nav>
@@ -1485,6 +1487,100 @@ __CSS__
       <input type="file" id="fvFile" accept=".png,.svg,.jpg,.jpeg,.webp,image/png,image/svg+xml,image/jpeg,image/webp" class="hide">
     </div>
 
+
+    <!-- «QR-коды», web/js/qr.js и qr.go: слева код и проверка, справа содержимое и оформление -->
+    <div class="ut-pane hide" id="qrView">
+      <section class="drop qr-stage" id="qrStage">
+        <div class="qr-pv" id="qrPv"><canvas id="qrCv" width="512" height="512"></canvas></div>
+        <div class="qr-info" id="qrInfo"></div>
+        <div class="qr-check" id="qrCheck" role="status"></div>
+        <div class="qr-warn" id="qrWarn"></div>
+      </section>
+
+      <div class="col one qr-col" id="qrCol">
+        <section class="card cl-blk top" id="qrContent">
+          <h3 class="cl-cap"><span data-i18n="qr.bContent"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.contentQ"></span></button></h3>
+          <div class="cl-seg qr-kinds" id="qrKind">
+            <button type="button" data-v="url" data-i18n="qr.k.url"></button><button type="button" data-v="text" data-i18n="qr.k.text"></button><button type="button" data-v="wifi" data-i18n="qr.k.wifi"></button><button type="button" data-v="vcard" data-i18n="qr.k.vcard"></button><button type="button" data-v="email" data-i18n="qr.k.email"></button><button type="button" data-v="tel" data-i18n="qr.k.tel"></button><button type="button" data-v="sms" data-i18n="qr.k.sms"></button><button type="button" data-v="geo" data-i18n="qr.k.geo"></button><button type="button" data-v="event" data-i18n="qr.k.event"></button>
+          </div>
+          <div class="qr-fields" id="qrFields"></div>
+          <label class="sw qr-bsw"><span data-i18n="qr.batch"></span><input type="checkbox" id="qrBatch"><i></i></label>
+          <div class="qr-batch hide" id="qrBatchBox">
+            <div class="qr-bhead"><span class="note" id="qrBatchCnt"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" id="qrBatchQ"></span></button><button type="button" class="btn sm" id="qrBatchFile" data-i18n="qr.batchFile"></button></div>
+            <textarea id="qrList" rows="5" spellcheck="false"></textarea>
+          </div>
+        </section>
+
+        <section class="card cl-blk top" id="qrStyleCard">
+          <h3 class="cl-cap"><span data-i18n="qr.bStyle"></span><button type="button" class="btn sm qr-savestyle" id="qrStyleSave" data-i18n="qr.styleSave"></button></h3>
+          <div class="qr-presets" id="qrPresets"></div>
+        </section>
+
+        <section class="card cl-blk" id="qrDotsCard">
+          <h3 class="cl-cap" data-i18n="qr.bDots"></h3>
+          <div class="qr-shapes" id="qrDot"></div>
+          <div class="cl-row"><button type="button" class="cp-sw cl-swl" id="qrDotColor" data-i18n-aria="qr.dotColor"></button><span class="note" data-i18n="qr.colorNote"></span></div>
+        </section>
+
+        <section class="card cl-blk" id="qrEyesCard">
+          <h3 class="cl-cap"><span data-i18n="qr.bEyes"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.eyesQ"></span></button></h3>
+          <div class="qr-shapes" id="qrEyeO"></div>
+          <div class="qr-shapes" id="qrEyeI"></div>
+          <div class="cl-row">
+            <button type="button" class="cp-sw cl-swl" id="qrEyeOColor" data-i18n-aria="qr.eyeOColor"></button>
+            <button type="button" class="cp-sw cl-swl" id="qrEyeIColor" data-i18n-aria="qr.eyeIColor"></button>
+            <label class="ck qr-ck"><input type="checkbox" id="qrEyeSame"><span data-i18n="qr.eyeSame"></span></label>
+          </div>
+        </section>
+
+        <section class="card cl-blk" id="qrBgCard">
+          <h3 class="cl-cap" data-i18n="qr.bBg"></h3>
+          <div class="cl-row">
+            <button type="button" class="cp-sw cl-swl" id="qrBgColor" data-i18n-aria="qr.bgColor"></button>
+            <label class="ck qr-ck"><input type="checkbox" id="qrBgClear"><span data-i18n="qr.bgClear"></span></label>
+          </div>
+          <div class="cl-row qr-rng"><span data-i18n="qr.quiet"></span><input type="range" class="vol" id="qrQuiet" data-origin="4" data-fill="left" min="0" max="8" step="1"><output id="qrQuietV"></output><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.quietQ"></span></button></div>
+        </section>
+
+        <section class="card cl-blk" id="qrLogoCard">
+          <h3 class="cl-cap" data-i18n="qr.bLogo"></h3>
+          <div class="qr-logos" id="qrLogos"></div>
+          <div class="qr-logo-set" id="qrLogoSet">
+            <div class="cl-row qr-rng"><span data-i18n="qr.logoSize"></span><input type="range" class="vol" id="qrLogoSize" data-origin="20" data-fill="left" min="10" max="30" step="1"><output id="qrLogoSizeV"></output></div>
+            <div class="cl-row"><div class="cl-seg" id="qrLogoPad"><button type="button" data-v="none" data-i18n="qr.pad.none"></button><button type="button" data-v="square" data-i18n="qr.pad.square"></button><button type="button" data-v="round" data-i18n="qr.pad.round"></button><button type="button" data-v="circle" data-i18n="qr.pad.circle"></button></div><button type="button" class="cp-sw qr-sws" id="qrLogoPadColor" data-i18n-aria="qr.padColor"></button></div>
+          </div>
+        </section>
+
+        <section class="card cl-blk" id="qrFrameCard">
+          <h3 class="cl-cap" data-i18n="qr.bFrame"></h3>
+          <div class="cl-seg" id="qrFrame"><button type="button" data-v="none" data-i18n="qr.fr.none"></button><button type="button" data-v="under" data-i18n="qr.fr.under"></button><button type="button" data-v="box" data-i18n="qr.fr.box"></button><button type="button" data-v="top" data-i18n="qr.fr.top"></button></div>
+          <div class="cl-row qr-frame-set" id="qrFrameSet">
+            <input type="text" id="qrFrameText" maxlength="40" data-i18n-ph="qr.frameTextPh">
+            <button type="button" class="cp-sw qr-sws" id="qrFrameColor" data-i18n-aria="qr.frameColor"></button>
+            <button type="button" class="cp-sw qr-sws" id="qrFrameTextColor" data-i18n-aria="qr.frameTextColor"></button>
+          </div>
+        </section>
+
+        <section class="card cl-blk top" id="qrOut">
+          <div class="cl-row qr-outrow">
+            <div class="cl-seg" id="qrFmt"><button type="button" data-v="png">PNG</button><button type="button" data-v="svg">SVG</button><button type="button" data-v="jpg">JPG</button><button type="button" data-v="webp">WebP</button></div>
+            <label class="qr-num"><input type="number" id="qrSize" min="64" max="8192" step="1" data-i18n-aria="qr.size"><i>px</i></label>
+            <select id="qrEcc" data-i18n-title="qr.eccTip"><option value="auto" data-i18n="qr.eccAuto"></option><option value="L">L · 7%</option><option value="M">M · 15%</option><option value="Q">Q · 25%</option><option value="H">H · 30%</option></select>
+            <button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.eccQ"></span></button>
+          </div>
+          <div class="qr-dirrow hide" id="qrDirRow">
+            <div class="rowf dirrow"><input type="text" id="qrDir" data-i18n-ph="out.noFolder" spellcheck="false"><button class="btn" id="qrDirPick" data-i18n="btn.pick"></button></div>
+            <div id="qrDirLine"></div>
+          </div>
+          <div class="qr-go">
+            <button type="button" class="btn" id="qrCopy" data-i18n="qr.copy"></button>
+            <button type="button" class="btn primary" id="qrSave" data-i18n="qr.save"></button>
+          </div>
+        </section>
+      </div>
+      <input type="file" id="qrLogoFile" accept=".png,.svg,.jpg,.jpeg,.webp,image/png,image/svg+xml,image/jpeg,image/webp" class="hide">
+      <input type="file" id="qrListFile" accept=".csv,.txt,text/csv,text/plain" class="hide">
+    </div>
     <!-- «PDF», web/js/pdf.js и pdf.go -->
     <div class="ut-pane hide" id="pdfView">
       <section class="drop" id="pdfDrop">

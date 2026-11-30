@@ -912,3 +912,15 @@ func showSaveDialog(owner uintptr, title, typeName, typePattern, ext string, nam
 	}
 	return nil, nil
 }
+
+// pickQRSave: куда сохранить QR-код; ext — png, svg, jpg или webp, name — имя, которое диалог предложит
+func pickQRSave(ext, name string) (string, error) {
+	typeName := map[string]string{"png": tr("dlg.pngFiles"), "svg": tr("dlg.svgFiles"), "jpg": tr("dlg.jpgFiles"), "webp": tr("dlg.webpFiles")}[ext]
+	p, err := ownerDialog(func(owner uintptr) ([]string, error) {
+		return showSaveDialog(owner, tr("dlg.saveQR"), typeName, "*."+ext, ext, name)
+	})
+	if err != nil || len(p) == 0 {
+		return "", err
+	}
+	return p[0], nil
+}

@@ -22,7 +22,7 @@ $('pickOut').onclick = () => dialog(async () => {
 // ---------- перетаскивание ----------
 let dragDepth = 0;
 let dropAim = null;   // куда на дорожках бросили: пути файлов приходят от программы позже
-const dropEl = () => $(ce.on ? 'ceStage' : tab === 'color' ? 'csPhView' : tab === 'util' ? 'fvDrop' : tab === 'banner' ? 'bDrop' : tab === 'pdf' ? 'pdfDrop' : tab === 'bgcut' ? 'bgDrop' : tab === 'imgops' ? 'imDrop' : tab === 'upscale' ? 'upDrop' : tab === 'bmake' ? 'bmDrop' : tab === 'play' ? 'plDrop' : tab === 'mont' ? 'mtDrop' : tab === 'gen' ? 'gnStage' : 'drop');
+const dropEl = () => $(ce.on ? 'ceStage' : tab === 'color' ? 'csPhView' : tab === 'util' ? 'fvDrop' : tab === 'banner' ? 'bDrop' : tab === 'pdf' ? 'pdfDrop' : tab === 'bgcut' ? 'bgDrop' : tab === 'imgops' ? 'imDrop' : tab === 'upscale' ? 'upDrop' : tab === 'bmake' ? 'bmDrop' : tab === 'qr' ? 'qrStage' : tab === 'play' ? 'plDrop' : tab === 'mont' ? 'mtDrop' : tab === 'gen' ? 'gnStage' : 'drop');
 const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; if (ce.on) dropEl().classList.add('over'); else if (tab === 'util') fvDropHover(e); else if (tab === 'color') csDragIn(); else dropEl().classList.add('over'); });
 window.addEventListener('dragover', e => {
@@ -54,6 +54,7 @@ window.addEventListener('drop', e => {
   if (tab === 'color') { csDrop(e); return; }   // на вкладку «Цвет» — картинка в «Из фото»
   if (tab === 'util') { fvDrop(e); return; }   // фавиконам нужен сам файл в окне, путь на диске не нужен
   if (tab === 'bmake') { bmDrop(e); return; }   // сборке баннеров тоже
+  if (tab === 'qr') { qrDrop(e); return; }   // QR-кодам тоже: картинка станет логотипом, таблица — пакетом
   if (tab === 'gen') {   // картинка с настройками внутри: вернуть их в поля (gengallery.js), нужен путь на диске
     if (gnRefDrop(e)) return;   // на блок «Референсы»: сама картинка, путь не нужен (genrefs.js)
     if (NATIVE_DROP) { try { window.chrome.webview.postMessageWithAdditionalObjects('konv:drop', e.dataTransfer.files); return; } catch (err) {} }

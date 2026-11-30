@@ -63,10 +63,11 @@ const TOURS = {
   ],
   util: [   // общий для всех инструментов «Утилит»: рамка на видимом элементе выбранного инструмента
     {id: 'ut.tools', sel: '#utTools', kind: 'base'},
-    {id: 'ut.drop', sel: ['#fvDrop', '#bDrop', '#bmDrop', '#bgDrop', '#upDrop', '#imDrop', '#pdfDrop'], kind: 'base'},
-    {id: 'ut.start', sel: ['#fvSave', '#bStart', '#bmStart', '#bgStart', '#upStart', '#imStart', '#pdfStart'], kind: 'base'},
+    {id: 'ut.drop', sel: ['#fvDrop', '#bDrop', '#bmDrop', '#bgDrop', '#upDrop', '#imDrop', '#pdfDrop', '#qrStage'], kind: 'base'},
+    {id: 'ut.start', sel: ['#fvSave', '#bStart', '#bmStart', '#bgStart', '#upStart', '#imStart', '#pdfStart', '#qrSave'], kind: 'base'},
     {id: 'ut.cmp', sel: ['#bgList .cmpb:not(.ce-go)', '#upList .cmpb'], kind: 'base'},
     {id: 'ut.fix', sel: '#bgEdit', kind: 'base'},
+    {id: 'ut.qr', sel: '#utTools [data-tool="qr"]', kind: 'new'},
   ],
   // туры инструментов «Утилит» (UT_TOUR): идут сразу после непросмотренного общего тура util, одной лентой
   fav: [
@@ -101,6 +102,12 @@ const TOURS = {
     {id: 'im.wm', sel: ['#imWmPick', '#imWmSet'], kind: 'base'},
     {id: 'im.out', sel: '#imOutMode', kind: 'base'},
   ],
+  qr: [
+    {id: 'qr.content', sel: '#qrContent', kind: 'base'},
+    {id: 'qr.style', sel: ['#qrStyleCard', '#qrDotsCard', '#qrEyesCard'], kind: 'base'},
+    {id: 'qr.check', sel: '#qrStage', kind: 'base'},
+    {id: 'qr.out', sel: '#qrOut', kind: 'base'},
+  ],
   pdf: [
     {id: 'pdf.op', sel: '#pdfOp', kind: 'base'},
     {id: 'pdf.par', sel: ['#pdfImgCard', '#pdfCompCard', '#pdfRasCard', '#pdfPgCard', '#pdfFixCard', '#pdfDecCard'], kind: 'base'},
@@ -109,7 +116,7 @@ const TOURS = {
   ],
 };
 // инструмент «Утилит» (значение `tab`) → его тур; у фавиконов `tab` = 'util', а тур 'util' — общий
-const UT_TOUR = {util: 'fav', banner: 'banner', bmake: 'bmake', pdf: 'pdf', bgcut: 'bgcut', upscale: 'upscale', imgops: 'imgops'};
+const UT_TOUR = {util: 'fav', banner: 'banner', bmake: 'bmake', qr: 'qr', pdf: 'pdf', bgcut: 'bgcut', upscale: 'upscale', imgops: 'imgops'};
 const UT_TOOLS = Object.keys(UT_TOUR);
 // вкладка шапки: у «Утилит» `tab` — выбранный инструмент
 const tourTab = () => UT_TOOLS.includes(tab) ? 'util' : tab;
@@ -373,10 +380,10 @@ window.addEventListener('keydown', e => {
 // ---------- настройки → «Обучение» и кнопка «Показать новое» в окне «Что нового» ----------
 // список туров: вкладки, под ними (sub) галерея и просмотр генератора и инструменты «Утилит»
 const LEARN_TABS = [['conv'], ['play'], ['mont'], ['color'], ['gen'], ['ggal', 1], ['gview', 1], ['util'],
-  ['fav', 1], ['banner', 1], ['bmake', 1], ['bgcut', 1], ['upscale', 1], ['imgops', 1], ['pdf', 1]];
+  ['fav', 1], ['banner', 1], ['bmake', 1], ['qr', 1], ['bgcut', 1], ['upscale', 1], ['imgops', 1], ['pdf', 1]];
 const LEARN_NAME = {conv: 'tab.conv', play: 'tab.play', mont: 'tab.mont', color: 'tab.color', gen: 'tab.gen', util: 'tab.util',
   ggal: 'gg.open', gview: 'learn.gview', fav: 'ut.tFav', banner: 'ut.tBanner', bmake: 'ut.tBm', bgcut: 'ut.tBg',
-  upscale: 'ut.tUp', imgops: 'ut.tImg', pdf: 'ut.tPdf'};
+  upscale: 'ut.tUp', imgops: 'ut.tImg', qr: 'ut.tQr', pdf: 'ut.tPdf'};
 const tourDone = id => (TOURS[id] || []).every(s => tourSeen(s.id));
 // туры с непросмотренными новинками; тур текущего места первым
 function tourNewTabs() {

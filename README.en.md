@@ -83,12 +83,13 @@ Gradients, palettes and everything you need to pick and check a color.
 
 ### Utilities
 
-Image and PDF tools you would otherwise hunt for across different websites.
+Image, QR code and PDF tools you would otherwise hunt for across different websites.
 
 - **Remove background** and **Upscale ×2 / ×4** with neural networks, transparency is kept.
 - **Cutout editor** in the spirit of Photoshop: marquee, magic wand, pen, eraser and restore brush, feathering and fringe removal. The original stays as it was.
 - **Banners** and **Banner builder:** one picture is placed on all 14 templates inside its safe zone, with a background element, shadow and glow.
 - **Favicons:** a full website set from one icon, with `site.webmanifest` and a ready `head.html`.
+- **QR codes:** a link, text, Wi-Fi, contact, email, call, SMS, place or event. Colors and gradients, dot and eye shapes, a logo, a frame with a caption; the app checks that the code reads. Batches from a list or CSV, PNG, SVG, JPG and WebP.
 - **Batch images:** size, format, metadata removal and a watermark for a whole pile.
 - **PDF:** images to PDF, compress to a target size, merge and split, repair, watermark, page numbers, AES-256 password.
 

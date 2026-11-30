@@ -2617,3 +2617,95 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
   .is-new{box-shadow:0 0 0 3px rgba(var(--acc-rgb),.22)}
   .tip-mark{opacity:1}
 }
+
+/* ---------- «QR-коды» в «Утилитах» (web/js/qr.js): слева код с проверкой, справа блоки .cl-blk ---------- */
+#qrView.ut-pane{grid-template-columns:minmax(0,1fr) clamp(360px,34vw,480px)}
+.qr-stage{border-style:solid;align-items:center;justify-content:center;gap:10px;overflow:hidden auto}
+.qr-pv{flex:0 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+.qr-pv canvas{display:block;max-width:min(100%,560px);max-height:min(62vh,560px);width:auto;height:auto;border-radius:6px;
+  background:var(--chk-img) 0 0/16px 16px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.qr-pv.empty canvas{visibility:hidden;height:0}
+.qr-info{font-size:12px;color:var(--dim);text-align:center}
+.qr-check{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:520px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);text-align:center}
+.qr-check:empty{display:none}
+.qr-check b{font-size:13.5px}
+.qr-check small{color:var(--tx2);font-size:12px;line-height:1.35}
+.qr-check.wait b{color:var(--dim);font-weight:500}
+.qr-check.ok{border-color:rgba(var(--ok-rgb,86,180,120),.5);background:rgba(var(--ok-rgb,86,180,120),.08)}
+.qr-check.ok b{color:var(--ok,#6fcf8f)}
+.qr-check.limit{border-color:rgba(var(--acc-rgb),.5);background:var(--accbg)}
+.qr-check.limit b{color:var(--acct2)}
+.qr-check.bad{border-color:rgba(var(--err-rgb),.5);background:rgba(var(--err-rgb),.08)}
+.qr-check.bad b{color:var(--err)}
+.qr-ckl{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:12px}
+.qr-ckl .y{color:var(--tx2)}
+.qr-ckl .n{color:var(--err)}
+.qr-warn{display:flex;flex-direction:column;gap:4px;max-width:520px;font-size:12px;line-height:1.35;color:var(--acct2)}
+.qr-warn:empty{display:none}
+.qr-warn div{padding:5px 10px;border-radius:8px;background:var(--accbg)}
+.qr-col>.card.cl-blk{gap:8px 10px}
+.qr-col .cl-cap .btn{margin-left:auto;text-transform:none;letter-spacing:0}
+.qr-col .cl-seg{flex-wrap:wrap;max-width:100%}
+.qr-fields{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.qr-fields.off{display:none}
+.qr-fl{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;color:var(--dim)}
+.qr-fl.wide,.qr-ck.wide{grid-column:1/-1}
+.qr-fl input,.qr-fl textarea,.qr-fl select{width:100%;box-sizing:border-box;min-width:0}
+.qr-fl textarea,#qrList{resize:vertical;font:inherit;font-size:13px}
+.qr-ck{font-size:12.5px}
+.qr-bsw{padding:6px 0 0}
+.qr-batch{display:flex;flex-direction:column;gap:6px}
+.qr-bhead{display:flex;align-items:center;gap:8px}
+.qr-bhead .note{margin:0;flex:1;min-width:0}
+.qr-bhead .cl-q{margin-left:0}
+#qrList{width:100%;box-sizing:border-box;min-height:96px;font-family:Consolas,monospace;font-size:12.5px}
+.qr-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.qr-pre{position:relative;aspect-ratio:1;padding:4px;border:1px solid var(--line2);border-radius:8px;background:var(--s2);cursor:pointer}
+.qr-pre img{display:block;width:100%;height:100%;border-radius:4px}
+.qr-pre:hover{border-color:var(--accs)}
+.qr-pre.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.qr-pre .x,.qr-lg .x{position:absolute;top:-6px;right:-6px;display:none;width:16px;height:16px;border-radius:50%;background:var(--s3);color:var(--tx2);
+  font-size:9px;font-style:normal;line-height:16px;text-align:center}
+.qr-pre:hover .x,.qr-lg:hover .x{display:block}
+.qr-pre .x:hover,.qr-lg .x:hover{color:var(--err)}
+.qr-shapes{display:flex;flex-wrap:wrap;gap:4px}
+.qr-shapes button{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--line2);border-radius:8px;background:var(--s2);color:var(--tx2);cursor:pointer}
+.qr-shapes button svg{width:22px;height:22px;fill:currentColor}
+.qr-shapes button:hover{color:var(--tx);border-color:var(--accs)}
+.qr-shapes button.on{color:var(--acct2);border-color:var(--acc);background:var(--accbg)}
+.qr-col .cl-row{display:flex;align-items:center;flex-wrap:wrap}
+.qr-col .cl-row .note{margin:0}
+.qr-rng{gap:8px;font-size:12.5px;color:var(--tx2)}
+.qr-rng input[type=range].vol{flex:1 1 90px;width:auto}
+.qr-rng output{min-width:34px;text-align:right;font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.qr-rng .cl-q{margin-left:0}
+.cp-sw.qr-sws{width:34px;height:28px;flex:none}
+.qr-logos{display:flex;flex-wrap:wrap;gap:6px}
+.qr-lg{position:relative;display:grid;place-items:center;width:42px;height:42px;padding:3px;border:1px solid var(--line2);border-radius:8px;
+  background:var(--chk-img) 0 0/8px 8px;cursor:pointer;color:var(--tx2)}
+.qr-lg.add,.qr-lg.none{background:var(--s2);font-size:16px}
+.qr-lg.add svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.qr-lg img{max-width:100%;max-height:100%;object-fit:contain}
+.qr-lg:hover{border-color:var(--accs)}
+.qr-lg.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.qr-logo-set{display:flex;flex-direction:column;gap:6px}
+.qr-logo-set.off,.qr-frame-set.off{display:none}
+.qr-frame-set{gap:6px}
+.qr-frame-set input[type=text]{flex:1 1 140px;min-width:0}
+.qr-outrow{gap:6px}
+.qr-num{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dim)}
+.qr-num i{font-style:normal}
+.qr-num input{width:68px}
+.qr-outrow select{max-width:130px}
+.qr-outrow .cl-q{margin-left:0}
+.qr-dirrow{display:flex;flex-direction:column;gap:4px}
+.qr-go{display:flex;gap:8px}
+.qr-go .btn.primary{flex:1}
+@media (max-width:1100px){
+  #qrView.ut-pane{grid-template-columns:minmax(0,1fr) 340px}
+  .qr-fields{grid-template-columns:1fr}
+}
+/* поля, которых нет в общем правиле input[type=text]: дата и время, многострочный текст — тот же вид */
+#qrView textarea,#qrView input[type=datetime-local]{background:var(--s2);color:var(--tx);border:1px solid var(--line2);border-radius:10px;
+  padding:7px 10px;font:inherit;outline:none;transition:.12s}
+#qrView textarea:focus{border-color:rgba(var(--acl-rgb),.6);box-shadow:0 0 0 3px rgba(var(--acl-rgb),.1)}

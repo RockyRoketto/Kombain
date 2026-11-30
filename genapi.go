@@ -198,6 +198,7 @@ func (s *Server) genRoutes(mux *http.ServeMux) {
 	s.cutRoutes(mux)
 	s.imgBatchRoutes(mux)
 	s.upRoutes(mux)
+	s.qrRoutes(mux)
 	s.bmkRoutes(mux)
 	mux.HandleFunc("/api/gen-info", s.api(func(w http.ResponseWriter, r *http.Request) {
 		engine := fileExists(newSDServer().exe)

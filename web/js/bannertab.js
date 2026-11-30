@@ -21,7 +21,7 @@ async function bCheckSizes(force) {
 // t — вид из списка у `tab`; баннеры, фавиконы и PDF живут во вкладке шапки «Утилиты» (data-t="util")
 function setTab(t) {
   tab = t;
-  const ut = tab === 'util' || tab === 'banner' || tab === 'bmake' || tab === 'pdf' || tab === 'bgcut' || tab === 'upscale' || tab === 'imgops';
+  const ut = tab === 'util' || tab === 'banner' || tab === 'bmake' || tab === 'pdf' || tab === 'bgcut' || tab === 'upscale' || tab === 'imgops' || tab === 'qr';
   if (ut) utl = tab;
   save();
   document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.t === (ut ? 'util' : tab)));
@@ -39,6 +39,7 @@ function setTab(t) {
   $('bmView').classList.toggle('hide', tab !== 'bmake');
   if (tab === 'bmake') bmShow();
   $('imView').classList.toggle('hide', tab !== 'imgops');
+  $('qrView').classList.toggle('hide', tab !== 'qr');
   $('colorView').classList.toggle('hide', tab !== 'color');
   document.body.classList.toggle('cl-on', tab === 'color');   // нижняя панель по ширине рабочего поля (style.css)
   $('genView').classList.toggle('hide', tab !== 'gen');
