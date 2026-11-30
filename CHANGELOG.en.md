@@ -3,6 +3,11 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 7.4
+
+- Banner builder: the shadow and glow toggles work again.
+- Banner builder: clicking the «Size» slider track changes the picture size again.
+
 ## 7.3
 
 - Learning: every tab has a short step-by-step tour that starts by itself on the first visit. Replay it in settings, under «Learning».
