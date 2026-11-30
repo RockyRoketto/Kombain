@@ -3,11 +3,12 @@ package main
 // Стиль «Спорт 3D»: наборы предметов по видам спорта. Задача — чтобы «футбольная композиция» без списка предметов
 // каждый раз выходила разной (другие предметы, другая расстановка, другой акцентный цвет), а не одной и той же,
 // и чтобы маленький помощник не выдумывал случайное. sportHint даёт помощнику строки «Group:», «Props:», «Arrangement:»,
-// «Colors:» (llmEnhance, только для стиля sport3d; правила про них в llmSystemObject).
+// «Colors:» (llmEnhance, только для стиля sport3d; правила про них в llmSystemGroup).
 
 import (
 	"math/rand"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -92,7 +93,7 @@ var sportKits = []sportKit{
 		"a blue water bottle",
 		"a red finish ribbon",
 		"a white sweatband"}},
-	{[]string{"бильярд", "billiard", "снукер"}, []string{
+	{[]string{"бильярд", "billiard", "снукер", "кий"}, []string{
 		"an empty flat equilateral triangle billiard rack frame lying flat",
 		"a wooden billiard cue",
 		"a plain black billiard ball",
@@ -144,6 +145,14 @@ var reSportMore = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(ещё|еще|что-т
 
 // sportOf: набор вида спорта, названного в запросе (первый подошедший по порядку sportKits)
 func sportOf(request string) sportKit {
+	if m := sportMatches(request); len(m) > 0 {
+		return m[0]
+	}
+	return sportGeneric
+}
+
+// sportMatches: все виды спорта, названные в запросе, по порядку sportKits
+func sportMatches(request string) (found []sportKit) {
 	low := strings.ToLower(request)
 	var words []string
 	for _, w := range regexp.MustCompile(`[^\p{L}\d-]+`).Split(low, -1) {
@@ -152,15 +161,13 @@ func sportOf(request string) sportKit {
 		}
 	}
 	for _, k := range sportKits {
-		for _, key := range k.keys {
-			for _, w := range words {
-				if strings.HasPrefix(w, key) {
-					return k
-				}
-			}
+		if slices.ContainsFunc(words, func(w string) bool {
+			return slices.ContainsFunc(k.keys, func(key string) bool { return strings.HasPrefix(w, key) })
+		}) {
+			found = append(found, k)
 		}
 	}
-	return sportGeneric
+	return found
 }
 
 // sportHint: строки для помощника, у каждой картинки пачки своя (rnd == nil — общий генератор).

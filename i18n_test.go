@@ -179,14 +179,11 @@ func TestNoStrayRussian(t *testing.T) {
 	}
 	allowed["`(?i)\\b(man|men|woman|women|person|people|boy|girl|child|kid|portrait|hand|hands|finger|fingers|face|he|she|his|her)\\b|муж|женщ|человек|люд|рук|палец|пальц|парен|девуш|дев[оч]|мальч|ребён|портрет|лиц`"] = true // genpresets.go: ищет людей в запросе пользователя
 	for name, f := range files {
-		if name == "i18n_strings.go" || name == "flagcolors.go" || name == "sportkit.go" { // flagcolors.go, sportkit.go: русские основы слов для поиска в запросе, пользователю не показываются
+		if name == "i18n_strings.go" || name == "flagcolors.go" || name == "sportkit.go" || name == "llmwords.go" { // русские слова для поиска в запросе и указаний модели-помощнику, пользователю не показываются
 			continue
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING && cyrillic.MatchString(lit.Value) && !allowed[lit.Value] {
-				if name == "llm.go" && strings.Contains(lit.Value, `"Group:", "Props:"`) {
-					return true // llmSystemObject: русские слова спорта (бутсы, щит, кий) — указание модели-помощнику, не текст для человека
-				}
 				t.Errorf("%s: текст мимо словаря: %s", fset.Position(lit.Pos()), lit.Value)
 			}
 			return true
