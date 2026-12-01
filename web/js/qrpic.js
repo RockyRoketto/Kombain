@@ -4,11 +4,12 @@
 // (qrFnMask); цвет точки от картинки под ней (темнее или светлее) или свой. Рисует qrHtPaint (canvas) и qrHtSvg.
 // «Нейросеть»: код с серыми модулями в размере модели уходит в очередь генератора (qr-ai, qrai.go), варианты
 // лежат во временной папке, каждый проверяется (qr-ai-check); «Починить» ставит точки только туда, где цвет
-// под центром модуля неверный, и рисует «глаза» целиком.
+// под центром модуля неверный, и рисует «глаза» целиком. Вид выключен: QR_AI_ON в qr.js.
 const QR_AI_Q = 3;                                  // тихая зона основы для нейросети, модулей
 const QR_AI_AMP = .55, QR_AI_NOISE = 90;            // основа: перепад яркости кода (доля) и сила зерна (уровней)
 const QR_FIX_DOTS = [.34, .42, .5, .6, .72, .86];    // «Починить»: размер точки по попыткам (доля клетки)
 const QR_PIC_SIDE = 1024;                           // картинка хранится квадратом не больше этого
+const QR_HT_LONG = 8, QR_HT_BIG = 65;               // с этой версии кода (длинный текст) точке меньше стольких % часто не хватает
 
 // ---------- служебные модули ----------
 // центры выравнивающих узоров по версии (ISO 18004, приложение E): от 6 до n-7 с равным шагом, у 32-й шаг 26
@@ -131,7 +132,8 @@ function qrHtSvg(P, defs) {
     defs.push(`<filter id="qrHalo" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${qrN(c * .2)}"/></filter>`);
     out.push(`<g filter="url(#qrHalo)" opacity="${qrN(P.ht.halo / 100 * .85)}">` + group(e => e.full ? '' : qrCircle(cx(e), cy(e), r + c * .24)) + '</g>');
   }
-  out.push(group(e => e.full ? qrRect(P.x + e.X * c, P.y + e.Y * c, c, c) : qrCircle(cx(e), cy(e), r)));
+  const e1 = c * .04;   // целые клетки чуть внахлёст, как на canvas: без щелей между соседями
+  out.push(group(e => e.full ? qrRect(P.x + e.X * c - e1 / 2, P.y + e.Y * c - e1 / 2, c + e1, c + e1) : qrCircle(cx(e), cy(e), r)));
   return out.join('');
 }
 function qrHtWarnings() {
@@ -142,6 +144,8 @@ function qrHtWarnings() {
     else if (qrLum(qr.ht.dark) > qrLum(qr.ht.light)) W.push(t('qr.wInvert'));
   }
   if (qr.st.quiet < 2) W.push(t('qr.wQuiet'));
+  // только когда проверка уже не прошла (qr.ck): длинному тексту мелких точек не хватает
+  if (qr.pic && qr.ck && qr.ck.level !== 'ok' && qr.m.version >= QR_HT_LONG) W.push(t(qr.ht.dot < QR_HT_BIG ? 'qr.htLong' : 'qr.htLongMax', {p: QR_HT_BIG}));
   return W;
 }
 
@@ -167,8 +171,30 @@ async function qrPicTake(file) {
   } catch (e) { say('warn', t('qr.picBad'), t('qr.picType')); }
 }
 function qrPicDraw() {
-  $('qrPicThumb').innerHTML = qr.pic ? `<img alt="" src="${qr.pic}">` : '';
+  const lbl = k => `title="${esc(t(k))}" aria-label="${esc(t(k))}"`;
+  $('qrPicThumb').innerHTML = qr.pic ? `<img alt="" src="${qr.pic}"><button type="button" class="qr-picdel" ${lbl('qr.picDel')}>✕</button>`
+    : `<button type="button" class="qr-picadd" ${lbl('qr.picAdd')}>+</button>`;
 }
+// картинка, полутон и промт разом; убранное и сброшенное можно вернуть из плашки
+function qrPicSet(s) {
+  qr.pic = s.pic; qr.ht = {...s.ht}; qr.picPrompt = s.picPrompt;
+  storeSet(QR_PIC_KEY, qr.pic);
+  qrPicDraw();
+  qrChanged();
+}
+function qrPicReplace(next, title) {
+  const old = {pic: qr.pic, ht: {...qr.ht}, picPrompt: qr.picPrompt};
+  qrPicSet({...old, ...next});
+  toast({id: 'qrPicUndo', type: 'ok', title: t(title), ttl: 8000, actions: [{t: t('qr.undo'), primary: true, fn: () => qrPicSet(old)}]});
+}
+// «Сбросить»: без картинки, полутон и промт по умолчанию; идущее рисование по промту отменяется
+function qrPicReset() {
+  if (qr.picTask) api('gen-cancel', {id: qr.picTask});
+  qr.picSeq++; qr.picTask = 0;
+  $('qrPicGenSt').classList.add('hide');
+  qrPicReplace({pic: '', ht: {...QR_HT0}, picPrompt: ''}, 'qr.picResetDone');
+}
+const qrPicClean = () => !qr.pic && !qr.picPrompt && !qr.picTask && JSON.stringify(qr.ht) === JSON.stringify(QR_HT0);
 // ждать задачу очереди генератора: onTick(задача) на каждый опрос; вернуть законченную (или null — пропала)
 async function qrGenWait(id, onTick) {
   for (;;) {
@@ -183,7 +209,7 @@ async function qrGenWait(id, onTick) {
 function qrGenStatus(x) {
   if (x.status === 'queued') return t('qr.aiQueued');
   if (x.status === 'loading') return t('qr.aiLoad');
-  if (x.status === 'running') return t('qr.aiRun', {i: x.index + 1, n: x.count, s: x.progress.step || 0, t: x.progress.total || '…'});
+  if (x.status === 'running') return t(x.count > 1 ? 'qr.aiRun' : 'qr.picRun',{i: x.index + 1, n: x.count, s: x.progress.step || 0, t: x.progress.total || '…'});
   return '';
 }
 const qrGenFail = x => x && x.status === 'failed' ? t('qr.aiFail') + (x.err ? ': ' + gnErrText(x.errKind).t : '') : t('qr.aiStopped');
@@ -192,13 +218,16 @@ async function qrPicGen() {
   if (qr.picTask) { api('gen-cancel', {id: qr.picTask}); return; }
   const prompt = qr.picPrompt.trim();
   if (!prompt) { $('qrPicPrompt').focus(); return; }
-  const M = await qrAiModels();
+  const seq = qr.picSeq, M = await qrAiModels();
   if (!M.ready) { say('warn', t('qr.aiNoneT'), t('qr.aiNone')); return; }
+  if (seq !== qr.picSeq) return;   // пока ждали, нажали «Сбросить»
   const r = await api('gen-add', {model: qr.ai.model, prompt, preset: 'none', ratio: '1:1', count: 1, seed: -1});
   if (r.error) { say('err', t('qr.aiErr'), r.error); return; }
+  if (seq !== qr.picSeq) { api('gen-cancel', {id: r.id}); return; }
   const st = $('qrPicGenSt');
   qr.picTask = r.id; st.textContent = t('qr.aiQueued'); st.classList.remove('hide'); qrModeSync();
-  const x = await qrGenWait(r.id, x => { st.textContent = qrGenStatus(x); });
+  const x = await qrGenWait(r.id, x => { if (seq === qr.picSeq) st.textContent = qrGenStatus(x); });
+  if (seq !== qr.picSeq) return;
   qr.picTask = 0; qrModeSync();
   if (x && x.status === 'done' && x.images.length) {
     st.classList.add('hide');
@@ -465,6 +494,7 @@ function qrModeSync() {
   }
   if (document.activeElement !== $('qrPicPrompt')) $('qrPicPrompt').value = qr.picPrompt;
   $('qrPicGen').textContent = t(qr.picTask ? 'qr.stop' : 'qr.picGen');
+  $('qrPicReset').disabled = qrPicClean();
   if (document.activeElement !== $('qrAiPrompt')) $('qrAiPrompt').value = qr.ai.prompt;
   $('qrAiN').querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', +b.dataset.v === qr.ai.n));
   $('qrAiStr').value = qr.ai.str; slFill($('qrAiStr')); $('qrAiStrV').textContent = qrDec(qr.ai.str / 100);
@@ -481,9 +511,11 @@ for (const [id, k] of [['qrHtDark', 'dark'], ['qrHtLight', 'light']]) {
   cpField($(id), {alpha: false, live: v => { qr.ht[k] = v; qrChanged(); }, done: () => { qr.ht[k] = $(id).value; qrChanged(); }});
 }
 $('qrPicOpen').addEventListener('click', () => $('qrPicFile').click());
+$('qrPicThumb').addEventListener('click', e => { if (e.target.closest('.qr-picdel')) qrPicReplace({pic: ''}, 'qr.picGone'); else if (e.target.closest('.qr-picadd')) $('qrPicFile').click(); });
+$('qrPicReset').addEventListener('click', qrPicReset);
 $('qrPicFile').addEventListener('change', async () => { const f = $('qrPicFile').files[0]; $('qrPicFile').value = ''; await qrPicTake(f); });
 $('qrPicGal').addEventListener('click', () => { setTab('gen'); ggOpen(true); });
-$('qrPicPrompt').addEventListener('input', e => { qr.picPrompt = e.target.value; qrSave(); });
+$('qrPicPrompt').addEventListener('input', e => { qr.picPrompt = e.target.value; qrSave(); qrModeSync(); });
 $('qrPicPrompt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); qrPicGen(); } });
 $('qrPicGen').addEventListener('click', qrPicGen);
 $('qrAiPrompt').addEventListener('input', e => { qr.ai.prompt = e.target.value; qrSave(); });
@@ -495,6 +527,7 @@ $('qrAiFix').addEventListener('click', qrAiFix);
 $('qrAiTiles').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { qr.vSel = +b.dataset.i; qrRender(); } });
 
 // ---------- запуск (обычный код и оба вида) ----------
+if (QR_AI_ON) for (const el of [$('qrMode').querySelector('[data-v="ai"]'), $('qrModeQAi')]) el.classList.remove('hide');
 qrLoad();
 qrShapesDraw();
 qrFieldsDraw();
@@ -505,4 +538,4 @@ qrPresetsDraw();
 qrSync();
 qrRender();
 // смена языка в настройках: всё, что собирает код (поля, значки, плитки, подписи под кодом)
-function qrRelang() { qrShapesDraw(); qrFieldsDraw(); qrBatchHelp(); qrLogosDraw(); qrPresetsDraw(); qrAiModelsDraw(); qrSync(); qrRender(); }
+function qrRelang() { qrShapesDraw(); qrFieldsDraw(); qrBatchHelp(); qrLogosDraw(); qrPicDraw(); qrPresetsDraw(); qrAiModelsDraw(); qrSync(); qrRender(); }

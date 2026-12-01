@@ -24,12 +24,13 @@ let dragDepth = 0;
 let dropAim = null;   // куда на дорожках бросили: пути файлов приходят от программы позже
 const dropEl = () => $(ce.on ? 'ceStage' : tab === 'color' ? 'csPhView' : tab === 'util' ? 'fvDrop' : tab === 'banner' ? 'bDrop' : tab === 'pdf' ? 'pdfDrop' : tab === 'bgcut' ? 'bgDrop' : tab === 'imgops' ? 'imDrop' : tab === 'upscale' ? 'upDrop' : tab === 'bmake' ? 'bmDrop' : tab === 'qr' ? 'qrStage' : tab === 'play' ? 'plDrop' : tab === 'mont' ? 'mtDrop' : tab === 'gen' ? 'gnStage' : 'drop');
 const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; if (ce.on) dropEl().classList.add('over'); else if (tab === 'util') fvDropHover(e); else if (tab === 'color') csDragIn(); else dropEl().classList.add('over'); });
+window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; if (ce.on) dropEl().classList.add('over'); else if (tab === 'util') fvDropHover(e); else if (tab === 'color') csDragIn(); else if (tab === 'qr') qrDragOver(e); else dropEl().classList.add('over'); });
 window.addEventListener('dragover', e => {
   if (!hasFiles(e)) return;
   e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
   if (ce.on) return;   // открыт редактор вырезки: PNG откроется в нём (cutedit.js)
   if (tab === 'util') fvDropHover(e);   // подсвечивается ячейка иконки, а не всё окно
+  if (tab === 'qr') qrDragOver(e);   // и тут: блок, в который ляжет файл (qr.js)
   if (tab === 'mont') dropEl().classList.toggle('over', !mtDropHover(e));   // над дорожкой файл встанет на неё, окно файлов не подсвечивается
   if (tab === 'gen') gnRefOver(e);   // над блоком «Референсы» картинка станет референсом
 });
@@ -37,13 +38,13 @@ window.addEventListener('dragleave', e => {
   if (!hasFiles(e)) return;
   dragDepth = Math.max(0, dragDepth - 1);
   if (dragDepth) return;
-  dropEl().classList.remove('over'); fvDropHover(null); gnRefOver(null);
+  dropEl().classList.remove('over'); fvDropHover(null); gnRefOver(null); qrDragOver(null);
   if (tab === 'color') csDragOut(false);
   if (tab === 'mont') mtDropHide();
 });
 window.addEventListener('drop', e => {
   if (!hasFiles(e)) return;
-  e.preventDefault(); dragDepth = 0; dropEl().classList.remove('over'); fvDropHover(null);
+  e.preventDefault(); dragDepth = 0; dropEl().classList.remove('over'); fvDropHover(null); qrDragOver(null);
   if (ce.on) {   // в открытый редактор вырезки: нужен путь на диске
     if (NATIVE_DROP) { try { window.chrome.webview.postMessageWithAdditionalObjects('konv:drop', e.dataTransfer.files); dropAim = 'ce'; return; } catch (err) {} }
     say('warn', t('drop.notSuitableTitle'), t('drop.notSuitable'));

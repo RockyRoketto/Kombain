@@ -33,7 +33,9 @@ const QR_STYLE0 = {dot: 'square', dotC: '#000000', eyeO: 'square', eyeI: 'square
 const QR_HT0 = {dot: 45, halo: 50, col: 'pic', dark: '#141414', light: '#ffffff'};
 // вид «Нейросеть»: промт, модель (id из gen-info), сила в % (0,6 по умолчанию), сколько вариантов
 const QR_AI0 = {prompt: '', model: '', str: 60, n: 4};
-const QR_MODES = ['plain', 'pic', 'ai'], QR_PIC_KEY = 'k9000.qrPic';
+// «Нейросеть» пока выключена: true — снова видны кнопка вида и её подсказка, сохранённый вид 'ai' принимается
+const QR_AI_ON = false;
+const QR_MODES = QR_AI_ON ? ['plain', 'pic', 'ai'] : ['plain', 'pic'], QR_PIC_KEY = 'k9000.qrPic';
 const qrLin = (a, b, p = [0, 0, 1, 1]) => ({g: 'lin', stops: [{at: 0, c: a}, {at: 1, c: b}], p});
 const qrRad = (a, b) => ({g: 'rad', stops: [{at: 0, c: a}, {at: 1, c: b}], p: [.5, .5, 1, .5]});
 // готовые стили: всё, чего нет, берётся из QR_STYLE0; у каждого точки заметно темнее фона
@@ -52,7 +54,7 @@ const QR_PRESETS = [
 
 const qr = {
   kind: 'url', f: {url: ''}, batch: false, list: '', st: {...QR_STYLE0}, logo: '', fmt: 'png', size: 1024, ecc: 'auto', dir: '',
-  mode: 'plain', ht: {...QR_HT0}, pic: '', picPrompt: '', ai: {...QR_AI0}, vars: [], vSel: -1, aiTask: 0, aiText: '', aiGeo: null, models: null, picTask: 0,
+  mode: 'plain', ht: {...QR_HT0}, pic: '', picPrompt: '', ai: {...QR_AI0}, vars: [], vSel: -1, aiTask: 0, aiText: '', aiGeo: null, models: null, picTask: 0, picSeq: 0, aim: null,
   m: null, mKey: '', text: '', seq: 0, ck: null, ckSeq: 0, ckT: 0, saveT: 0, busy: false, stop: false, imgs: new Map(), sample: null,
 };
 
@@ -582,6 +584,7 @@ async function qrCheckRun(seq) {
   if (seq !== qr.seq) return;
   qr.ck = r && !r.error ? r : null;
   qrCheckShow(qr.ck);
+  if (qr.mode === 'pic') qrWarnShow(qrHtWarnings());   // подсказка про длинный текст зависит от итога проверки
   qrButtons();
 }
 function qrCheckShow(r) {
@@ -590,8 +593,10 @@ function qrCheckShow(r) {
   if (r === 'wait') { if (!el.classList.contains('wait')) { el.className = 'qr-check wait'; el.innerHTML = `<b>${esc(t('qr.ck.wait'))}</b>`; } return; }
   const mark = (ok, key) => `<span class="${ok ? 'y' : 'n'}">${ok ? '✓' : '✕'} ${esc(t(key))}</span>`;
   el.className = 'qr-check ' + r.level;
+  // совет под итогом; у «Картинки» свой (логотипа там нет, запас уже H), а для длинного текста совет даёт qrHtWarnings
+  const hint = qr.mode !== 'pic' ? 'qr.ck.hint' : qr.m && qr.m.version >= QR_HT_LONG ? '' : 'qr.ck.hintPic';
   el.innerHTML = `<b>${esc(t(`qr.ck.${r.level}`))}</b><div class="qr-ckl">${mark(r.full, 'qr.ck.full')}${mark(r.small, 'qr.ck.small')}${mark(r.blur, 'qr.ck.blur')}</div>` +
-    (r.wrong ? `<small>${esc(t('qr.ck.wrong'))}</small>` : r.inverted ? `<small>${esc(t('qr.ck.inv'))}</small>` : r.level !== 'ok' ? `<small>${esc(t('qr.ck.hint'))}</small>` : '');
+    (r.wrong ? `<small>${esc(t('qr.ck.wrong'))}</small>` : r.inverted ? `<small>${esc(t('qr.ck.inv'))}</small>` : r.level !== 'ok' && hint ? `<small>${esc(t(hint))}</small>` : '');
 }
 function qrWarnShow(list) {
   const h = list.map(s => `<div>${esc(s)}</div>`).join('');
@@ -599,8 +604,9 @@ function qrWarnShow(list) {
 }
 function qrButtons() {
   const batch = qrBatchOn(), n = batch ? qrRows().filter(r => qrPayload(qr.kind, r.f)).length : 0;
-  const ready = qr.mode === 'ai' ? !!qrAiCur() : !!qr.m;
-  $('qrSave').disabled = qr.busy ? false : batch ? !n : !ready;
+  const noPic = qr.mode === 'pic' && !qr.pic;   // «Картинка» без картинки: сохранять нечего
+  const ready = qr.mode === 'ai' ? !!qrAiCur() : !!qr.m && !noPic;
+  $('qrSave').disabled = qr.busy ? false : batch ? !n || noPic : !ready;
   $('qrCopy').disabled = qr.busy || !ready;
   $('qrCopy').classList.toggle('hide', batch);
   $('qrSave').textContent = qr.busy ? t('qr.stop') : batch ? t('qr.saveAll', {n}) : t('qr.save');
@@ -791,12 +797,30 @@ $('qrLogos').addEventListener('click', e => {
   qrLogosDraw();
 });
 $('qrLogoFile').addEventListener('change', async () => { const f = $('qrLogoFile').files[0]; $('qrLogoFile').value = ''; await qrTakeLogo(f); qrLogosDraw(); });
-// на поле бросили картинку — логотип (у «Картинки» — сама картинка), таблицу или текстовый файл — пакет
+// куда ляжет перетаскиваемый файл (по типу): картинка — в ячейку картинки или в «+» логотипа, таблица или текст —
+// в список пакета (пока выключен — в его переключатель); null — не подойдёт. Тип таблицы Windows называет
+// по-разному, а то и никак.
+function qrDropAim(type) {
+  const logo = qr.mode === 'plain';
+  if (/^image\/(png|jpeg|webp)$/.test(type) || (logo && type === 'image/svg+xml')) return $(logo ? 'qrLogoAdd' : 'qrPicThumb');
+  if (type && !/csv|ms-excel|^text\/plain/.test(type)) return null;
+  return qrBatchOn() ? $('qrList') : document.querySelector('#qrContent .qr-bsw');
+}
+// подсветить только это место, пока файл тащат над окном (drop.js); null — убрать подсветку
+function qrDragOver(e) {
+  const it = e && [...e.dataTransfer.items].find(i => i.kind === 'file'), el = it ? qrDropAim(it.type) : null;
+  if (el === qr.aim) return;
+  if (qr.aim) qr.aim.classList.remove('qr-aim');
+  qr.aim = el;
+  if (el) { el.classList.add('qr-aim'); el.scrollIntoView({block: 'nearest'}); }
+}
+// бросили в любое место окна: картинка — логотип (у «Картинки» — сама картинка), таблица или текстовый файл — пакет
 async function qrDrop(e) {
   const f = e.dataTransfer.files[0];
   if (!f) return;
   if (/\.(csv|txt)$/i.test(f.name)) { await qrTakeList(f); return; }
   if (qr.mode !== 'plain' && /\.(png|jpe?g|webp)$/i.test(f.name)) { await qrPicTake(f); return; }
+  if (qr.mode !== 'plain' && /\.svg$/i.test(f.name)) { say('warn', t('qr.picBad'), t('qr.picType')); return; }   // логотипа у «Картинки» нет
   if (/\.(png|jpe?g|webp|svg)$/i.test(f.name)) { await qrTakeLogo(f); qrLogosDraw(); return; }
   say('warn', t('drop.notSuitableTitle'), t('qr.dropBad'));
 }

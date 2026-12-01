@@ -1504,8 +1504,8 @@ __CSS__
 
       <div class="col one qr-col" id="qrCol">
         <section class="card cl-blk top qr-modecard" id="qrModeCard">
-          <h3 class="cl-cap"><span data-i18n="qr.bMode"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.modeQ"></span></button></h3>
-          <div class="cl-seg qr-mode" id="qrMode"><button type="button" data-v="plain" data-i18n="qr.mode.plain"></button><button type="button" data-v="pic" data-i18n="qr.mode.pic"></button><button type="button" data-v="ai" data-i18n="qr.mode.ai"></button></div>
+          <h3 class="cl-cap"><span data-i18n="qr.bMode"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt"><span data-i18n="qr.modeQ"></span> <span class="hide" id="qrModeQAi" data-i18n="qr.modeQAi"></span></span></button></h3>
+          <div class="cl-seg qr-mode" id="qrMode"><button type="button" data-v="plain" data-i18n="qr.mode.plain"></button><button type="button" data-v="pic" data-i18n="qr.mode.pic"></button><button type="button" class="hide" data-v="ai" data-i18n="qr.mode.ai"></button></div>
         </section>
 
         <section class="card cl-blk top" id="qrContent">
@@ -1522,7 +1522,7 @@ __CSS__
         </section>
 
         <section class="card cl-blk top hide" id="qrPicCard">
-          <h3 class="cl-cap"><span data-i18n="qr.bPic"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.picQ"></span></button></h3>
+          <h3 class="cl-cap"><span data-i18n="qr.bPic"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.picQ"></span></button><button type="button" class="btn sm" id="qrPicReset" data-i18n="qr.picReset" data-i18n-title="qr.picResetT"></button></h3>
           <div class="cl-row qr-picsrc">
             <div class="qr-picthumb" id="qrPicThumb"></div>
             <div class="qr-picbtns">
