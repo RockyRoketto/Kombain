@@ -126,6 +126,6 @@ $env:GOOS='windows'; $env:CGO_ENABLED='0'; go build -trimpath -ldflags "-s -w -H
 
 <div align="center">
 
-© Dmitrii Trudnikov
+© Dmitrii T
 
 </div>
