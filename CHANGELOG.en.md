@@ -3,6 +3,15 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 8.0
+
+- New «QR codes» tool in «Utilities»: a link, text, Wi-Fi, contact, email, call, SMS, place or event.
+- Styling: colors and gradients, dot and eye shapes, a logo, a frame with a caption, ready-made and your own styles. The app checks that the code reads.
+- «Picture» view: the code as dots over your own picture, from disk or the generator gallery.
+- Batches of codes from a list or CSV, saved as PNG, SVG, JPG and WebP.
+- A new «Design» group in the «Utilities» column.
+- Generator: the prompt helper no longer mixes up word meanings, for example a shield with a lock is a plain shield again, not a basketball backboard.
+
 ## 7.4
 
 - Banner builder: the shadow and glow toggles work again.
