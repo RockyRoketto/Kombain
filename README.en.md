@@ -96,7 +96,7 @@ Image, QR code and PDF tools you would otherwise hunt for across different websi
 
 <img src="docs/screens/en/cutout.jpg" width="100%" alt="Cutout editor: a fox without its background, tools on the left, edge settings on the right">
 
-<img src="docs/screens/en/qr.jpg" width="100%" alt="QR codes: a code over a picture with a readability check">
+<img src="docs/screens/en/qr.jpg" width="100%" alt="QR codes: a styled code with a logo and a caption, checked for readability">
 
 <img src="docs/screens/en/favicons.jpg" width="100%" alt="Favicons: how the icon looks in a tab, in search and on a phone">
 
