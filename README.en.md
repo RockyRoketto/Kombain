@@ -128,6 +128,6 @@ Checks: `gofmt -l .` is empty, `go test ./...`. Release: `release.cmd X.Y`, then
 
 <div align="center">
 
-© Dmitrii Trudnikov
+© Dmitrii T
 
 </div>
