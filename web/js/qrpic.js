@@ -500,7 +500,7 @@ function qrModeSync() {
   $('qrAiStr').value = qr.ai.str; slFill($('qrAiStr')); $('qrAiStrV').textContent = qrDec(qr.ai.str / 100);
   $('qrAiGo').textContent = t(qr.aiTask ? 'qr.aiStop' : 'qr.aiGo');
   $('qrAiGo').classList.toggle('primary', !qr.aiTask);
-  if (m !== 'plain' && !qr.models) qrAiModels();
+  if (QR_AI_ON && m !== 'plain' && !qr.models) qrAiModels();
 }
 qrSeg('qrMode', v => { qr.mode = v; qrChanged(); });
 qrSeg('qrHtCol', v => { qr.ht.col = v; qrChanged(); });
@@ -527,7 +527,8 @@ $('qrAiFix').addEventListener('click', qrAiFix);
 $('qrAiTiles').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { qr.vSel = +b.dataset.i; qrRender(); } });
 
 // ---------- запуск (обычный код и оба вида) ----------
-if (QR_AI_ON) for (const el of [$('qrMode').querySelector('[data-v="ai"]'), $('qrModeQAi')]) el.classList.remove('hide');
+// рисование по промту в «Картинке» включается вместе с видом «Нейросеть»
+if (QR_AI_ON) for (const el of [$('qrMode').querySelector('[data-v="ai"]'), $('qrModeQAi'), $('qrPicGenRow')]) el.classList.remove('hide');
 qrLoad();
 qrShapesDraw();
 qrFieldsDraw();

@@ -74,7 +74,7 @@ function qrLoad() {
     if (typeof o.dir === 'string') qr.dir = o.dir;
     if (QR_MODES.includes(o.mode)) qr.mode = o.mode;
     qr.ht = qrHtOk(o.ht);
-    if (typeof o.picPrompt === 'string') qr.picPrompt = o.picPrompt.slice(0, 400);
+    if (QR_AI_ON && typeof o.picPrompt === 'string') qr.picPrompt = o.picPrompt.slice(0, 400);
     if (o.ai && typeof o.ai === 'object') {
       if (typeof o.ai.prompt === 'string') qr.ai.prompt = o.ai.prompt.slice(0, 1000);
       if (typeof o.ai.model === 'string') qr.ai.model = o.ai.model;

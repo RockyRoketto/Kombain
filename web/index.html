@@ -1530,7 +1530,7 @@ __CSS__
               <button type="button" class="btn sm" id="qrPicGal" data-i18n="qr.picGal"></button>
             </div>
           </div>
-          <div class="cl-row qr-picgen"><input type="text" id="qrPicPrompt" maxlength="400" data-i18n-ph="qr.picPromptPh" spellcheck="false"><button type="button" class="btn sm" id="qrPicGen" data-i18n="qr.picGen"></button></div>
+          <div class="cl-row qr-picgen hide" id="qrPicGenRow"><input type="text" id="qrPicPrompt" maxlength="400" data-i18n-ph="qr.picPromptPh" spellcheck="false"><button type="button" class="btn sm" id="qrPicGen" data-i18n="qr.picGen"></button></div>
           <div class="note qr-picst hide" id="qrPicGenSt"></div>
           <div class="cl-row qr-rng"><span data-i18n="qr.htDot"></span><input type="range" class="vol" id="qrHtDot" data-origin="45" data-fill="left" min="25" max="70" step="1"><output id="qrHtDotV"></output><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.htDotQ"></span></button></div>
           <div class="cl-row qr-rng"><span data-i18n="qr.htHalo"></span><input type="range" class="vol" id="qrHtHalo" data-origin="50" data-fill="left" min="0" max="100" step="5"><output id="qrHtHaloV"></output><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.htHaloQ"></span></button></div>
@@ -1558,48 +1558,48 @@ __CSS__
           <div class="qr-presets" id="qrPresets"></div>
         </section>
 
-        <section class="card cl-blk" id="qrDotsCard">
+        <section class="card cl-blk top" id="qrDotsCard">
           <h3 class="cl-cap" data-i18n="qr.bDots"></h3>
           <div class="qr-shapes" id="qrDot"></div>
-          <div class="cl-row"><button type="button" class="cp-sw cl-swl" id="qrDotColor" data-i18n-aria="qr.dotColor"></button><span class="note" data-i18n="qr.colorNote"></span></div>
+          <div class="cl-row"><button type="button" class="cp-sw cl-swl" id="qrDotColor" data-i18n-aria="qr.dotColor" data-i18n-title="qr.dotColor"></button><span class="note" data-i18n="qr.colorNote"></span></div>
         </section>
 
-        <section class="card cl-blk" id="qrEyesCard">
+        <section class="card cl-blk top" id="qrEyesCard">
           <h3 class="cl-cap"><span data-i18n="qr.bEyes"></span><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.eyesQ"></span></button></h3>
           <div class="qr-shapes" id="qrEyeO"></div>
           <div class="qr-shapes" id="qrEyeI"></div>
           <div class="cl-row">
-            <button type="button" class="cp-sw cl-swl" id="qrEyeOColor" data-i18n-aria="qr.eyeOColor"></button>
-            <button type="button" class="cp-sw cl-swl" id="qrEyeIColor" data-i18n-aria="qr.eyeIColor"></button>
+            <button type="button" class="cp-sw qr-sws" id="qrEyeOColor" data-i18n-aria="qr.eyeOColor" data-i18n-title="qr.eyeOColor"></button><span class="qr-lbl" data-i18n="qr.eyeOShort"></span>
+            <button type="button" class="cp-sw qr-sws" id="qrEyeIColor" data-i18n-aria="qr.eyeIColor" data-i18n-title="qr.eyeIColor"></button><span class="qr-lbl" data-i18n="qr.eyeIShort"></span>
             <label class="ck qr-ck"><input type="checkbox" id="qrEyeSame"><span data-i18n="qr.eyeSame"></span></label>
           </div>
         </section>
 
-        <section class="card cl-blk" id="qrBgCard">
+        <section class="card cl-blk top" id="qrBgCard">
           <h3 class="cl-cap" data-i18n="qr.bBg"></h3>
           <div class="cl-row">
-            <button type="button" class="cp-sw cl-swl" id="qrBgColor" data-i18n-aria="qr.bgColor"></button>
+            <button type="button" class="cp-sw cl-swl" id="qrBgColor" data-i18n-aria="qr.bgColor" data-i18n-title="qr.bgColor"></button>
             <label class="ck qr-ck"><input type="checkbox" id="qrBgClear"><span data-i18n="qr.bgClear"></span></label>
           </div>
           <div class="cl-row qr-rng"><span data-i18n="qr.quiet"></span><input type="range" class="vol" id="qrQuiet" data-origin="4" data-fill="left" min="0" max="8" step="1"><output id="qrQuietV"></output><button type="button" class="cl-q" data-i18n-aria="cl.help">?<span class="cl-qt" data-i18n="qr.quietQ"></span></button></div>
         </section>
 
-        <section class="card cl-blk" id="qrLogoCard">
+        <section class="card cl-blk top" id="qrLogoCard">
           <h3 class="cl-cap" data-i18n="qr.bLogo"></h3>
           <div class="qr-logos" id="qrLogos"></div>
           <div class="qr-logo-set" id="qrLogoSet">
             <div class="cl-row qr-rng"><span data-i18n="qr.logoSize"></span><input type="range" class="vol" id="qrLogoSize" data-origin="20" data-fill="left" min="10" max="30" step="1"><output id="qrLogoSizeV"></output></div>
-            <div class="cl-row"><div class="cl-seg" id="qrLogoPad"><button type="button" data-v="none" data-i18n="qr.pad.none"></button><button type="button" data-v="square" data-i18n="qr.pad.square"></button><button type="button" data-v="round" data-i18n="qr.pad.round"></button><button type="button" data-v="circle" data-i18n="qr.pad.circle"></button></div><button type="button" class="cp-sw qr-sws" id="qrLogoPadColor" data-i18n-aria="qr.padColor"></button></div>
+            <div class="cl-row"><div class="cl-seg" id="qrLogoPad"><button type="button" data-v="none" data-i18n="qr.pad.none"></button><button type="button" data-v="square" data-i18n="qr.pad.square"></button><button type="button" data-v="round" data-i18n="qr.pad.round"></button><button type="button" data-v="circle" data-i18n="qr.pad.circle"></button></div><button type="button" class="cp-sw qr-sws" id="qrLogoPadColor" data-i18n-aria="qr.padColor" data-i18n-title="qr.padColor"></button></div>
           </div>
         </section>
 
-        <section class="card cl-blk" id="qrFrameCard">
+        <section class="card cl-blk top" id="qrFrameCard">
           <h3 class="cl-cap" data-i18n="qr.bFrame"></h3>
           <div class="cl-seg" id="qrFrame"><button type="button" data-v="none" data-i18n="qr.fr.none"></button><button type="button" data-v="under" data-i18n="qr.fr.under"></button><button type="button" data-v="box" data-i18n="qr.fr.box"></button><button type="button" data-v="top" data-i18n="qr.fr.top"></button></div>
           <div class="cl-row qr-frame-set" id="qrFrameSet">
             <input type="text" id="qrFrameText" maxlength="40" data-i18n-ph="qr.frameTextPh">
-            <button type="button" class="cp-sw qr-sws" id="qrFrameColor" data-i18n-aria="qr.frameColor"></button>
-            <button type="button" class="cp-sw qr-sws" id="qrFrameTextColor" data-i18n-aria="qr.frameTextColor"></button>
+            <button type="button" class="cp-sw qr-sws" id="qrFrameColor" data-i18n-aria="qr.frameColor" data-i18n-title="qr.frameColor"></button>
+            <button type="button" class="cp-sw qr-sws" id="qrFrameTextColor" data-i18n-aria="qr.frameTextColor" data-i18n-title="qr.frameTextColor"></button>
           </div>
         </section>
 
