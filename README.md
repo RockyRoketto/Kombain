@@ -96,7 +96,11 @@
 
 <img src="docs/screens/ru/cutout.jpg" width="100%" alt="Редактор вырезки: лиса без фона, инструменты слева, настройки края справа">
 
-<img src="docs/screens/ru/banners.jpg" width="100%" alt="Сборка баннеров: одна картинка на всех шаблонах">
+<img src="docs/screens/ru/qr.jpg" width="100%" alt="QR-коды: код поверх картинки и проверка, что он читается">
+
+<img src="docs/screens/ru/favicons.jpg" width="100%" alt="Фавиконы: как иконка выглядит во вкладке, поиске и на телефоне">
+
+<img src="docs/screens/ru/pdf.jpg" width="100%" alt="PDF: сжатие с прогнозом размера и сравнением до и после">
 
 ### Генератор картинок
 

@@ -96,7 +96,11 @@ Image, QR code and PDF tools you would otherwise hunt for across different websi
 
 <img src="docs/screens/en/cutout.jpg" width="100%" alt="Cutout editor: a fox without its background, tools on the left, edge settings on the right">
 
-<img src="docs/screens/en/banners.jpg" width="100%" alt="Banner builder: one picture on every template">
+<img src="docs/screens/en/qr.jpg" width="100%" alt="QR codes: a code over a picture with a readability check">
+
+<img src="docs/screens/en/favicons.jpg" width="100%" alt="Favicons: how the icon looks in a tab, in search and on a phone">
+
+<img src="docs/screens/en/pdf.jpg" width="100%" alt="PDF: compression with a size estimate and a before and after view">
 
 ### Image generator
 
