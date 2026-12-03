@@ -94,7 +94,7 @@ Image, QR code and PDF tools you would otherwise hunt for across different websi
 - **Batch images:** size, format, metadata removal and a watermark for a whole pile.
 - **PDF:** images to PDF, compress to a target size, merge and split, repair, watermark, page numbers, AES-256 password.
 
-<img src="docs/screens/en/cutout.jpg" width="100%" alt="Cutout editor: a fox without its background, tools on the left, edge settings on the right">
+<img src="docs/screens/en/bgremove.jpg" width="100%" alt="Remove background: a hummingbird before and after, with the compare slider in the middle">
 
 <img src="docs/screens/en/qr.jpg" width="100%" alt="QR codes: a styled code with a logo and a caption, checked for readability">
 
