@@ -3,6 +3,11 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 8.1
+
+- Banner builder: 13 new background elements (green and lime triangles, a ball, a burst, ribbons, a mix of shapes).
+- Banners: fixed banding on gradients and glows when a heavy PNG is compressed, now with dithering.
+
 ## 8.0
 
 - New «QR codes» tool in «Utilities»: a link, text, Wi-Fi, contact, email, call, SMS, place or event.
