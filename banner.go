@@ -252,7 +252,7 @@ func shrinkPNG(ctx context.Context, ffm, src string) (string, error) {
 	done, out := tr("banner.shrunk", w, h), tmp
 	if fileSize(tmp) > bannerLimit {
 		if err := ffQuiet(ctx, ffm, "-i", tmp, "-filter_complex",
-			"split[a][b];[a]palettegen=max_colors=256[p];[b][p]paletteuse=dither=none", "-frames:v", "1", tmp2); err != nil {
+			"split[a][b];[a]palettegen=max_colors=256[p];[b][p]paletteuse=dither=sierra2_4a", "-frames:v", "1", tmp2); err != nil {
 			return "", err
 		}
 		done, out = done+tr("banner.colors"), tmp2
