@@ -20,7 +20,7 @@ import (
 
 const (
 	appVersion = "8.1"
-	appAuthor  = "Dmitrii Trudnikov"
+	appAuthor  = "Rocky Roketto"
 )
 
 // источники ffmpeg (FFB_FEED подменяет их локальным сервером — только для тестов)

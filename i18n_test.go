@@ -211,12 +211,12 @@ func TestNoStrayRussian(t *testing.T) {
 		t.Errorf("кириллица в английской странице: %s", m)
 	}
 	ru := markup(pages[langRU])
-	for _, want := range []string{`<html lang="ru">`, "<title data-i18n=\"app.name\">Kombain</title>", ">Конвертировать</button>", ">Рядом с оригиналом</b>", "by Dmitrii Trudnikov"} {
+	for _, want := range []string{`<html lang="ru">`, "<title data-i18n=\"app.name\">Kombain</title>", ">Конвертировать</button>", ">Рядом с оригиналом</b>", "by Rocky Roketto"} {
 		if !strings.Contains(ru, want) {
 			t.Errorf("в русской странице нет %q", want)
 		}
 	}
-	for _, want := range []string{`<html lang="en">`, ">Kombain</title>", ">Convert</button>", ">Converter</button>", ">Utilities</button>", "by Dmitrii Trudnikov"} {
+	for _, want := range []string{`<html lang="en">`, ">Kombain</title>", ">Convert</button>", ">Converter</button>", ">Utilities</button>", "by Rocky Roketto"} {
 		if !strings.Contains(markup(pages[langEN]), want) {
 			t.Errorf("в английской странице нет %q", want)
 		}

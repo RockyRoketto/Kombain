@@ -4,134 +4,134 @@
 
 # Kombain
 
-**Конвертер, плеер, монтаж, цвет, утилиты и генератор картинок в одной программе для Windows**
+**Converter, player, video editor, color tools, utilities and an image generator in one Windows app**
 
-[![Версия](https://img.shields.io/github/v/release/RockyRoketto/Kombain?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=e9b872)](https://github.com/RockyRoketto/Kombain/releases/latest)
-![Windows 10 и 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a4a52)
+[![Version](https://img.shields.io/github/v/release/RockyRoketto/Kombain?label=version&color=e9b872)](https://github.com/RockyRoketto/Kombain/releases/latest)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a4a52)
 
-### [⬇ Скачать Konvertor.exe](https://github.com/RockyRoketto/Kombain/releases/latest/download/Konvertor.exe)
+### [⬇ Download Konvertor.exe](https://github.com/RockyRoketto/Kombain/releases/latest/download/Konvertor.exe)
 
-**Русский** · [English](README.en.md) · [Что нового](CHANGELOG.md)
+**English** · [Русский](README.ru.md) · [What's new](CHANGELOG.en.md)
 
 </div>
 
-<img src="docs/screens/ru/editor-main.jpg" width="100%" alt="Монтаж в Kombain: файлы, превью с титром, инспектор и дорожки">
+<img src="docs/screens/en/editor-main.jpg" width="100%" alt="The Kombain editor: files, preview with a title, inspector and tracks">
 
-Перетащи файлы или папку в окно, выбери формат и нажми «Конвертировать». А когда этого мало, рядом монтажный стол, плеер, инструменты для цвета и картинок и генератор, который рисует на твоей видеокарте. Всё это один exe на ffmpeg, интерфейс на русском и английском.
+Drop files or a folder into the window, pick a format and press "Convert". When that is not enough, there is a multitrack editor, a player, tools for color and images, and a generator that draws on your own GPU. All of it is a single exe built on ffmpeg, with the interface in English and Russian.
 
-[Как начать](#как-начать) · [Конвертер](#конвертер) · [Плеер](#плеер) · [Монтаж](#монтаж) · [Цвет](#цвет) · [Утилиты](#утилиты) · [Генератор картинок](#генератор-картинок)
+[Getting started](#getting-started) · [Converter](#converter) · [Player](#player) · [Editor](#editor) · [Color](#color) · [Utilities](#utilities) · [Image generator](#image-generator)
 
-## Как начать
+## Getting started
 
-1. Скачай `Konvertor.exe` и запусти (Windows 10 или 11). Если Windows пишет «Неизвестный издатель» (у exe нет цифровой подписи), нажми «Подробнее» → «Выполнить в любом случае».
-2. Программа предложит установиться (меню «Пуск», «Отправить»). Можно работать и без установки.
-3. ffmpeg программа скачает сама (около 100 МБ, один раз).
-4. Для генератора картинок откроется проверка железа и загрузка модели (около 10 ГБ, один раз).
+1. Download `Konvertor.exe` and run it (Windows 10 or 11). If Windows says "Unknown publisher" (the exe is not code-signed), click "More info" → "Run anyway".
+2. The app offers to install itself (Start menu, "Send to"). You can also work without installing.
+3. The app downloads ffmpeg by itself (about 100 MB, once).
+4. For the image generator it checks your hardware and downloads a model (about 10 GB, once).
 
-Тема, язык и настройки за шестерёнкой справа вверху.
+Theme, language and settings are behind the gear icon in the top right.
 
-**Обучение.** На каждой вкладке есть короткий тур: подсвечивает нужные места и объясняет по шагам, запускается сам при первом заходе. Новые возможности помечены оранжевым значком «Новое», а непонятные — зелёным «!» с подсказкой. Все туры можно пройти заново в настройках, в разделе «Обучение», а кнопка «Показать новое» в окне «Что нового» покажет только свежие функции.
+**Learning.** Every tab has a short tour that highlights the right spots and explains them step by step; it starts by itself on your first visit. New features carry an orange "New" badge, and less obvious ones a green "!" with a hint. You can replay every tour in the settings, under "Learning", and the "Show new" button in the "What's new" window walks through just the fresh features.
 
-## Возможности
+## Features
 
-### Конвертер
+### Converter
 
-Больше 90 форматов вывода: MP4 (H.264, H.265, AV1), WebM, MOV, MKV, форматы для монтажа (ProRes, DNxHR), фото (JPG, PNG, WEBP, AVIF и другие), GIF и анимированные WEBP, звук (MP3, AAC, Opus, FLAC, WAV и другие).
+90+ output formats: MP4 (H.264, H.265, AV1), WebM, MOV, MKV, editing formats (ProRes, DNxHR), photos (JPG, PNG, WEBP, AVIF and more), GIF and animated WEBP, audio (MP3, AAC, Opus, FLAC, WAV and more).
 
-- Сжатие до нужного размера в МБ (например, для почты), качество подбирается само.
-- Обрезка с точностью до кадра, готовые и свои пресеты, до 4 файлов одновременно.
-- Оригинал не меняется: по умолчанию результат ложится рядом с ним.
-- Видео в секвенцию PNG и обратно, тонкая настройка кодека, CRF, FPS и битрейта.
+- Compress to a target size in MB (for email, say); quality is picked automatically.
+- Frame-accurate trimming, ready-made and custom presets, up to 4 files at once.
+- The original is never changed: by default the result is saved next to it.
+- Video to PNG sequence and back, fine control of codec, CRF, FPS and bitrate.
 
-<img src="docs/screens/ru/converter.jpg" width="100%" alt="Конвертер: список файлов слева, выбор формата справа">
+<img src="docs/screens/en/converter.jpg" width="100%" alt="Converter: file list on the left, format picker on the right">
 
-### Плеер
+### Player
 
-Смотри и слушай прямо в программе: файл или целая папка, очередь справа.
+Watch and listen right in the app: one file or a whole folder, with the queue on the right.
 
-- Порядок в очереди меняется перетаскиванием.
-- Кадр в PNG одной кнопкой.
-- Открытый файл отправляется в конвертер, обрезку или монтаж.
-- Форматы, которые окно не играет само (например, ProRes), программа готовит к просмотру.
+- Drag to reorder the queue.
+- Save a frame as PNG in one click.
+- Send the open file to the converter, trimming or the editor.
+- Formats the window cannot play itself (ProRes, for example) are prepared for viewing.
 
-<img src="docs/screens/ru/player.jpg" width="100%" alt="Плеер: видео, параметры файла и очередь">
+<img src="docs/screens/en/player.jpg" width="100%" alt="Player: video, file details and the queue">
 
-### Монтаж
+### Editor
 
-Монтажный стол: файлы слева, превью по центру, инспектор справа, дорожки внизу.
+A timeline desk: files on the left, preview in the center, inspector on the right, tracks below.
 
-- Клипы лежат свободно: двигать, резать, копировать, отмена до 100 действий. Видео со звуком встаёт связанной парой.
-- Текст и фигуры (прямоугольник, эллипс, линия, стрелка, перо Безье), переходы на стыках клипов.
-- Ключевые кадры с кривыми, готовые анимации, скорость 0,25–8×, реверс.
-- Цветокоррекция и хромакей, размытие, тень, режимы наложения, звук с индикатором громкости.
-- Субтитры из речи (whisper.cpp, работает без интернета), правка реплик, эффекты «Караоке», «Печатная машинка», «Глитч» и готовые стили.
-- Размеры под Full HD, 4K, 9:16, квадрат, 4:5, безопасные зоны Reels, Shorts и TikTok. Проект сохраняется в `.kb`, после сбоя программа предложит его вернуть.
+- Clips sit freely: move, cut, copy, up to 100 undo steps. Video with sound is placed as a linked pair.
+- Text and shapes (rectangle, ellipse, line, arrow, Bézier pen), transitions between clips.
+- Keyframes with easing curves, ready-made animations, speed 0.25–8×, reverse.
+- Color correction and chroma key, blur, shadow, blend modes, audio with a level meter.
+- Subtitles from speech (whisper.cpp, works offline), line editing, effects such as Karaoke, Typewriter, Glitch and ready-made styles.
+- Sizes for Full HD, 4K, 9:16, square, 4:5, safe zones for Reels, Shorts and TikTok. Projects are saved as `.kb`; after a crash the app offers to restore it.
 
-<img src="docs/screens/ru/transitions.jpg" width="100%" alt="Монтаж: образцы переходов в инспекторе и плавный переход в превью">
+<img src="docs/screens/en/transitions.jpg" width="100%" alt="Editor: transition samples in the inspector and a dissolve in the preview">
 
-### Цвет
+### Color
 
-Градиенты, палитры и всё, что нужно, чтобы подобрать и проверить цвет.
+Gradients, palettes and everything you need to pick and check a color.
 
-- Градиенты линейные, круговые и конические со смешиванием в OKLCH, меш-градиенты.
-- Палитры по правилам круга оттенков, шкала оттенков 50–950.
-- Пипетка с экрана и цвета из фото.
-- Проверка контраста по WCAG.
-- Выгрузка в PNG, SVG, CSS, JSON и ASE (Photoshop, Illustrator, InDesign).
+- Linear, radial and conic gradients with OKLCH blending, plus mesh gradients.
+- Palettes built on color-wheel rules, a 50–950 shade scale.
+- An on-screen eyedropper and colors from a photo.
+- WCAG contrast check.
+- Export to PNG, SVG, CSS, JSON and ASE (Photoshop, Illustrator, InDesign).
 
-<img src="docs/screens/ru/color.jpg" width="100%" alt="Цвет: меш-градиент с сеткой точек">
+<img src="docs/screens/en/color.jpg" width="100%" alt="Color: a mesh gradient with its grid of points">
 
-### Утилиты
+### Utilities
 
-Инструменты для картинок, QR-кодов и PDF, которые обычно ищут по разным сайтам.
+Image, QR code and PDF tools you would otherwise hunt for across different websites.
 
-- **Убрать фон** и **Увеличить ×2 / ×4** нейросетями, прозрачность сохраняется.
-- **Редактор вырезки** в духе Фотошопа: рамка, волшебная палочка, перо, ластик и «Вернуть», растушёвка и удаление каймы. Оригинал остаётся как был.
-- **Баннеры** и **Сборка баннеров:** одна картинка встаёт на все 14 шаблонов в свою сейв-зону, с фоновым элементом, тенью и свечением.
-- **Фавиконы:** из одной иконки весь набор для сайта с `site.webmanifest` и готовым `head.html`.
-- **QR-коды:** ссылка, текст, Wi-Fi, контакт, письмо, звонок, SMS, место или событие. Цвета и градиенты, форма точек и «глаз», логотип, рамка с подписью; программа сама проверяет, что код читается. Пакет из списка или CSV, PNG, SVG, JPG и WebP.
-- **QR поверх картинки:** код точками поверх своей картинки (с диска или из галереи генератора): картинка видна вокруг точек.
-- **Пакет картинок:** размер, формат, удаление метаданных и водяной знак для целой пачки.
-- **PDF:** картинки в PDF, сжатие до размера, склейка и разрезание, починка, водяной знак, номера страниц, пароль AES-256.
+- **Remove background** and **Upscale ×2 / ×4** with neural networks, transparency is kept.
+- **Cutout editor** in the spirit of Photoshop: marquee, magic wand, pen, eraser and restore brush, feathering and fringe removal. The original stays as it was.
+- **Banners** and **Banner builder:** one picture is placed on all 14 templates inside its safe zone, with a background element, shadow and glow.
+- **Favicons:** a full website set from one icon, with `site.webmanifest` and a ready `head.html`.
+- **QR codes:** a link, text, Wi-Fi, contact, email, call, SMS, place or event. Colors and gradients, dot and eye shapes, a logo, a frame with a caption; the app checks that the code reads. Batches from a list or CSV, PNG, SVG, JPG and WebP.
+- **QR over a picture:** the code as dots over your own picture (from disk or the generator gallery), and the picture shows between them.
+- **Batch images:** size, format, metadata removal and a watermark for a whole pile.
+- **PDF:** images to PDF, compress to a target size, merge and split, repair, watermark, page numbers, AES-256 password.
 
-<img src="docs/screens/ru/bgremove.jpg" width="100%" alt="Убрать фон: колибри до и после, шторка для сравнения посередине">
+<img src="docs/screens/en/bgremove.jpg" width="100%" alt="Remove background: a hummingbird before and after, with the compare slider in the middle">
 
-<img src="docs/screens/ru/qr.jpg" width="100%" alt="QR-коды: оформленный код с логотипом и подписью, проверка, что он читается">
+<img src="docs/screens/en/qr.jpg" width="100%" alt="QR codes: a styled code with a logo and a caption, checked for readability">
 
-<img src="docs/screens/ru/favicons.jpg" width="100%" alt="Фавиконы: как иконка выглядит во вкладке, поиске и на телефоне">
+<img src="docs/screens/en/favicons.jpg" width="100%" alt="Favicons: how the icon looks in a tab, in search and on a phone">
 
-<img src="docs/screens/ru/pdf.jpg" width="100%" alt="PDF: сжатие с прогнозом размера и сравнением до и после">
+<img src="docs/screens/en/pdf.jpg" width="100%" alt="PDF: compression with a size estimate and a before and after view">
 
-### Генератор картинок
+### Image generator
 
-Картинки по тексту прямо на твоём компьютере: офлайн, без подписок и лимитов.
+Text-to-image on your own computer: offline, no subscriptions and no limits.
 
-- Модели FLUX.2 klein (по умолчанию), Z-Image Turbo, SDXL, Qwen-Image, ERNIE-Image, Chroma1-HD. Скачивание с докачкой и проверкой файлов.
-- Пиши запрос по-русски: помощник перепишет его в подробный английский промт, а ты сможешь его поправить. Флаги и страны рисуются в настоящих цветах.
-- 39 стилей с картинками-примерами, в том числе «Спорт-баннер» и «Спорт 3D», и до 8 референсов с ролями «Основа», «Стиль», «Персонаж».
-- Галерея с поиском и избранным, вариации, «Перерисовать часть», «Дорисовать за краями», «Убрать фон», «Увеличить».
-- Настройки записаны внутри PNG: перетащи картинку обратно, и поля заполнятся.
+- Models: FLUX.2 klein (default), Z-Image Turbo, SDXL, Qwen-Image, ERNIE-Image, Chroma1-HD. Downloads resume and files are verified.
+- Write your request in Russian or English: the assistant rewrites it into a detailed English prompt that you can edit. Flags and countries are drawn in their real colors.
+- 39 styles with sample pictures, including "Sports banner" and "Sports 3D", and up to 8 references with roles "Base", "Style", "Character".
+- Gallery with search and favorites, variations, "Repaint a part", "Outpaint", "Remove background", "Upscale".
+- Settings are stored inside the PNG: drop the picture back and the fields fill in.
 
-Для генератора нужна видеокарта NVIDIA, AMD или Intel от 4 ГБ (удобно от 8), остальные вкладки работают на любом ПК.
+The generator needs an NVIDIA, AMD or Intel GPU with 4 GB+ of video memory (8 GB is comfortable); all other tabs run on any PC.
 
-<img src="docs/screens/ru/generator.jpg" width="100%" alt="Генератор: запрос и стиль слева, готовая картинка по центру, мониторинг железа внизу">
+<img src="docs/screens/en/generator.jpg" width="100%" alt="Generator: prompt and style on the left, the finished picture in the center, hardware monitor below">
 
-<img src="docs/screens/ru/gallery.jpg" width="100%" alt="Галерея генератора с поиском и избранным">
+<img src="docs/screens/en/gallery.jpg" width="100%" alt="Generator gallery with search and favorites">
 
-## Для разработчиков
+## For developers
 
-Один exe на Go: локальный сервер и окно WebView2 с интерфейсом из `web/`. Карта кода: [docs/MAP.md](docs/MAP.md).
+A single Go exe: a local server and a WebView2 window with the UI from `web/`. Code map: [docs/MAP.md](docs/MAP.md).
 
 ```powershell
 $env:GOOS='windows'; $env:CGO_ENABLED='0'; go build -trimpath -ldflags "-s -w -H=windowsgui" -o Konvertor.exe .
 ```
 
-Проверки: `gofmt -l .` пусто, `go test ./...`. Выпуск: `release.cmd X.Y`, дальше GitHub Actions собирает релиз.
+Checks: `gofmt -l .` is empty, `go test ./...`. Release: `release.cmd X.Y`, then GitHub Actions builds it.
 
 ---
 
 <div align="center">
 
-© Dmitrii T
+© Rocky Roketto
 
 </div>
