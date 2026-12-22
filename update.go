@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	appVersion = "8.1"
+	appVersion = "8.2"
 	appAuthor  = "Rocky Roketto"
 )
 
