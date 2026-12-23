@@ -94,6 +94,7 @@ An endless canvas where you gather references, screenshots and ideas in one plac
 - Copy items from board to board in full quality, even if the first board has already been deleted.
 - Hundreds of large photos stay smooth: up close the original loads, and on slower PCs the board lowers its detail while moving.
 - Works with the other tabs: "Send to…" passes pictures on with the board edits applied, and "To board" brings in generated pictures, video frames, palettes, QR codes and finished files.
+- Export the whole board, a section or the selection to PNG or PDF. Pictures are taken from the originals; a very large board is saved smaller, and you are told before saving.
 - A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague and delete the originals.
 - All boards are shown as tiles with previews, one click apart. After a crash, unsaved changes can be restored.
 

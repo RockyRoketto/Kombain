@@ -53,6 +53,7 @@ const TOURS = {
     {id: 'bd.magnet', sel: '#bdCanvas', kind: 'base'},
     {id: 'bd.pic', sel: '#bdCanvas', kind: 'base'},
     {id: 'bd.send', sel: '#bdBar [data-do="send"]', kind: 'new'},
+    {id: 'bd.export', sel: '#bdExport', kind: 'new'},
     {id: 'bd.group', sel: '#bdCanvas', kind: 'base'},
     {id: 'bd.tools', sel: '#bdTools', kind: 'base'},
     {id: 'bd.zoom', sel: '#bdZoom', kind: 'base'},

@@ -2785,6 +2785,10 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-pan button:disabled{opacity:.35;background:none;cursor:default}
 .bd-pan hr{width:1px;height:20px;margin:0 4px;border:0;background:var(--line2)}
 .bd-top{right:14px;top:14px}
+@media (max-width:960px){.bd-top span{display:none}}   /* иначе наезжает на название доски */
+#bdExp select{width:100%;margin-top:8px}
+#bdExp .seg2{margin-top:8px}
+#bdExp .segb:disabled{opacity:.35;cursor:default}
 #bdTidy{gap:6px}
 .bd-tools{left:50%;bottom:16px;transform:translateX(-50%);padding:6px;border-radius:18px}
 .bd-tools button{width:42px;height:42px;border-radius:13px}
@@ -2820,7 +2824,8 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-hint kbd{font:600 12px "Segoe UI";padding:1px 7px;border-radius:6px;background:var(--s3);border:1px solid var(--line2);color:var(--tx3)}
 @media (max-width:980px){.bd-hint{display:none}}   /* в узком окне наезжает на инструменты */
 @media (max-height:600px){.bd-fr{display:none}}
-.bd-name{left:14px;top:14px;max-width:min(340px,calc(100% - 260px))}
+.bd-name{left:14px;top:14px;max-width:min(340px,calc(100% - 370px))}
+@media (max-width:960px){.bd-name{max-width:calc(100% - 290px)}}
 .bd-name>button{min-width:0;gap:7px;color:var(--tx);font-weight:600}
 .bd-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bd-name svg{width:15px;height:15px;flex:none;color:var(--dim)}

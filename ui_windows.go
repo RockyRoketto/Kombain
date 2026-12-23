@@ -853,6 +853,21 @@ func pickBoardSave(name string) (string, error) {
 	return p[0], nil
 }
 
+// pickBoardExport: куда выгрузить доску; ext — png или pdf
+func pickBoardExport(ext, name string) (string, error) {
+	typeName := tr("dlg.pngFiles")
+	if ext == "pdf" {
+		typeName = tr("dlg.pdfFiles")
+	}
+	p, err := ownerDialog(func(owner uintptr) ([]string, error) {
+		return showSaveDialog(owner, tr("dlg.exportBoard"), typeName, "*."+ext, ext, name)
+	})
+	if err != nil || len(p) == 0 {
+		return "", err
+	}
+	return p[0], nil
+}
+
 // pickZipSave: куда сохранить ZIP с фавиконами
 func pickZipSave() (string, error) {
 	p, err := ownerDialog(func(owner uintptr) ([]string, error) {

@@ -8,6 +8,7 @@ function bdPanels() {
   $('bdRedo').disabled = !bd.redo.length;
   $('bdFit').disabled = none;
   $('bdTidy').disabled = bdTidyList().length < 2;
+  $('bdExport').disabled = none;
   $('bdColor').innerHTML = bdSwatch(bd.col);
   bdBarFill();
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));

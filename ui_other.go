@@ -86,3 +86,7 @@ func pickBoardOpen() (string, error) {
 func pickBoardSave(name string) (string, error) {
 	return "", errT("dlg.onlyWindows")
 }
+
+func pickBoardExport(ext, name string) (string, error) {
+	return "", errT("dlg.onlyWindows")
+}

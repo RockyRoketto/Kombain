@@ -260,6 +260,7 @@ func boardPrune(now time.Time) {
 
 func (s *Server) boardRoutes(mux *http.ServeMux) {
 	s.boardFileRoutes(mux)
+	s.boardExportRoutes(mux)
 	// картинка с доски для другой вкладки: тело — сам файл
 	mux.HandleFunc("/api/board-give", s.api(func(w http.ResponseWriter, r *http.Request) {
 		f, err := boardGive(boardOutDir(), r.URL.Query().Get("name"), r.Body)
