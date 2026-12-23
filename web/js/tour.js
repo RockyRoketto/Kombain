@@ -55,6 +55,8 @@ const TOURS = {
     {id: 'bd.tidy', sel: '#bdAlignBtn', kind: 'base'},
     {id: 'bd.export', sel: '#bdExport', kind: 'base'},
     {id: 'bd.name', sel: '#bdName', kind: 'base'},
+    {id: 'bd.pen', sel: '#bdPen', kind: 'new'},
+    {id: 'bd.shape', sel: '#bdShape', kind: 'new', dock: 'add'},
     {id: 'bd.eye', sel: '#bdEye', kind: 'new', dock: 'add'},
     {id: 'bd.font', sel: '#bdTxt', kind: 'new'},   // видно, только когда выбран текст или стикер
     {id: 'bd.find', sel: '#bdFindBtn', kind: 'new'},

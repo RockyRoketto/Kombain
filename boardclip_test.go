@@ -197,6 +197,9 @@ func TestBoardArrowsAndEdits(t *testing.T) {
 	d.Items = append(d.Items,
 		boardItem{ID: 20, Kind: "arr", X: 1, Y: 2, W: 300, H: .01, FS: 3, Col: "rose", FX: true, From: 7, To: 3},
 		boardItem{ID: 21, Kind: "arr", X: 1, Y: 2, W: 30, H: 40, FS: 3, FY: true, Lock: true},
+		boardItem{ID: 22, Kind: "pen", X: 1, Y: 2, W: 30, H: .01, FS: 6, Col: "blue", Pts: "AAAAAP//AAA="},
+		boardItem{ID: 23, Kind: "shp", X: 1, Y: 2, W: 30, H: 40, FS: 3, Shape: "star", Fill: true},
+		boardItem{ID: 24, Kind: "arr", X: 1, Y: 2, W: 30, H: 40, FS: 3, From: 23},
 	)
 	if _, err := writeBoard(p, d, nil); err != nil {
 		t.Fatal(err)
@@ -239,6 +242,26 @@ func TestBoardArrowsAndEdits(t *testing.T) {
 	for _, crop := range [][4]float64{{-.1, 0, 1, 1}, {0, 0, 0, 1}, {.6, 0, .5, 1}, {0, 0, 1e9, 1}} {
 		if it := boardItemTrim(boardItem{Kind: "img", Crop: crop, Op: 7}); it.Crop != [4]float64{} || it.Op != 0 {
 			t.Errorf("обрезка %v: %+v", crop, it)
+		}
+	}
+	for _, pts := range []string{"", "AAAA", "AAAAAP//AA==", "не base64", strings.Repeat("A", boardMaxPts*6)} {
+		if boardItemOK(boardItem{Kind: "pen", W: 1, H: 1, FS: 1, Pts: pts}) {
+			t.Errorf("принята линия с точками %.20q", pts)
+		}
+	}
+	c = boardDoc{Items: boardItems{
+		{ID: 1, Kind: "shp", W: 1, H: 1, FS: 1, Shape: "x", Text: "x", FX: true, Pts: "x"},
+		{ID: 2, Kind: "pen", W: 1, H: 1, FS: 1, Pts: "AAAAAP//AAA=", Shape: "oval", Fill: true},
+		{ID: 3, Kind: "arr", W: 1, H: 1, FS: 1, From: 1, To: 2},
+	}}
+	if boardClean(&c, nil) != 0 || c.Items[0] != (boardItem{ID: 1, Kind: "shp", W: 1, H: 1, FS: 1, Shape: "rect"}) ||
+		c.Items[1] != (boardItem{ID: 2, Kind: "pen", W: 1, H: 1, FS: 1, Pts: "AAAAAP//AAA="}) || c.Items[2].From != 1 || c.Items[2].To != 0 {
+		t.Errorf("%+v", c.Items)
+	}
+	js, _ := webFS.ReadFile("web/js/boardink.js")
+	for _, k := range boardShapes {
+		if !strings.Contains(string(js), "\n  "+k+": ") || pageDict()[langRU]["bd.shp."+k] == "" || pageDict()[langEN]["bd.shp."+k] == "" {
+			t.Error("на странице нет фигуры", k)
 		}
 	}
 	if boardItemOK(boardItem{Kind: "arr", W: 1, H: 1}) {

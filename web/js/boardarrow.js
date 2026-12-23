@@ -23,7 +23,11 @@ function bdLinks() {
     if (!to[1]) p.to = 0;
     const mid = to.map((q, i) => q ? [q.x + q.w / 2, q.y + q.h / 2] : end[i]);
     const dx = Math.abs(mid[0][0] - mid[1][0]), dy = Math.abs(mid[0][1] - mid[1][1]), gap = p.fs * 2;
-    const out = to.map(q => q ? Math.min(dx ? (q.w / 2 + gap) / dx : Infinity, dy ? (q.h / 2 + gap) / dy : Infinity) : 0);   // какая доля пути проходит внутри предмета
+    const out = to.map(q => {
+      if (!q) return 0;
+      const u = dx / (q.w / 2 + gap), v = dy / (q.h / 2 + gap);
+      return 1 / (q.shape === 'oval' ? Math.hypot(u, v) : q.shape === 'dia' ? u + v : Math.max(u, v));   // у овала и ромба край ближе, чем у прямоугольника
+    });   // какая доля пути проходит внутри предмета
     const cut = out[0] + out[1] < 1;   // предметы внахлёст: от середины до середины
     const [a, b] = to.map((q, i) => q && cut ? [0, 1].map(k => mid[i][k] + (mid[1 - i][k] - mid[i][k]) * out[i]) : mid[i]);
     bdEndsSet(p, a, b);
@@ -32,13 +36,15 @@ function bdLinks() {
 // стрелку потащили саму по себе: от предметов она отцепляется
 const bdUnlink = list => { if (list.length === 1 && bdIsArr(list[0])) list[0].from = list[0].to = 0; };
 
-function bdArrHit(p, x, y) {
-  const [[ax, ay], [bx, by]] = bdEnds(p), dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(ax + dx * k - x, ay + dy * k - y) <= Math.max(p.fs * 1.5, 7 / bdv.z);
+// как далеко точка от отрезка
+function bdSegFar([ax, ay], [bx, by], x, y) {
+  const dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + dx * k - x, ay + dy * k - y);
 }
+const bdArrHit = (p, x, y) => bdSegFar(...bdEnds(p), x, y) <= Math.max(p.fs * 1.5, 7 / bdv.z);
 // задевает ли сама линия прямоугольник b, а не её рамка
-function bdArrCross(p, b) {
-  const [[ax, ay], [bx, by]] = bdEnds(p);
+const bdArrCross = (p, b) => bdSegCross(...bdEnds(p), b);
+function bdSegCross([ax, ay], [bx, by], b) {
   let t0 = 0, t1 = 1;
   for (const [s, d, lo, hi] of [[ax, bx - ax, b.x0, b.x1], [ay, by - ay, b.y0, b.y1]]) {
     if (!d) { if (s < lo || s > hi) return false; continue; }
@@ -78,7 +84,9 @@ function bdEndAt(px, py) {
 // к чему прилипнет конец в этой точке. К разделу и закреплённому — только у края: внутри стрелки ставят на них, а не к ним
 function bdLinkAt(x, y) {
   const m = 8 / bdv.z;
-  return bd.items.findLast(p => !bdIsArr(p) && x >= p.x - m && y >= p.y - m && x <= p.x + p.w + m && y <= p.y + p.h + m && (!(p.lock || bdIsSec(p)) || bdSecGrab(p, x, y)));
+  const at = p => !bdIsLine(p) && x >= p.x - m && y >= p.y - m && x <= p.x + p.w + m && y <= p.y + p.h + m && (!(p.lock || bdIsSec(p)) || bdSecGrab(p, x, y));
+  const p = bd.items.findLast(at);
+  return p && bdHollow(p) && !bdSecGrab(p, x, y) && bd.items.findLast(q => at(q) && !bdHollow(q)) || p;   // внутри контура — то, что он обводит
 }
 function bdAim(id) { if (bdv.aim !== id) { bdv.aim = id; bdPaint(); } }   // что подсветить
 // a: {k: 'end', p, i — какой конец, far — где другой}, у новой стрелки born и home — от чего она началась. Ctrl — не прилипать, Shift — под ровным углом
@@ -86,13 +94,15 @@ function bdArrDown(x, y, px, py, free) {
   if (!bdRoom(1)) { bdTool('select'); return; }
   bd.act = {k: 'end', born: true, p: null, i: 1, far: [x, y], home: free ? null : bdLinkAt(x, y), x, y, px, py, on: false, snap: bdSnap()};
 }
+// точка на том же расстоянии от far, но под углом, кратным 15°
+function bdEven(far, x, y) {
+  const dx = x - far[0], dy = y - far[1], q = Math.PI / 12, r = Math.round(Math.atan2(dy, dx) / q) * q, n = Math.hypot(dx, dy);
+  return [far[0] + Math.cos(r) * n, far[1] + Math.sin(r) * n];
+}
 function bdEndTo(a, x, y, free, even) {
   if (!a.p) bdPut([a.p = {kind: 'arr', fs: BD_ARR * bdBig(), col: '', x: a.x, y: a.y, w: BD_THIN, h: BD_THIN}]);
   const p = a.p, side = a.i ? 'to' : 'from', other = a.i ? 'from' : 'to';
-  if (even) {
-    const dx = x - a.far[0], dy = y - a.far[1], q = Math.PI / 12, r = Math.round(Math.atan2(dy, dx) / q) * q, n = Math.hypot(dx, dy);
-    x = a.far[0] + Math.cos(r) * n; y = a.far[1] + Math.sin(r) * n;
-  }
+  if (even) [x, y] = bdEven(a.far, x, y);
   if (a.home) p.from = bdInRect(a.home, x, y) ? 0 : a.home.id;   // начало и конец внутри одного предмета: просто линия на нём
   let hit = free || even ? null : bdLinkAt(x, y);
   if (hit && (hit === a.home || hit.id === p[other])) hit = null;

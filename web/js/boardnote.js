@@ -13,7 +13,7 @@ const BD_COLS = {   // фон стикера; буквы и рамка разд�
   gray: ['#cfccc6', '#85838a'],
 };
 const BD_INK = '#2b2720';   // буквы на стикере и табличке: фон у них светлый
-const BD_DEF = {note: 'sand', sec: 'gray', text: '', arr: ''};   // обычный цвет вида
+const BD_DEF = {note: 'sand', sec: 'gray', text: '', arr: '', pen: '', shp: ''};   // обычный цвет вида
 bd.col = 'sand';   // цвет новых стикеров
 bd.edit = null;    // правка текста на месте, см. bdEdit
 const bdIsSec = p => p.kind === 'sec', bdIsNote = p => p.kind === 'note';
@@ -28,14 +28,14 @@ const bdAutoW = p => Math.max(p.fs, bdTextWide(p) + p.fs * .1);
 const bdHugs = p => p.kind === 'text' && bdLines(p).length === p.text.split('\n').length && Math.abs(p.w - bdAutoW(p)) < p.fs * .06;
 // высота по тексту; auto — предел ширины, пока её не задали рукой; min — ниже стикер не сжимать
 function bdTextFit(p, auto, min = p.h) {
-  if (bdIsSec(p)) return;
+  if (bdIsSec(p) || bdIsInk(p)) return;
   if (auto && !bdIsNote(p)) p.w = Math.min(auto, bdAutoW(p));
   p.h = bdIsNote(p) ? Math.max(min, bdTextH(p)) : bdTextH(p);
 }
 const bdTextClean = s => s.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[\0-\x08\x0b-\x1f]/g, '').replace(/\s+$/, '');
 
 // ----- рисование. k — точек холста в единице поля, px — точек холста в точке экрана (0 — без названий разделов) -----
-function bdDrawItem(g, p, k, px) { bdIsSec(p) ? bdDrawSec(g, p, k, px) : bdIsArr(p) ? bdDrawArr(g, p, k) : bdDrawText(g, p, k); }
+function bdDrawItem(g, p, k, px) { bdIsSec(p) ? bdDrawSec(g, p, k, px) : bdIsArr(p) ? bdDrawArr(g, p, k) : bdIsInk(p) ? bdDrawInk(g, p, k) : bdDrawText(g, p, k); }
 function bdDrawNote(g, p, k) {
   const r = p.fs * .25;
   if (p.h * k > 24) {   // тень обычным прямоугольником: размытая на слабой машине дорогая
@@ -147,7 +147,7 @@ function bdWrap() {
 const bdTa = $('bdEdit');
 function bdEdit(p, fresh) {
   bdEditEnd();
-  if (bd.act || p.lock || bdIsImg(p) || bdIsArr(p)) return;
+  if (bd.act || p.lock || bdIsImg(p) || bdIsArr(p) || bdIsInk(p)) return;
   bdSelect([p.id], true);
   const auto = fresh && p.kind === 'text' || bdHugs(p) ? Math.max(p.fs * 24, p.w) : 0;
   bd.edit = {p, was: p.text || '', w: p.w, h: p.h, auto, top: fresh ? bd.undo.at(-1) : null, fresh};

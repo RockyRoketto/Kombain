@@ -12,6 +12,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -33,7 +34,7 @@ import (
 const (
 	boardExt      = ".kboard"
 	boardApp      = "kombain-board"
-	boardVersion  = 5 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот и шрифт текста; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardVersion  = 6 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот и шрифт текста, 6 — карандаш и фигуры; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
 	boardMaxJSON  = 16 << 20
 	boardMaxDir   = 4 << 20 // оглавление ZIP
 	boardMaxItems = 5000
@@ -45,6 +46,7 @@ const (
 	boardMaxText  = 20000 // знаков в одном тексте
 	boardMaxTitle = 200   // в названии раздела
 	boardMaxFont  = 100   // в имени шрифта
+	boardMaxPts   = 4000  // точек в линии карандаша
 
 	boardSrcAge  = 30 * 24 * time.Hour
 	boardSrcSize = 4 << 30
@@ -56,13 +58,15 @@ var (
 
 	// цвета стикеров, текста и разделов: BD_COLS в boardnote.js
 	boardCols = []string{"sand", "clay", "rose", "plum", "blue", "teal", "moss", "gray"}
+	// виды фигур: BD_SHAPES в boardink.js
+	boardShapes = []string{"rect", "oval", "tri", "dia", "star"}
 
 	errBoardBad = errors.New("board: bad file")
 	errBoardNew = errors.New("board: newer version")
 	errBoardBig = errors.New("board: too big")
 )
 
-// boardItem: предмет доски: картинка (img), текст (text), стикер (note), раздел (sec, в Text название) или стрелка (arr, boardarrow.js). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
+// boardItem: предмет доски: картинка (img), текст (text), стикер (note), раздел (sec, в Text название), стрелка (arr, boardarrow.js), линия карандаша (pen) или фигура (shp, boardink.js). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
 type boardItem struct {
 	ID   int     `json:"id"`
 	Kind string  `json:"kind"`
@@ -92,6 +96,12 @@ type boardItem struct {
 	From int `json:"from,omitempty"`
 	To   int `json:"to,omitempty"`
 
+	// карандаш: точки в долях прямоугольника, base64 от пар uint16. Строка, а не массив: короче, и предметы можно сравнивать
+	Pts string `json:"pts,omitempty"`
+	// фигура: вид из boardShapes, закрашена ли
+	Shape string `json:"shape,omitempty"`
+	Fill  bool   `json:"fill,omitempty"`
+
 	Grp  int  `json:"grp,omitempty"`  // номер группы
 	Lock bool `json:"lock,omitempty"` // закреплён
 }
@@ -99,6 +109,15 @@ type boardItem struct {
 func boardCropOK(c [4]float64) bool {
 	const e = 1e-6
 	return c[0] >= 0 && c[1] >= 0 && c[2] >= .0001 && c[3] >= .0001 && c[0]+c[2] <= 1+e && c[1]+c[3] <= 1+e
+}
+
+// boardPtsOK: точек от двух до boardMaxPts, по четыре байта
+func boardPtsOK(s string) bool {
+	if len(s) > base64.StdEncoding.EncodedLen(boardMaxPts*4) {
+		return false
+	}
+	b, err := base64.StdEncoding.DecodeString(s)
+	return err == nil && len(b) >= 8 && len(b)%4 == 0
 }
 
 // boardItemOK: вид известен, числа и текст в пределах
@@ -111,8 +130,10 @@ func boardItemOK(it boardItem) bool {
 		return true
 	case "text", "note": // стикер бывает и пустой
 		return boardNum(it.FS) && it.FS >= .01 && (it.Kind == "note" || strings.TrimSpace(it.Text) != "") && utf8.RuneCountInString(it.Text) <= boardMaxText
-	case "arr": // FS — толщина
+	case "arr", "shp": // FS — толщина
 		return boardNum(it.FS) && it.FS >= .01
+	case "pen":
+		return boardNum(it.FS) && it.FS >= .01 && boardPtsOK(it.Pts)
 	case "sec":
 		return utf8.RuneCountInString(it.Text) <= boardMaxTitle
 	}
@@ -135,6 +156,14 @@ func boardItemTrim(it boardItem) boardItem {
 	if it.Kind != "text" && it.Kind != "note" || !boardFontOK(it.Font) {
 		it.Font = "" // чужое имя — не повод терять предмет: останется обычный шрифт
 	}
+	if it.Kind != "pen" {
+		it.Pts = ""
+	}
+	if it.Kind != "shp" {
+		it.Shape, it.Fill = "", false
+	} else if !slices.Contains(boardShapes, it.Shape) {
+		it.Shape = boardShapes[0]
+	}
 	if it.Kind == "img" {
 		it.Text, it.FS, it.Col = "", 0, ""
 		if !boardCropOK(it.Crop) {
@@ -155,6 +184,8 @@ func boardItemTrim(it boardItem) boardItem {
 		it.FS, it.FX, it.FY = 0, false, false
 	case "arr":
 		it.Text = ""
+	case "pen", "shp":
+		it.Text, it.FX, it.FY = "", false, false
 	default:
 		it.FX, it.FY = false, false
 	}
@@ -518,11 +549,11 @@ func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 	return lost
 }
 
-// boardLinks отцепляет стрелки от того, чего на доске нет, от других стрелок и от одного предмета с двух концов
+// boardLinks отцепляет стрелки от того, чего на доске нет, от других стрелок и линий и от одного предмета с двух концов
 func boardLinks(items boardItems) {
 	ok := map[int]bool{0: true}
 	for _, it := range items {
-		ok[it.ID] = it.Kind != "arr"
+		ok[it.ID] = it.Kind != "arr" && it.Kind != "pen"
 	}
 	for i := range items {
 		it := &items[i]

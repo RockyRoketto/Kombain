@@ -23,9 +23,9 @@ const bdSwatch = (key, ink) => `<i class="bd-sw${ink ? '' : ' sq'}" style="backg
 // Остальное (слои, закрепить, «Отправить в…», «Обвести разделом») — в меню правой кнопки
 let bdBarWas = '';
 function bdBarFill() {
-  const el = $('bdBar'), list = bdPicked(), tint = bdTinted(), text = bdLettered();
-  const col = tint.length ? bdSame(tint.map(bdColKey)) : null;
-  const pics = bdPics(), locked = bdAllLocked();
+  const el = $('bdBar'), draw = bdDrawing(), list = draw ? [] : bdPicked(), tint = draw ? [] : bdTinted(), text = draw ? [] : bdLettered();
+  const col = draw ? bd.draw.col : tint.length ? bdSame(tint.map(bdColKey)) : null;
+  const pics = draw ? [] : bdPics(), locked = !draw && bdAllLocked();
   const btn = (k, title, in_, on) => `<button type="button" data-do="${k}"${on ? ' class="on"' : ''} title="${esc(title)}" aria-label="${esc(title)}">${in_ || `<svg viewBox="0 0 24 24">${BD_ICO[k]}</svg>`}</button>`;
   const parts = bd.crop ? [btn('uncrop', t('bd.uncropT'), esc(t('bd.uncrop'))), btn('cropok', t('bd.cropOkT'), esc(t('bd.cropOk')), true)]
   : locked ? [btn('lock', t('bd.unlock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.lock}</svg><span>${esc(t('bd.unlock'))}</span>`), btn('dup', t('bd.dup') + ' (Ctrl+D)')]
@@ -33,10 +33,11 @@ function bdBarFill() {
     (pics.length === 1 && list.length === 1 ? btn('crop', t('bd.crop') + ' (Enter)', '', !!pics[0].crop) : '')
       + (pics.length ? btn('turn', t('bd.turn'), `<svg viewBox="0 0 24 24">${BD_ICO.rotate}</svg>`)
       + btn('gray', t('bd.gray'), '', pics.every(p => p.bw)) + btn('op', t('bd.op'), '', pics.some(p => p.op)) : ''),
-    (tint.length ? btn('color', t('bd.colT'), col === null ? '<i class="bd-sw mix"></i>' : bdSwatch(col, !tint.some(bdIsNote))) : '')
+    ...bdInkParts(),
+    (tint.length || draw ? btn('color', t('bd.colT'), col === null ? '<i class="bd-sw mix"></i>' : bdSwatch(col, !tint.some(bdIsNote))) : '')
       + (text.length ? '<i data-txt></i>' : ''),   // сюда встаёт #bdTxt
-    bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : '',
-    btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)'),
+    draw ? '' : bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : '',
+    draw ? '' : btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)'),
   ];
   const s = parts.filter(Boolean).join('<hr>');
   if (text.length) bdTxtFill(text);
@@ -50,11 +51,11 @@ function bdBarFill() {
   if (keep && slot) at.focus();
 }
 // Какой набор в доке. Выбрали предмет — «Правка» открывается сама, сняли выбор — возвращается «Добавить».
-// Взяли инструмент из «Добавить» (хоть клавишей) — открывается «Добавить». Пока мышь что-то тянет, набор не меняется.
+// Взяли инструмент из «Добавить» (хоть клавишей) — открывается «Добавить», а с карандашом и фигурой — «Правка» с их настройками. Пока мышь что-то тянет, набор не меняется.
 const bdk = {at: 'add', sel: false, tool: 'select'};
 const BD_SETS = {add: 'bdAdd', edit: 'bdBar'};
 function bdDock(k) {
-  if (k === 'edit' && !bd.sel.size) return;
+  if (k === 'edit' && !bd.sel.size && !bdDrawing()) return;
   if (k !== bdk.at) bdPopsOff();
   bdk.at = k;
   bdDockShow();
@@ -67,7 +68,7 @@ function bdDockShow() {
     const on = b.dataset.dock === bdk.at;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
-    if (b.dataset.dock === 'edit') b.disabled = !bd.sel.size;
+    if (b.dataset.dock === 'edit') b.disabled = !bd.sel.size && !bdDrawing();
   });
 }
 function bdDockSync() {
@@ -79,7 +80,8 @@ function bdDockSync() {
   }
   if (bd.tool !== bdk.tool) {
     bdk.tool = bd.tool;
-    if (!free) bdk.at = 'add';
+    bdPopsOff();
+    if (!free) bdk.at = bdDrawing() ? 'edit' : 'add'; else if (!sel) bdk.at = 'add';
   }
   bdDockShow();
 }
@@ -90,6 +92,7 @@ function bdPopsOff() {
   if (bdOpOn()) bdOpShow(false);
   if (bdSendOn()) bdSendMenu(null);
   if (bdTurnOn()) bdTurnShow(false);
+  if (bdKindOn()) bdKindShow(false);
   if (bdSizesOn()) bdSizesShow(false);
   if (fp.sel === bdFontEl) fpClose();
 }
@@ -115,8 +118,8 @@ function bdPalette(at) {
   el.classList.toggle('hide', !at);
   $('bdColor').setAttribute('aria-expanded', at === 'tools');
   if (!at) return;
-  const tint = bdTinted(), ink = tint.length > 0 && !tint.some(bdIsNote), now = tint.length ? bdSame(tint.map(bdColKey)) : bd.col;
-  const keys = [...(tint.length && tint.every(p => !BD_DEF[p.kind]) ? [''] : []), ...Object.keys(BD_COLS)];
+  const draw = bdDrawing(), tint = draw ? [] : bdTinted(), ink = draw || tint.length > 0 && !tint.some(bdIsNote), now = draw ? bd.draw.col : tint.length ? bdSame(tint.map(bdColKey)) : bd.col;
+  const keys = [...(draw || tint.length && tint.every(p => !BD_DEF[p.kind]) ? [''] : []), ...Object.keys(BD_COLS)];
   el.innerHTML = keys.map(k => { const n = esc(t(`bd.col.${k || 'none'}`)); return `<button type="button" data-col="${k}" class="${k === now ? 'on' : ''}" title="${n}" aria-label="${n}">${bdSwatch(k, ink)}</button>`; }).join('');
   bdPopAt(el, (at === 'bar' ? $('bdBar').querySelector('[data-do=color]') : $('bdColor')).getBoundingClientRect());
 }
@@ -134,6 +137,7 @@ function bdPopAt(el, r) {
   el.style.top = y + 'px';
 }
 function bdSetCol(key) {
+  if (bdDrawing()) { bd.draw.col = key; bdPanels(); return; }
   const list = bdTinted();
   if (list.some(p => bdColKey(p) !== key)) {
     bdMark();
@@ -271,6 +275,8 @@ const BD_DO = {
   crop: () => bdCropStart(), uncrop: () => bdCropWhole(), cropok: () => bdEditEnd(),
   flipH: () => bdFlip('fx'), flipV: () => bdFlip('fy'), gray: () => bdGray(), op: () => bdOpShow(!bdOpOn()),
   turn: () => bdTurnShow(!bdTurnOn()), rotate: () => bdRotate(),
+  shape: () => bdKindShow(!bdKindOn()), line: () => bdInkSet('fill', false), fill: () => bdInkSet('fill', true),
+  size0: () => bdInkSet('size', 0), size1: () => bdInkSet('size', 1), size2: () => bdInkSet('size', 2),
   group: () => bdGroup(), ungroup: () => bdUngroup(), lock: () => bdLock(),
   dup: () => bdDup(), del: () => bdDelete(),
 };
@@ -278,7 +284,7 @@ $('bdBar').addEventListener('click', e => {
   const b = e.target.closest('[data-do]');
   if (!b) return;
   if (!/^(color|sizes|uncrop)$/.test(b.dataset.do)) bdEditEnd();
-  if (bd.sel.size) BD_DO[b.dataset.do](b);
+  if (bd.sel.size || bdDrawing()) BD_DO[b.dataset.do](b);
 });
 $('bdPal').addEventListener('click', e => { const b = e.target.closest('[data-col]'); if (b) { bdSetCol(b.dataset.col); bdPalette(null); } });
 $('bdColor').onclick = () => bdPalette(bdPalAt === 'tools' ? null : 'tools');

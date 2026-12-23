@@ -51,7 +51,7 @@ function bdPicsSync() {
   }
 }
 function bdVis(p) {
-  const m = bdIsArr(p) ? p.fs * 5 : 0;   // остриё шире самой линии
+  const m = bdIsArr(p) ? p.fs * 5 : bdIsPen(p) ? p.fs : 0;   // остриё шире самой линии
   return p.x + p.w + m > bdv.x && p.y + p.h + m > bdv.y && p.x - m < bdv.x + bdv.W / bdv.z && p.y - m - (bdIsSec(p) ? BD_PILL.up / bdv.z : 0) < bdv.y + bdv.H / bdv.z;
 }
 // какая копия нужна предмету при этом масштабе; 0 — оригинал
@@ -356,6 +356,7 @@ function bdDraw() {
     if (!bdVis(p)) continue;
     if (bdIsImg(p)) bdDrawImg(cx, p); else bdDrawItem(cx, p, k, bdv.D);
   }
+  if (bd.act?.ink) bdDrawInk(cx, bd.act.ink, k);
   if (bd.crop) { bdDrawCrop(); bdSizeTag(); bdDockSync(); return; }
   if (bd.tool === 'pick') { $('bdSz').classList.add('hide'); bdDockSync(); return; }   // пипетка берёт цвет с холста: рамок на нём быть не должно
   cx.strokeStyle = col.sel;

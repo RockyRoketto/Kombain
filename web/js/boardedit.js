@@ -81,7 +81,7 @@ const bdTidyOne = () => { const p = bd.sel.size === 1 && bdPicked()[0]; return p
 // блоки: списки предметов, которые держатся вместе. Выбрана одна группа — раскладывается она сама
 function bdTidyList() {
   const one = bdTidyOne(), out = new Map();
-  const list = bdOuter(one ? bdWhole().filter(p => p !== one) : bd.sel.size > 1 ? bdPicked() : bd.items).filter(p => !p.lock && !bdIsArr(p));
+  const list = bdOuter(one ? bdWhole().filter(p => p !== one) : bd.sel.size > 1 ? bdPicked() : bd.items).filter(p => !p.lock && !bdIsLine(p));
   const same = list[0]?.grp && list.every(p => p.grp === list[0].grp);
   for (const p of list) { const k = !same && p.grp ? 'g' + p.grp : p; if (out.has(k)) out.get(k).push(p); else out.set(k, [p]); }
   return [...out.values()];
@@ -261,7 +261,7 @@ function bdCtx(cx, cy, p) {
     {label: t('bd.bwd'), key: 'Ctrl+[', run: () => bdOrder(false, true)},
     {label: t('bd.behind'), key: '[', run: () => bdOrder(false)},
     '-']),
-    ...(bdLone() ? [{label: t(secs ? 'bd.rename' : 'bd.edit'), key: 'Enter', run: () => bdEdit(p)}] : []),
+    ...(bdLone() && !bdIsShp(p) ? [{label: t(secs ? 'bd.rename' : 'bd.edit'), key: 'Enter', run: () => bdEdit(p)}] : []),
     ...(bdIsImg(p) ? [{label: t('bd.look'), key: t('bd.dbl'), run: () => bdLook(p)}] : []),
     ...(bdSendList().length ? [{label: t('bd.send'), run: () => bdSendMenu({left: cx, right: cx, top: cy, bottom: cy})}] : []),
     {label: t(secs === 1 && bd.sel.size === 1 ? 'bd.expSecM' : 'bd.expSelM'), run: () => bdExpOpen('sel')},
