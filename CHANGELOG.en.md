@@ -3,6 +3,15 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 9.1
+
+- Board: a pencil and shapes, with their settings in the bottom bar. The pencil also draws over pictures.
+- Board: the bottom bar switches between Add and Edit.
+- Board: any Windows font and size for text and sticky notes, both change with the mouse wheel. The font list opens instantly and has search; the editor uses the same list.
+- Board: align by edges or centers, an eyedropper, rotation, search across notes and sections, a black and white view of the whole board.
+- Board: "Send to…" moved to the right-click menu, and a .kboard file opens with a double-click.
+- Fixed: fonts such as "Akrobat Bold" were not applied.
+
 ## 9.0
 
 - New Board tab: an endless canvas for references, screenshots and ideas. The first visit opens an example that shows the way around.
