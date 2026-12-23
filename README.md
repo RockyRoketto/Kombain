@@ -89,8 +89,8 @@ An endless canvas where you gather references, screenshots and ideas in one plac
 - Zoom with the wheel, move around with Space or the middle button.
 - Select with a click or a frame, move, delete, undo and redo.
 - Hundreds of large photos stay smooth: up close the original loads, and on slower PCs the board lowers its detail while moving.
-
-The board is not saved between launches yet.
+- A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague and delete the originals.
+- All boards are shown as tiles with previews, one click apart. After a crash, unsaved changes can be restored.
 
 ### Utilities
 

@@ -78,3 +78,11 @@ func pickScreenColor() (string, error) {
 func pickQRSave(ext, name string) (string, error) {
 	return "", errT("dlg.onlyWindows")
 }
+
+func pickBoardOpen() (string, error) {
+	return "", errT("dlg.onlyWindows")
+}
+
+func pickBoardSave(name string) (string, error) {
+	return "", errT("dlg.onlyWindows")
+}

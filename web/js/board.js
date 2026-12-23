@@ -1,6 +1,6 @@
 // ---------- вкладка «Доска»: модель и отмена ----------
-// Предмет: {id, kind: 'img', path, pw, ph (размер файла), x, y, w, h (место на поле)}. Порядок в bd.items — порядок слоёв.
-// Файлы доски: boarddraw.js (рисование и подгрузка), boardinput.js (мышь и клавиши), boardpanel.js (панели и добавление файлов).
+// Предмет: {id, kind: 'img', path (картинка в board-src, см. boardfile.go), pw, ph (её размер), x, y, w, h (место на поле)}. Порядок в bd.items — порядок слоёв.
+// Файлы доски: boarddraw.js (рисование и подгрузка), boardinput.js (мышь и клавиши), boardpanel.js (панели и добавление файлов), boardfile.js (файл доски и список досок).
 const bd = {
   items: [], sel: new Set(),   // sel — id выбранных
   undo: [], redo: [], nextId: 1,
@@ -14,6 +14,7 @@ function bdMark(snap = bdSnap()) {
   bd.undo.push(snap);
   if (bd.undo.length > BD_UNDO) bd.undo.shift();
   bd.redo = [];
+  bdEdited();
 }
 function bdRestore(snap) {
   bd.items = snap.items.map(p => ({...p}));
@@ -24,10 +25,11 @@ function bdBack(from, to) {
   if (bd.act || !from.length) return;
   to.push(bdSnap());
   bdRestore(from.pop());
+  bdEdited();
 }
 const bdUndo = () => bdBack(bd.undo, bd.redo), bdRedo = () => bdBack(bd.redo, bd.undo);
 // предметы поменялись: лишние картинки из памяти, кнопки, поле
-function bdChanged() { bdPicsSync(); bdPanels(); bdPaint(); }
+function bdChanged() { bdPicsSync(); bdPanels(); bdNameShow(); bdPaint(); }
 function bdSelect(ids) { bd.sel = new Set(ids); bdPanels(); bdPaint(); }
 function bdDelete() {
   if (bd.act || !bd.sel.size) return;

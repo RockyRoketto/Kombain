@@ -22,10 +22,18 @@ function bdSizeTag() {
 
 // at — точка экрана {px, py}, куда бросили; без неё в середину, не поверх других
 async function bdAddPaths(paths, at) {
+  const board = paths.find(p => BD_FILE.test(p));
+  if (board) { await bdOpen(board); return; }
   const good = paths.filter(p => BD_IMG.test(p));
   if (!good.length) { say('warn', t('bd.noImgTitle'), t('bd.formats')); return; }
+  if (!bdf.open || bdHomeOn()) {   // бросили на список досок: картинки начинают новую
+    if (!await bdNew()) return;
+    at = null;
+  }
+  const gen = bdf.gen;
   const r = await api('board-info', {paths: good});
   if (r.error || !r.pics) { say('err', t('bd.noImgTitle'), r.error || ''); return; }
+  if (gen !== bdf.gen) return;   // пока картинки копировались, открыли другую доску
   if (r.bad.length) say('warn', t('bd.badTitle'), nameList(r.bad, n => n).join(', '));
   if (!r.pics.length) return;
   bdActCancel();
@@ -56,13 +64,15 @@ async function bdDropFiles(entries, at) {
 
 let bdInited = false;
 function bdTabChanged() {
-  if (tab !== 'board') { if (bdInited) { bdActCancel(); bdSpace = false; bdRest(); } return; }
+  if (tab !== 'board') { if (bdInited) { bdActCancel(); bdSpace = false; bdMenu(false); bdRest(); bdSave(); } return; }
   if (!bdInited) {
     bdInited = true;
     if (bdv.soft = bdSoftCheck()) bdv.low = 2;
     api('board-info', {paths: []}).then(r => { if (r.mem) bdv.limit = r.mem * 1048576; });
     bdTheme();
+    if (!bdf.open) bdStart();
   }
+  if (bdf.grey) { bdf.grey = false; bdEdited(); }   // ушли раньше, чем загрузились картинки: миниатюра доделается сейчас
   bdResize(); bdPanels(); bdCursor(); bdZoomText(); bdPaint();
 }
 

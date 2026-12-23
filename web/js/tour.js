@@ -42,6 +42,7 @@ const TOURS = {
   ],
   board: [
     {id: 'bd.add', sel: '#bdImg', kind: 'new'},
+    {id: 'bd.name', sel: '#bdName', kind: 'new'},
     {id: 'bd.tools', sel: '#bdTools', kind: 'base'},
     {id: 'bd.zoom', sel: '#bdZoom', kind: 'base'},
     {id: 'bd.undo', sel: ['#bdUndo', '#bdRedo'], kind: 'base'},

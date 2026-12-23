@@ -338,6 +338,7 @@ $('resetAll').onclick = async () => {
   if (r.error) { say('err', t('setp.reset'), r.error); return; }
   try {
     tkAutosave();   // отложенное автосохранение не успело бы до перезагрузки
+    await bdKeepNow();
     Object.keys(localStorage).filter(k => k.startsWith('konv9000') && !RESET_KEEP.includes(k)).forEach(k => localStorage.removeItem(k));
   } catch (e) {}
   location.reload();

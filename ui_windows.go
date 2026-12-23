@@ -834,6 +834,25 @@ func pickProjectSave() (string, error) {
 	return p[0], nil
 }
 
+func pickBoardOpen() (string, error) {
+	p, err := dialogOnUI(false, false, tr("dlg.openBoard"), tr("dlg.boardFiles"), "*"+boardExt)
+	if err != nil || len(p) == 0 {
+		return "", err
+	}
+	return p[0], nil
+}
+
+// pickBoardSave: «Сохранить как» для доски; name — имя, которое диалог предложит
+func pickBoardSave(name string) (string, error) {
+	p, err := ownerDialog(func(owner uintptr) ([]string, error) {
+		return showSaveDialog(owner, tr("dlg.saveBoard"), tr("dlg.boardFiles"), "*"+boardExt, strings.TrimPrefix(boardExt, "."), name)
+	})
+	if err != nil || len(p) == 0 {
+		return "", err
+	}
+	return p[0], nil
+}
+
 // pickZipSave: куда сохранить ZIP с фавиконами
 func pickZipSave() (string, error) {
 	p, err := ownerDialog(func(owner uintptr) ([]string, error) {

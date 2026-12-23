@@ -45,10 +45,11 @@ async function mtAskSave() {
 }
 // Обновление перезапускает программу, поэтому сначала про проект. Ответ api или null, если передумали.
 async function appUpdate() {
-  if (askDone || !await mtAskSave()) return null;
+  if (askDone || !await bdLeave() || !await mtAskSave()) return null;
   const r = await api('app-update');
   // проект решили не сохранять: после перезапуска его не предлагаем. Любая правка перепишет автосохранение без отметки.
   if (!r.error && tkDirty()) storeSet(TK_SAVE_KEY, JSON.stringify(Object.assign(tkFile(), {path: tkPath, dirty: true, dropped: true})));
+  if (!r.error && bdUnsaved()) bdKeepDrop();   // и доску, если её решили не сохранять
   return r;
 }
 
@@ -56,6 +57,7 @@ async function appUpdate() {
 window.__konvClose = async running => {
   api('close-ack');
   if (askDone) return;
+  if (!await bdLeave()) return;   // доска дописывается сама, вопрос только при неудаче
   if (tkDirty()) {
     if (!await mtAskSave()) return;
   } else if (!running && (files.length || plFiles.length || bFiles.length)) {
@@ -69,7 +71,7 @@ window.__konvClose = async running => {
 };
 
 // Новый запуск чистый. Автосохранение нужно только затем, чтобы вернуть проект после сбоя.
-if (NEW_RUN) (async () => {
+async function mtRecover() {
   let saved = null;
   try { saved = JSON.parse(storeGet(TK_SAVE_KEY) || 'null'); } catch (e) {}
   storeSet(TK_SAVE_KEY, '');
@@ -87,4 +89,9 @@ if (NEW_RUN) (async () => {
   tkChanged();
   mtTextRefresh();
   tkFit();
+}
+if (NEW_RUN) (async () => {
+  const board = await api('board-state');   // сразу: новая доска перепишет эту запись
+  await mtRecover();
+  await bdRecover(board);
 })();

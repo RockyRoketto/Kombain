@@ -1,0 +1,570 @@
+package main
+
+// Файл доски (.kboard): ZIP, внутри board.json, картинки img/<хеш>.<расширение> и миниатюра thumb.jpg.
+// Пока доска открыта, её картинки лежат в общей папке cache\board-src под именем по содержимому: одинаковая картинка
+// хранится один раз, исходник можно удалить, а копии для поля (board.go) не делаются заново.
+// Файл могли прислать, поэтому из него ничего не берётся на веру: имена внутри никогда не становятся путями на диске.
+
+import (
+	"archive/zip"
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"image/jpeg"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	boardExt      = ".kboard"
+	boardApp      = "kombain-board"
+	boardVersion  = 1 // новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardMaxJSON  = 16 << 20
+	boardMaxDir   = 4 << 20 // оглавление ZIP
+	boardMaxItems = 5000
+	boardMaxImg   = 512 << 20
+	boardMaxFile  = int64(3500) << 20 // до 4 ГБ: дальше нужен ZIP64, его не пишем и не читаем
+	boardMaxThumb = 1 << 20
+	boardMaxPos   = 1e8
+	boardMaxName  = 100
+
+	boardSrcAge  = 30 * 24 * time.Hour
+	boardSrcSize = 4 << 30
+)
+
+var (
+	boardSrcRe = regexp.MustCompile(`^[0-9a-f]{32}\.[a-z]{3,4}$`)
+	boardZipMu sync.Mutex // запись, переименование и чтение досок по очереди
+
+	errBoardBad = errors.New("board: bad file")
+	errBoardNew = errors.New("board: newer version")
+	errBoardBig = errors.New("board: too big")
+)
+
+// boardItem: предмет доски. В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
+type boardItem struct {
+	ID   int     `json:"id"`
+	Kind string  `json:"kind"`
+	Img  string  `json:"img,omitempty"`
+	Path string  `json:"path,omitempty"`
+	PW   int     `json:"pw,omitempty"`
+	PH   int     `json:"ph,omitempty"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	W    float64 `json:"w"`
+	H    float64 `json:"h"`
+}
+
+// boardItems читается с пределом числа: иначе пара мегабайт «{},{},…» заняла бы гигабайты памяти
+type boardItems []boardItem
+
+func (l *boardItems) UnmarshalJSON(b []byte) error {
+	*l = nil
+	d := json.NewDecoder(bytes.NewReader(b))
+	if tok, err := d.Token(); err != nil || tok != json.Delim('[') {
+		return errBoardBad
+	}
+	for d.More() {
+		if len(*l) >= boardMaxItems {
+			return errBoardBad
+		}
+		var it boardItem
+		if err := d.Decode(&it); err != nil {
+			return err
+		}
+		*l = append(*l, it)
+	}
+	return nil
+}
+
+// boardView: середина экрана на поле и масштаб
+type boardView struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	Z float64 `json:"z"`
+}
+
+type boardDoc struct {
+	App   string     `json:"app"`
+	V     int        `json:"v"`
+	Rev   string     `json:"rev"` // меняется при каждой записи: по нему видно, что файл поменял кто-то другой
+	View  *boardView `json:"view,omitempty"`
+	Items boardItems `json:"items"`
+}
+
+func isBoardFile(p string) bool { return strings.EqualFold(filepath.Ext(p), boardExt) }
+
+func boardName(p string) string { return strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)) }
+
+// boardFileName: имя доски, каким его можно назвать файл
+func boardFileName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = tr("board.new")
+	}
+	if utf8.RuneCountInString(name) > boardMaxName {
+		name = string([]rune(name)[:boardMaxName])
+	}
+	return safeName(strings.NewReplacer("/", "_", `\`, "_").Replace(name)) // safeName отрезала бы всё до косой черты
+}
+
+// boardFree: свободный путь «имя», «имя (2)», «имя (3)»…
+func boardFree(dir, name string) string {
+	p := filepath.Join(dir, name+boardExt)
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(p); err != nil {
+			return p
+		}
+		p = filepath.Join(dir, name+" ("+strconv.Itoa(n)+")"+boardExt)
+	}
+}
+
+// ---------- картинки открытых досок ----------
+
+func boardSrcDir() string { return filepath.Join(cacheDir(), "board-src") }
+
+// boardStored: это наша картинка из board-src, а не произвольный путь
+func boardStored(p string) bool {
+	return filepath.Dir(p) == boardSrcDir() && boardSrcRe.MatchString(filepath.Base(p)) && boardFileOK(p)
+}
+
+func boardTouch(p string) {
+	now := time.Now()
+	os.Chtimes(p, now, now) // дата означает последнее использование, см. boardSrcPrune
+}
+
+// boardStore кладёт картинку в board-src под именем по содержимому
+func boardStore(r io.Reader, ext string) (string, error) {
+	if err := os.MkdirAll(boardSrcDir(), 0o755); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(boardSrcDir(), "in-*.part")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(f.Name())
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(r, boardMaxImg+1))
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		return "", err
+	}
+	if n > boardMaxImg {
+		return "", errBoardBig
+	}
+	p := filepath.Join(boardSrcDir(), hex.EncodeToString(h.Sum(nil)[:16])+strings.ToLower(ext))
+	if fileExists(p) && fileSize(p) == n {
+		boardTouch(p)
+		return p, nil
+	}
+	return p, replaceFile(context.Background(), f.Name(), p)
+}
+
+// boardImport: картинка с диска → её копия в board-src и размер
+func boardImport(p string) (boardPic, error) {
+	pic, err := boardInfo(p)
+	if err != nil || boardStored(p) {
+		return pic, err
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return pic, err
+	}
+	defer f.Close()
+	pic.Path, err = boardStore(f, filepath.Ext(p))
+	return pic, err
+}
+
+// boardSrcPrune убирает давно не нужные картинки. Картинки несохранённой доски остаются: без них её не вернуть после сбоя.
+func boardSrcPrune(now time.Time) {
+	keep := map[string]bool{}
+	if k, err := boardKeepRead(); err == nil {
+		for _, it := range k.Doc.Items {
+			keep[filepath.Base(it.Path)] = true
+		}
+	}
+	entries, _ := os.ReadDir(boardSrcDir())
+	var list []os.FileInfo
+	for _, e := range entries {
+		st, err := e.Info()
+		if err != nil || e.IsDir() || keep[e.Name()] {
+			continue
+		}
+		if strings.HasSuffix(e.Name(), ".part") {
+			os.Remove(filepath.Join(boardSrcDir(), e.Name()))
+			continue
+		}
+		list = append(list, st)
+	}
+	slices.SortFunc(list, func(a, b os.FileInfo) int { return b.ModTime().Compare(a.ModTime()) })
+	var sum int64
+	for _, st := range list {
+		if sum += st.Size(); sum > boardSrcSize || now.Sub(st.ModTime()) > boardSrcAge {
+			os.Remove(filepath.Join(boardSrcDir(), st.Name()))
+		}
+	}
+}
+
+// ---------- чтение ----------
+
+type boardZip struct {
+	f     *os.File
+	size  int64
+	files map[string]*zip.File
+	fail  error // не читается диск или некуда писать: файл доски тут ни при чём
+}
+
+func (z *boardZip) Close() { z.f.Close() }
+
+// openBoardZip проверяет оглавление до того, как отдать файл archive/zip: тот читает его целиком, каким бы оно ни было
+func openBoardZip(path string) (*boardZip, error) {
+	if !isBoardFile(path) {
+		return nil, errBoardBad
+	}
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, errBoardBad
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	z := &boardZip{f: f, size: st.Size(), files: map[string]*zip.File{}}
+	r, err := boardZipReader(f, z.size)
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	for _, e := range r.File {
+		if z.files[e.Name] == nil {
+			z.files[e.Name] = e
+		}
+	}
+	return z, nil
+}
+
+func boardZipReader(f *os.File, size int64) (*zip.Reader, error) {
+	if size > boardMaxFile {
+		return nil, errBoardBig
+	}
+	const end = 22 // длина записи о конце оглавления
+	tail := make([]byte, min(size, end+0xFFFF))
+	if _, err := f.ReadAt(tail, size-int64(len(tail))); err != nil && err != io.EOF {
+		return nil, err
+	}
+	i := bytes.LastIndex(tail, []byte("PK\x05\x06"))
+	if i < 0 || len(tail)-i < end || i+end+int(binary.LittleEndian.Uint16(tail[i+20:])) != len(tail) {
+		return nil, errBoardBad
+	}
+	dir, off := int64(binary.LittleEndian.Uint32(tail[i+12:])), int64(binary.LittleEndian.Uint32(tail[i+16:]))
+	if dir > boardMaxDir || off+dir != size-int64(len(tail)-i) {
+		return nil, errBoardBad
+	}
+	r, err := zip.NewReader(f, size)
+	if err != nil {
+		return nil, errBoardBad
+	}
+	return r, nil
+}
+
+func (z *boardZip) read(name string, limit int64) ([]byte, error) {
+	e := z.files[name]
+	if e == nil {
+		return nil, errBoardBad
+	}
+	r, err := e.Open()
+	if err != nil {
+		return nil, errBoardBad
+	}
+	defer r.Close()
+	b, err := io.ReadAll(io.LimitReader(r, limit+1)) // размер в оглавлении может врать
+	if err != nil || int64(len(b)) > limit {
+		return nil, errBoardBad
+	}
+	return b, nil
+}
+
+func (z *boardZip) doc() (boardDoc, error) {
+	var d boardDoc
+	b, err := z.read("board.json", boardMaxJSON)
+	if err != nil {
+		return d, err
+	}
+	var head struct {
+		App string `json:"app"`
+		V   int    `json:"v"`
+	}
+	if json.Unmarshal(b, &head) != nil || head.App != boardApp || head.V < 1 {
+		return d, errBoardBad
+	}
+	if head.V > boardVersion {
+		return d, errBoardNew
+	}
+	if json.Unmarshal(b, &d) != nil {
+		return d, errBoardBad
+	}
+	return d, nil
+}
+
+// image достаёт картинку в board-src. left — сколько байт ещё можно распаковать.
+func (z *boardZip) image(name string, left *int64) (string, error) {
+	e := z.files[name]
+	base, ok := strings.CutPrefix(name, "img/")
+	if e == nil || !ok || !boardSrcRe.MatchString(base) || !boardFileOK(base) || e.Method != zip.Store { // сжатыми картинки не пишем: сжатая может оказаться «бомбой»
+		return "", errBoardBad
+	}
+	n := e.UncompressedSize64
+	if n > boardMaxImg || int64(n) > *left {
+		return "", errBoardBig
+	}
+	*left -= int64(n)
+	if p := filepath.Join(boardSrcDir(), base); fileExists(p) && fileSize(p) == int64(n) {
+		boardTouch(p)
+		return p, nil
+	}
+	r, err := e.Open()
+	if err != nil {
+		return "", err
+	}
+	defer r.Close()
+	p, err := boardStore(r, filepath.Ext(base)) // имя по настоящему содержимому, а не по тому, что написано в файле
+	if pe := (*os.PathError)(nil); errors.As(err, &pe) {
+		z.fail = err
+	}
+	return p, err
+}
+
+func boardNum(v float64) bool { return math.Abs(v) <= boardMaxPos } // NaN не пройдёт
+
+// boardClean проверяет предметы. lost — сколько картинок прочитать не вышло. pic отдаёт путь картинки предмета.
+func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
+	type got struct {
+		pic boardPic
+		err error
+	}
+	seen, ids, out := map[string]got{}, map[int]bool{}, boardItems{}
+	for _, it := range d.Items {
+		if it.Kind != "img" || !boardNum(it.X) || !boardNum(it.Y) || !boardNum(it.W) || !boardNum(it.H) || it.W < .01 || it.H < .01 {
+			lost++
+			continue
+		}
+		key := it.Img + "|" + it.Path
+		g, ok := seen[key]
+		if !ok {
+			var p string
+			if p, g.err = pic(it); g.err == nil {
+				g.pic, g.err = boardInfo(p)
+			}
+			seen[key] = g
+		}
+		if g.err != nil {
+			lost++
+			continue
+		}
+		if it.ID < 1 || it.ID > 1e9 || ids[it.ID] {
+			it.ID = 0
+		}
+		ids[it.ID] = true
+		it.Img, it.Path, it.PW, it.PH = "", g.pic.Path, g.pic.W, g.pic.H
+		out = append(out, it)
+	}
+	next := 1
+	for i := range out {
+		if out[i].ID == 0 {
+			for ids[next] {
+				next++
+			}
+			out[i].ID, ids[next] = next, true
+		}
+	}
+	d.Items = out
+	if v := d.View; v != nil && !(boardNum(v.X) && boardNum(v.Y) && v.Z >= .02 && v.Z <= 8) {
+		d.View = nil
+	}
+	return lost
+}
+
+// readBoard открывает доску: картинки в board-src, предметы с путями к ним
+func readBoard(path string) (d boardDoc, lost int, err error) {
+	z, err := openBoardZip(path)
+	if err != nil {
+		return d, 0, err
+	}
+	defer z.Close()
+	if d, err = z.doc(); err != nil {
+		return d, 0, err
+	}
+	left := z.size // без сжатия картинки не могут весить больше самого файла: защита от записей, ссылающихся на одно место
+	lost = boardClean(&d, func(it boardItem) (string, error) { return z.image(it.Img, &left) })
+	return d, lost, z.fail
+}
+
+func boardRev(path string) (string, error) {
+	z, err := openBoardZip(path)
+	if err != nil {
+		return "", err
+	}
+	defer z.Close()
+	d, err := z.doc()
+	return d.Rev, err
+}
+
+// boardThumb: миниатюра из файла; чужую отдаём странице, только если это правда небольшой JPEG
+func boardThumb(path string) ([]byte, error) {
+	z, err := openBoardZip(path)
+	if err != nil {
+		return nil, err
+	}
+	defer z.Close()
+	b, err := z.read("thumb.jpg", boardMaxThumb)
+	if err != nil {
+		return nil, err
+	}
+	return b, boardThumbOK(b)
+}
+
+func boardThumbOK(b []byte) error {
+	if c, err := jpeg.DecodeConfig(bytes.NewReader(b)); err != nil || c.Width > 2048 || c.Height > 2048 {
+		return errBoardBad
+	}
+	return nil
+}
+
+// ---------- запись ----------
+
+// writeBoard пишет доску целиком во временный файл рядом и потом подменяет: сбой на середине не испортит прежний.
+// Возвращает метку записи (Rev).
+func writeBoard(path string, d boardDoc, thumb []byte) (string, error) {
+	var rnd [8]byte
+	rand.Read(rnd[:])
+	d.App, d.V, d.Rev = boardApp, boardVersion, hex.EncodeToString(rnd[:])
+	if len(d.Items) > boardMaxItems {
+		return "", errBoardBig
+	}
+	items, use := make(boardItems, len(d.Items)), []string(nil)
+	var sum int64
+	for i, it := range d.Items {
+		if it.Kind != "img" || !boardStored(it.Path) || !boardNum(it.X) || !boardNum(it.Y) || !boardNum(it.W) || !boardNum(it.H) {
+			return "", errBoardBad
+		}
+		if !slices.Contains(use, it.Path) {
+			use = append(use, it.Path)
+			sum += fileSize(it.Path)
+		}
+		it.Img, it.Path, it.PW, it.PH = "img/"+filepath.Base(it.Path), "", 0, 0
+		items[i] = it
+	}
+	d.Items = items
+	if sum > boardMaxFile-boardMaxJSON-boardMaxDir-boardMaxThumb {
+		return "", errBoardBig
+	}
+	js, err := json.Marshal(d)
+	if err != nil {
+		return "", err
+	}
+
+	f, err := os.CreateTemp(filepath.Dir(path), "kombain-board-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(f.Name())
+	err = boardPack(f, path, js, thumb, use)
+	if err == nil {
+		err = f.Sync()
+	}
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err == nil {
+		err = replaceFile(context.Background(), f.Name(), path)
+	}
+	return d.Rev, err
+}
+
+func boardPack(f *os.File, old string, js, thumb []byte, use []string) error {
+	buf := bufio.NewWriterSize(f, 1<<20)
+	zw := zip.NewWriter(buf)
+	add := func(name string, method uint16, r io.Reader) error {
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: time.Now()})
+		if err == nil {
+			_, err = io.Copy(w, r)
+		}
+		return err
+	}
+	if err := add("board.json", zip.Deflate, bytes.NewReader(js)); err != nil {
+		return err
+	}
+	if boardThumbOK(thumb) == nil {
+		if err := add("thumb.jpg", zip.Store, bytes.NewReader(thumb)); err != nil {
+			return err
+		}
+	}
+	for _, p := range use {
+		name := "img/" + filepath.Base(p)
+		src, err := os.Open(p)
+		if err != nil { // кэш почистили, пока доска открыта: картинка ещё есть в прежнем файле
+			if err := boardPackOld(zw, old, name); err != nil {
+				return err
+			}
+			continue
+		}
+		err = add(name, zip.Store, src)
+		src.Close()
+		if err != nil {
+			return err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return err
+	}
+	return buf.Flush()
+}
+
+func boardPackOld(zw *zip.Writer, old, name string) error {
+	z, err := openBoardZip(old)
+	if err != nil {
+		return err
+	}
+	defer z.Close()
+	e := z.files[name]
+	if e == nil {
+		return os.ErrNotExist
+	}
+	return zw.Copy(e)
+}
+
+// boardErr: ошибка понятными словами
+func boardErr(err error, path string) string {
+	name := filepath.Base(path)
+	switch {
+	case errors.Is(err, errBoardNew):
+		return tr("board.newer", name)
+	case errors.Is(err, errBoardBig):
+		return tr("board.big", name)
+	case errors.Is(err, errBoardBad):
+		return tr("board.bad", name)
+	case errors.Is(err, os.ErrNotExist):
+		return tr("board.gone", name)
+	}
+	return err.Error()
+}

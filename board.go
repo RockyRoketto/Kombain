@@ -120,6 +120,9 @@ func boardCopy(p string, size int) (string, error) {
 	if !ok {
 		return "", os.ErrNotExist
 	}
+	if boardStored(p) { // имя уже по содержимому: копии переживают и повторное открытие доски
+		key = filepath.Base(p)
+	}
 	stem := boardStem(key)
 	if !fileExists(boardCopyPath(stem, 256)) {
 		boardMk.Lock()
@@ -256,6 +259,7 @@ func boardPrune(now time.Time) {
 }
 
 func (s *Server) boardRoutes(mux *http.ServeMux) {
+	s.boardFileRoutes(mux)
 	mux.HandleFunc("/api/pick-images", s.api(func(w http.ResponseWriter, r *http.Request) {
 		paths, err := pickImages()
 		res := map[string]any{"files": infos(paths)}
@@ -265,7 +269,7 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 		writeJSON(w, res)
 	}))
 
-	// размеры картинок и предел памяти страницы; bad — имена файлов, которые прочитать не вышло
+	// добавить картинки: копии исходников в board-src, их размеры и предел памяти страницы; bad — имена файлов, которые прочитать не вышло
 	mux.HandleFunc("/api/board-info", s.api(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Paths []string `json:"paths"`
@@ -273,7 +277,7 @@ func (s *Server) boardRoutes(mux *http.ServeMux) {
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20)).Decode(&body)
 		pics, bad := []boardPic{}, []string{}
 		for _, p := range body.Paths {
-			if pic, err := boardInfo(p); err == nil {
+			if pic, err := boardImport(p); err == nil {
 				pics = append(pics, pic)
 			} else {
 				bad = append(bad, filepath.Base(p))

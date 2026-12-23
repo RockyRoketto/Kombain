@@ -94,9 +94,13 @@ const BD_KEYS = {
 };
 document.addEventListener('keydown', e => {
   if (tab !== 'board' || document.querySelector('.modal:not(.hide)') || tkTyping(e.target) || e.altKey) return;
-  const ctrl = e.ctrlKey || e.metaKey;
+  const ctrl = e.ctrlKey || e.metaKey, menu = !$('bdMenu').classList.contains('hide');
   let fn;
-  if (ctrl && e.code === 'KeyZ') fn = e.shiftKey ? bdRedo : bdUndo;
+  if (ctrl && e.code === 'KeyO') fn = BD_MENU.open;
+  else if (e.key === 'Escape' && (menu || bdHomeOn() && bdf.open)) fn = () => menu ? bdMenu(false) : bdHome(false);
+  else if (bdHomeOn() || menu || bdf.moving) return;   // на экране досок и в меню клавиши поля не работают
+  else if (ctrl && e.code === 'KeyS') fn = () => e.shiftKey ? bdSaveAs() : bdSave().then(ok => { if (ok && bdf.path) toast({id: 'bdok', type: 'ok', title: t('bd.saved'), text: esc(bdf.name), ttl: 2500}); });
+  else if (ctrl && e.code === 'KeyZ') fn = e.shiftKey ? bdRedo : bdUndo;
   else if (ctrl && e.code === 'KeyY') fn = bdRedo;
   else if (ctrl && e.code === 'KeyA') fn = () => { if (!bd.act) bdSelect(bd.items.map(p => p.id)); };
   else if (ctrl) return;
@@ -106,7 +110,7 @@ document.addEventListener('keydown', e => {
   else if (!e.shiftKey) fn = BD_KEYS[e.code];
   if (!fn) return;
   e.preventDefault();
-  if (e.repeat && (e.code === 'KeyI' || e.code === 'Space')) return;
+  if (e.repeat && (ctrl && (e.code === 'KeyS' || e.code === 'KeyO') || e.code === 'KeyI' || e.code === 'Space')) return;
   fn();
 });
 document.addEventListener('keyup', e => { if (e.code === 'Space' && bdSpace) { bdSpace = false; bdCursor(); } });

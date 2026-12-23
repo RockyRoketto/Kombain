@@ -261,7 +261,7 @@ func (s *Server) routes() *http.ServeMux {
 			setLang(*body.Lang)
 		}
 		if body.Reset {
-			s.settings.Theme, s.settings.BannerJpgRel, s.settings.BannerWebpRel = "", "", ""
+			s.settings.Theme, s.settings.BannerJpgRel, s.settings.BannerWebpRel, s.settings.BoardDir = "", "", "", ""
 		}
 		if body.Theme != nil || body.Lang != nil || body.Reset {
 			saveErr = saveSettings(s.settings) // под замком: быстрые переключения не перепутают порядок записи

@@ -24,6 +24,7 @@ func cacheTidy() {
 	os.RemoveAll(filepath.Join(cacheDir(), "whisper")) // звук распознавания, если программу закрыли посреди работы
 	textPrune(time.Now())
 	boardPrune(time.Now())
+	boardSrcPrune(time.Now())
 }
 
 // textPrune удаляет картинки, которые давно не использовались, и самые старые сверх предела.

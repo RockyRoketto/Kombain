@@ -5,7 +5,9 @@ package main
 
 import (
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"syscall"
 	"time"
@@ -146,4 +148,13 @@ func copyText(text string) error {
 		return errors.New(tr("err.clipboard"))
 	}
 	return nil
+}
+
+// documentsDir: «Документы» пользователя, даже если папку перенесли на другой диск или в OneDrive
+func documentsDir() string {
+	if dir, err := windows.KnownFolderPath(windows.FOLDERID_Documents, 0); err == nil {
+		return dir
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Documents")
 }

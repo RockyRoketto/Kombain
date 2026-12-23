@@ -51,6 +51,7 @@ type Settings struct {
 	Lang          string     `json:"lang,omitempty"`          // язык интерфейса, см. i18n.go; пусто = русский
 	BannerJpgRel  string     `json:"bannerJpgRel,omitempty"`  // где папка JPEG относительно папки PNG, см. banner.go
 	BannerWebpRel string     `json:"bannerWebpRel,omitempty"` // то же для WebP
+	BoardDir      string     `json:"boardDir,omitempty"`      // папка досок, см. boardlist.go; пусто = «Документы\\Kombain\\Boards»
 	Tours         *TourState `json:"tours,omitempty"`         // обучающие туры, см. tours.go
 }
 

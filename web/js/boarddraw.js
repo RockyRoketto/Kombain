@@ -85,7 +85,9 @@ onmessage = async e => {
 };`;
 function bdAskTiles(c, tiles) {
   if (!bdv.wk) {
-    bdv.wk = new Worker(URL.createObjectURL(new Blob([BD_WORKER], {type: 'text/javascript'})));
+    const src = URL.createObjectURL(new Blob([BD_WORKER], {type: 'text/javascript'}));
+    bdv.wk = new Worker(src);
+    URL.revokeObjectURL(src);
     bdv.wk.onmessage = e => {
       const m = e.data;
       if (m.done) { bdv.wbusy = false; bdv.busy--; if (m.bad) bdv.pics.get(m.path)?.bad.add(0); }
@@ -292,6 +294,17 @@ function bdFit(list = bd.items) {
   bdv.x = (b.x0 + b.x1) / 2 - bdv.W / 2 / bdv.z;
   bdv.y = (b.y0 + b.y1) / 2 - (top + (bdv.H - top - bot) / 2) / bdv.z;
   bdTouch();
+}
+// другая доска: из памяти уходит всё, вместе с worker, где мог остаться целый оригинал
+function bdWipe() {
+  bdActCancel();
+  bdRelease(true);
+  if (bdv.wk) { bdv.wk.terminate(); bdv.wk = null; }
+  if (bdv.wbusy) { bdv.wbusy = false; bdv.busy--; }
+  bdv.tileWait = false;
+  for (const m of bdv.inbox.splice(0)) m.b.close();
+  for (const c of bdv.pics.values()) bdPicDrop(c);
+  bdv.pics.clear();
 }
 // уход с вкладки: крупные копии и плитки из памяти, мелкие остаются — вернёшься, доска видна сразу
 function bdRest() {

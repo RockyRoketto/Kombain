@@ -1867,7 +1867,7 @@ __CSS__
   </div>
 
   <!-- вкладка «Доска» (web/js/board*.js): поле на canvas, поверх плавающие панели -->
-  <div class="bd-view hide" id="boardView">
+  <div class="bd-view home hide" id="boardView">
     <canvas id="bdCanvas" data-i18n-aria="tab.board"></canvas>
     <div class="bd-band hide" id="bdBand"></div>
     <span class="bd-sz hide" id="bdSz"></span>
@@ -1878,6 +1878,27 @@ __CSS__
       <button class="btn primary" id="bdPick" data-i18n="bd.pick"></button>
     </div>
     <div class="bd-hint" id="bdHint" data-i18n="bd.hint"></div>
+    <div class="bd-pan bd-name">
+      <button type="button" id="bdName" aria-haspopup="true" aria-expanded="false"><span id="bdNameT"></span><i class="bd-dot"></i><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+      <input type="text" class="hide" id="bdNameIn" maxlength="100" spellcheck="false" autocomplete="off" data-i18n-aria="bd.rename">
+    </div>
+    <!-- меню у названия и экран с досками: boardfile.js -->
+    <div class="bd-menu hide" id="bdMenu">
+      <button type="button" data-do="new" data-i18n="bd.newName"></button>
+      <button type="button" data-do="open"><span data-i18n="bd.open"></span><kbd>Ctrl+O</kbd></button>
+      <button type="button" data-do="as"><span data-i18n="bd.saveAs"></span><kbd>Ctrl+Shift+S</kbd></button>
+      <button type="button" data-do="rename" data-i18n="bd.rename"></button>
+      <button type="button" data-do="all" data-i18n="bd.all"></button>
+      <h4 id="bdRecentH" data-i18n="bd.recent"></h4>
+      <div class="bd-tiles" id="bdRecent"></div>
+    </div>
+    <div class="bd-home" id="bdHome">
+      <div class="bd-home-in">
+        <header><h2 data-i18n="bd.homeH"></h2><button type="button" class="btn sm" data-do="open" data-i18n="bd.open"></button><button type="button" class="btn sm hide" id="bdBack" data-do="back" data-i18n="bd.back"></button></header>
+        <div class="bd-tiles" id="bdTiles"></div>
+        <footer><span data-i18n="bd.dir"></span> <b id="bdDir"></b> <button type="button" class="linkb" data-do="dir" data-i18n="bd.dirPick"></button></footer>
+      </div>
+    </div>
     <div class="bd-pan bd-top">
       <button id="bdUndo" data-i18n-title="bd.undo" data-i18n-aria="bd.undo"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
       <button id="bdRedo" data-i18n-title="bd.redo" data-i18n-aria="bd.redo"><svg viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
