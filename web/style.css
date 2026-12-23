@@ -2761,6 +2761,22 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .qr-tile i.wait{background:var(--s3);color:var(--tx2)}
 .qr-tile.bad img{opacity:.55}
 
+/* ---------- список шрифтов (web/js/fontpick.js) ---------- */
+.fp{position:fixed;z-index:60;box-sizing:border-box;display:flex;flex-direction:column;width:320px;max-width:calc(100vw - 16px);height:400px;padding:6px;background:var(--s1);border:1px solid var(--line2);border-radius:14px;box-shadow:0 14px 40px -10px var(--sh)}
+.fp.hide{display:none}
+.fp input{box-sizing:border-box;width:100%;height:34px;flex:none;margin-bottom:6px;font-size:13px}
+.fp-list{position:relative;flex:1;min-height:0;overflow:hidden auto}
+.fp-list>div{position:relative}
+.fp-row,.fp-h{position:absolute;left:0;right:0;box-sizing:border-box;height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;overflow:hidden;white-space:nowrap}
+.fp-row{border-radius:8px;color:var(--tx);font-size:15px;cursor:default}
+.fp-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:32px}
+.fp-row small{flex:none;color:var(--dim);font-size:11.5px}
+.fp-row.miss span{opacity:.55}
+.fp-row:hover,.fp-row.hl{background:var(--s3)}
+.fp-row.on{background:var(--accbg);color:var(--acct2)}
+.fp-h{align-items:end;padding-bottom:6px;color:var(--dim);font-size:12px}
+.fp-none{position:absolute;left:0;right:0;top:60px;text-align:center;color:var(--dim);font-size:13px}
+
 /* ---------- вкладка «Доска» (web/js/board*.js): поле на canvas во всю вкладку, поверх плавающие панели. Приставка bd- ---------- */
 :root{--bd-dot:#26262b;--bd-guide:#ff5d7d}   /* --bd-guide — линии магнита */
 :root[data-theme="light"]{--bd-dot:#cfcbc2;--bd-guide:#d92f55}
@@ -2791,17 +2807,28 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-tools{left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px);padding:6px;border-radius:18px}
 .bd-tools button{min-width:40px;height:40px;border-radius:12px}
 .bd-tools svg{width:22px;height:22px}
-.bd-set{display:flex;align-items:center;justify-content:center;gap:2px;min-width:318px}   /* наборы одной ширины: переключатель стоит на месте */
+.bd-set{display:flex;align-items:center;gap:2px}   /* док по ширине набора */
 .bd-dock{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--s3)}
 .bd-dock button{min-width:36px;height:34px;border-radius:9px}
 .bd-dock svg{width:20px;height:20px}
 .bd-dock button.on{background:var(--s1);box-shadow:0 0 0 1px var(--line2),0 2px 6px -2px var(--sh)}
 .bd-zoom{right:14px;bottom:16px}
-@media (max-width:1100px){.bd-zoom{bottom:84px}}   /* иначе наезжает на док */
-@media (max-width:860px){.bd-tools button{min-width:32px;padding:0 5px}.bd-set{min-width:248px}}
+@media (max-width:1180px){.bd-zoom{bottom:84px}}   /* иначе наезжает на док */
+@media (max-width:860px){.bd-tools button{min-width:32px;padding:0 5px}}
 .bd-send{overflow:auto}
-.bd-fs{min-width:26px;text-align:center;color:var(--tx3);font-size:12.5px;font-variant-numeric:tabular-nums}
-.bd-a1{font-size:12px}.bd-a2{font-size:17px}
+.bd-txt{display:flex;align-items:center;gap:6px;margin:0 4px;border-radius:10px}   /* шрифт и размер букв */
+.bd-txt.hide{display:none}
+.bd-font{position:relative;display:flex}
+.bd-view .bd-font svg{position:absolute;right:7px;top:9px;width:16px;height:16px;color:var(--tx2);pointer-events:none}
+.bd-txt select{box-sizing:border-box;width:160px;height:34px;appearance:none;padding:0 24px 0 10px;border-radius:10px;font-size:13px;text-overflow:ellipsis}
+@media (max-width:860px){.bd-txt select{width:110px}}
+.bd-fs{box-sizing:border-box;display:flex;align-items:center;height:34px;background:var(--s2);border:1px solid var(--line2);border-radius:10px}
+.bd-fs:focus-within{border-color:var(--accs)}
+.bd-view .bd-fs input{box-sizing:border-box;width:42px;height:32px;padding:0 0 0 10px;border:0;outline:none;box-shadow:none;background:none;font-size:13px;font-variant-numeric:tabular-nums}
+.bd-tools .bd-fs button{min-width:24px;width:24px;height:30px;padding:0;border-radius:8px}
+.bd-tools .bd-fs svg{width:16px;height:16px}
+.bd-pal.bd-sizes{grid-auto-flow:row;grid-auto-columns:100%;width:68px;box-sizing:border-box;max-height:300px;overflow:hidden auto;scrollbar-width:none}
+.bd-pal.bd-sizes button{width:100%;height:28px;color:var(--tx2);font-size:13px;font-variant-numeric:tabular-nums}
 .bd-sw{display:block;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.45)}
 .bd-sw.sq{border-radius:6px;box-shadow:inset 0 0 0 1.5px rgba(160,155,145,.75)}   /* квадратик — фон стикера, кружок — цвет букв и рамки */
 .bd-sw.mix{background:conic-gradient(#8a6414,#2f6399,#a83a5c,#8a6414)}

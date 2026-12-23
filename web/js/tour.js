@@ -56,6 +56,7 @@ const TOURS = {
     {id: 'bd.export', sel: '#bdExport', kind: 'base'},
     {id: 'bd.name', sel: '#bdName', kind: 'base'},
     {id: 'bd.eye', sel: '#bdEye', kind: 'new', dock: 'add'},
+    {id: 'bd.font', sel: '#bdTxt', kind: 'new'},   // видно, только когда выбран текст или стикер
     {id: 'bd.find', sel: '#bdFindBtn', kind: 'new'},
     {id: 'bd.mono', sel: '#bdMono', kind: 'new'},
     {id: 'bd.align', sel: '#bdAlignBtn', kind: 'new'},
@@ -159,6 +160,7 @@ const tourS = {
   loaded: null,
   open: false, steps: [], i: 0, keys: [], tool: '', manual: false, els: [],
   timer: 0, quiet: new Set(),      // закрытый тур не возвращается, пока не уйдёшь из его места (вкладки, инструмента, окна)
+  empty: new Set(),                // автотуры, которым сейчас нечего показать
   down: false, dragAt: 0, back: null, dom: null,
 };
 
@@ -373,13 +375,14 @@ async function tourAuto() {
   const ctx = tourCtx(), parts = tourParts(ctx);
   if (!parts.length) return;
   if (tourBusy(ctx)) { tourS.timer = setTimeout(tourAuto, 2000); return; }
-  tourRun(parts, false);
+  if (!tourRun(parts, false)) { parts.forEach(([k]) => tourS.empty.add(k)); nbSoon(); }   // оставшихся шагов сейчас не видно (например, поля текста на доске): бейджи их не ждут
 }
 
 // Место сменилось: вкладка (setTab), инструмент «Утилит», открыли или закрыли галерею или окно просмотра.
 // Тур чужого места закрывается, «тишина» снимается с туров, из чьих мест ушли, а через паузу — автопоказ.
 function tourCtxChanged() {
   clearTimeout(tourS.timer);
+  tourS.empty.clear();
   const ctx = tourCtx();
   if (tourS.open && (tourS.keys.some(k => !ctx.includes(k)) || tourS.tool !== tab)) tourEnd('away');
   for (const k of [...tourS.quiet]) if (!ctx.includes(k)) tourS.quiet.delete(k);
@@ -545,7 +548,7 @@ function nbRender() {
   if (entered.length && !document.hidden) tourMark(entered);
   // порядок «тур → новинки → советы»: пока здесь ждёт непросмотренный автотур, бейджи этой вкладки молчат
   // (шаги тура сами отметятся просмотренными); после тура или отказа (тишина) — бейджи; «!» — когда нет ни того, ни другого
-  const pending = !covered && tourParts(tourCtx()).length > 0;
+  const pending = !covered && tourParts(tourCtx()).some(([k]) => !tourS.empty.has(k));
   let hereNew = false;
   for (const s of live) {
     if (s.head !== cur) {

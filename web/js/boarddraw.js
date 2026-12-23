@@ -294,17 +294,19 @@ const BD_WIDE = '\\p{Extended_Pictographic}\\p{Script=Han}\\p{Script=Hiragana}\\
 const BD_BREAK = new RegExp('(?<=\\s)(?=\\S)|(?<=[^\\s:/]/)(?=[^\\x00-\\x7f])(?=\\p{L})|(?<=\\S[?!–])(?=\\p{L})|(?<=\\S-)(?=[\\p{L}\\d])|(?<=\\S—)(?=\\S)|(?<=\\S)(?=—)'
   + `|(?<=[^\\s\\u200d])(?=[${BD_WIDE}])|(?<=[${BD_WIDE}]\\ufe0f?)(?=[^\\s\\ufe0f\\u200d\\p{Emoji_Modifier}.,!?:;)»])`, 'u');
 const bdTx = {g: new OffscreenCanvas(1, 1).getContext('2d'), lines: new Map()};
-const bdTextW = s => { bdTx.g.font = '100px ' + BD_FONT; return bdTx.g.measureText(s).width; };
-const bdTextWide = p => Math.max(...p.text.split('\n').map(bdTextW)) * p.fs / 100;
+const bdFont = p => { if (!p.font) return BD_FONT; if (!fontWait.has(p.font)) fontReady(p.font); return `"${p.font}", ${BD_FONT}`; };   // чего в шрифте нет (или его самого на этом компьютере), берётся из обычного
+const bdTextW = (s, font) => { bdTx.g.font = '100px ' + font; return bdTx.g.measureText(s).width; };
+const bdTextWide = p => { const f = bdFont(p); return Math.max(...p.text.split('\n').map(s => bdTextW(s, f))) * p.fs / 100; };
 function bdLines(p) {
   const wide = Math.max(1, Math.round((p.w - bdPad(p) * 2) / p.fs * 100));
-  let m = bdTx.lines.get(p.text);
-  if (!m) { if (bdTx.lines.size > 500) bdTx.lines.clear(); bdTx.lines.set(p.text, m = new Map()); }
+  const font = bdFont(p), key = p.font ? p.font + '\0' + p.text : p.text;
+  let m = bdTx.lines.get(key);
+  if (!m) { if (bdTx.lines.size > 500) bdTx.lines.clear(); bdTx.lines.set(key, m = new Map()); }
   let out = m.get(wide);
   if (out) return out;
   if (m.size > 40) m.clear();   // пока текст тянут за край, ширина каждый раз новая
   m.set(wide, out = []);
-  const fits = s => bdTextW(s.trimEnd()) <= wide + 2;
+  const fits = s => bdTextW(s.trimEnd(), font) <= wide + 2;
   for (const par of p.text.split('\n')) {
     let line = '';
     for (const word of par.split(BD_BREAK)) {
@@ -313,7 +315,7 @@ function bdLines(p) {
       line = word;
       while (!fits(line) && line.length > 1) {   // длинная ссылка: режем по буквам
         let n = line.length;
-        while (n > 1 && !fits(line.slice(0, n))) n = Math.max(1, Math.min(n - 1, Math.floor(n * wide / bdTextW(line.slice(0, n)))));
+        while (n > 1 && !fits(line.slice(0, n))) n = Math.max(1, Math.min(n - 1, Math.floor(n * wide / bdTextW(line.slice(0, n), font))));
         if (/[\ud800-\udbff]/.test(line[n - 1])) n++;
         out.push(line.slice(0, n)); line = line.slice(n);
       }
@@ -331,7 +333,7 @@ function bdDrawText(g, p, k) {
   if (note) list = list.slice(0, Math.max(0, Math.floor((p.h - pad * 2) / (p.fs * BD_LH) + .01)));   // чужой файл: лишнее за край стикера не вылезает
   g.save();
   g.translate(p.x + pad, p.y + pad); g.scale(p.fs / 20, p.fs / 20);
-  g.fillStyle = note ? BD_INK : bdCol(p.col, true); g.font = '20px ' + BD_FONT;
+  g.fillStyle = note ? BD_INK : bdCol(p.col, true); g.font = '20px ' + bdFont(p);
   const tiny = p.fs * k < 3.5;   // не прочитать: вместо букв полоски
   if (tiny) g.globalAlpha = .4;
   list.forEach((s, i) => { if (tiny) g.fillRect(0, i * 20 * BD_LH + 9, Math.min((p.w - pad * 2) * 20 / p.fs, s.length * 10), 9); else g.fillText(s, 0, i * 20 * BD_LH + 20); });

@@ -33,7 +33,7 @@ import (
 const (
 	boardExt      = ".kboard"
 	boardApp      = "kombain-board"
-	boardVersion  = 5 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardVersion  = 5 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот и шрифт текста; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
 	boardMaxJSON  = 16 << 20
 	boardMaxDir   = 4 << 20 // оглавление ZIP
 	boardMaxItems = 5000
@@ -44,6 +44,7 @@ const (
 	boardMaxName  = 100
 	boardMaxText  = 20000 // знаков в одном тексте
 	boardMaxTitle = 200   // в названии раздела
+	boardMaxFont  = 100   // в имени шрифта
 
 	boardSrcAge  = 30 * 24 * time.Hour
 	boardSrcSize = 4 << 30
@@ -74,8 +75,9 @@ type boardItem struct {
 	W    float64 `json:"w"`
 	H    float64 `json:"h"`
 	Text string  `json:"text,omitempty"`
-	FS   float64 `json:"fs,omitempty"`  // высота шрифта
-	Col  string  `json:"col,omitempty"` // цвет из boardCols; пусто — обычный
+	FS   float64 `json:"fs,omitempty"`   // высота шрифта
+	Font string  `json:"font,omitempty"` // шрифт Windows у текста и стикера; пусто — обычный, Segoe UI
+	Col  string  `json:"col,omitempty"`  // цвет из boardCols; пусто — обычный
 
 	// правки картинки, сам файл не меняется: видимая часть (x, y, ширина, высота в долях оригинала), ч/б, непрозрачность (0 — полная)
 	Crop [4]float64 `json:"crop,omitzero"`
@@ -117,6 +119,11 @@ func boardItemOK(it boardItem) bool {
 	return false
 }
 
+// boardFontOK: имя шрифта уходит в CSS в кавычках, поэтому без кавычек, косых черт и управляющих знаков
+func boardFontOK(s string) bool {
+	return utf8.ValidString(s) && utf8.RuneCountInString(s) <= boardMaxFont && !strings.ContainsFunc(s, func(r rune) bool { return r < ' ' || r == 0x7f || r == '"' || r == '\\' })
+}
+
 // boardItemTrim убирает поля, которых у этого вида не бывает
 func boardItemTrim(it boardItem) boardItem {
 	if it.Grp < 0 || it.Grp > 1e9 {
@@ -124,6 +131,9 @@ func boardItemTrim(it boardItem) boardItem {
 	}
 	if it.Kind != "arr" {
 		it.From, it.To = 0, 0
+	}
+	if it.Kind != "text" && it.Kind != "note" || !boardFontOK(it.Font) {
+		it.Font = "" // чужое имя — не повод терять предмет: останется обычный шрифт
 	}
 	if it.Kind == "img" {
 		it.Text, it.FS, it.Col = "", 0, ""

@@ -632,7 +632,8 @@ func (s *Server) routes() *http.ServeMux {
 	}))
 
 	mux.HandleFunc("/api/fonts", s.api(func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]any{"fonts": systemFonts()})
+		f := systemFontInfo()
+		writeJSON(w, map[string]any{"fonts": f.names, "full": f.full, "cyr": f.cyr})
 	}))
 
 	// Картинка клипа «Текст»: её рисует страница, потому что только она знает все шрифты и письмо справа налево

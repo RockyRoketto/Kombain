@@ -1943,6 +1943,10 @@ __CSS__
         <button data-tool="pick" id="bdEye" data-i18n-title="bd.drop" data-i18n-aria="bd.drop"><svg viewBox="0 0 16 16"><path d="M10.6 1.9a1.9 1.9 0 0 1 2.7 0l.8.8a1.9 1.9 0 0 1 0 2.7l-1.5 1.5.6.6-1.1 1.1-.6-.6-5.2 5.2H3.5L2 14.7l-.7-.7 1.5-1.5v-2.8L8 4.5l-.6-.6 1.1-1.1.6.6zM3.8 10.3v1.9h1.9l5-5-1.9-1.9z" fill="currentColor" stroke="none"/></svg></button>
       </div>
       <div class="bd-set hide" id="bdBar" role="toolbar"></div>
+      <span class="bd-txt hide" id="bdTxt">
+        <span class="bd-font"><select id="bdFont" data-i18n-title="bd.font" data-i18n-aria="bd.font"></select><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></span>
+        <span class="bd-fs"><input type="text" id="bdFs" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="…" data-i18n-title="bd.fs" data-i18n-aria="bd.fs"><button type="button" id="bdFsMore" data-do="sizes" aria-haspopup="true" aria-expanded="false" data-i18n-title="bd.fsList" data-i18n-aria="bd.fsList"><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button></span>
+      </span>
       <hr>
       <div class="bd-dock" id="bdDock">
         <button type="button" data-dock="add" data-i18n-title="bd.dockAdd" data-i18n-aria="bd.dockAdd"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><circle cx="16.750" cy="7.250" r="3.250"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><path d="M16.750 13.500v6.500M13.500 16.750H20"/></svg></button>
@@ -1960,6 +1964,7 @@ __CSS__
     <!-- палитра и панельки у кнопок дока: boardbar.js -->
     <div class="bd-pal hide" id="bdPal"></div>
     <div class="bd-pal hide" id="bdTurn"></div>
+    <div class="bd-pal bd-sizes hide" id="bdSizes"></div>
     <div class="ctx bd-send hide" id="bdSend" role="menu"></div>
     <div class="bd-pal bd-op hide" id="bdOp"><input type="range" min="10" max="100" step="5" data-i18n-aria="bd.op"><b></b></div>
   </div>
@@ -2680,6 +2685,9 @@ __CSS__
     </aside>
   </div>
 </div>
+
+<!-- список шрифтов: web/js/fontpick.js -->
+<div class="fp hide" id="fontPop"><input type="search" maxlength="60" autocomplete="off" spellcheck="false" data-i18n-ph="font.find" data-i18n-aria="font.find"><div class="fp-list" role="listbox"><div></div></div><div class="fp-none hide" data-i18n="font.none"></div></div>
 
 <script>
 __JS__

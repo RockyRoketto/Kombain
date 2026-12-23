@@ -13,7 +13,7 @@ const BD_ICO = {
   ungroup: '<rect x="3.500" y="3.500" width="8" height="8" rx="1.500"/><rect x="13.500" y="13.500" width="7" height="7" rx="1.500"/><path d="M15.500 5.500h3v3M8.500 18.500h-3v-3" stroke-dasharray="2 2.500"/>',
   lock: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/>',
 };
-const BD_SIZES = [10, 12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200, 256, 320, 400, 512];
+const BD_SIZES = [10, 12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200, 256, 320, 400, 512];   // список у поля размера, вписать можно любой
 const bdLettered = () => bdFreePicked().filter(p => p.kind === 'text' || p.kind === 'note');
 const bdTinted = () => bdFreePicked().filter(p => !bdIsImg(p));
 const bdSame = l => l.length && l.every(v => v === l[0]) ? l[0] : null;
@@ -24,7 +24,7 @@ const bdSwatch = (key, ink) => `<i class="bd-sw${ink ? '' : ' sq'}" style="backg
 let bdBarWas = '';
 function bdBarFill() {
   const el = $('bdBar'), list = bdPicked(), tint = bdTinted(), text = bdLettered();
-  const col = tint.length ? bdSame(tint.map(bdColKey)) : null, fs = text.length ? bdSame(text.map(p => Math.round(p.fs))) : null;
+  const col = tint.length ? bdSame(tint.map(bdColKey)) : null;
   const pics = bdPics(), locked = bdAllLocked();
   const btn = (k, title, in_, on) => `<button type="button" data-do="${k}"${on ? ' class="on"' : ''} title="${esc(title)}" aria-label="${esc(title)}">${in_ || `<svg viewBox="0 0 24 24">${BD_ICO[k]}</svg>`}</button>`;
   const parts = bd.crop ? [btn('uncrop', t('bd.uncropT'), esc(t('bd.uncrop'))), btn('cropok', t('bd.cropOkT'), esc(t('bd.cropOk')), true)]
@@ -34,13 +34,20 @@ function bdBarFill() {
       + (pics.length ? btn('turn', t('bd.turn'), `<svg viewBox="0 0 24 24">${BD_ICO.rotate}</svg>`)
       + btn('gray', t('bd.gray'), '', pics.every(p => p.bw)) + btn('op', t('bd.op'), '', pics.some(p => p.op)) : ''),
     (tint.length ? btn('color', t('bd.colT'), col === null ? '<i class="bd-sw mix"></i>' : bdSwatch(col, !tint.some(bdIsNote))) : '')
-      + (text.length ? btn('less', t('bd.less'), '<b class="bd-a1">A</b>') + `<span class="bd-fs">${fs ?? '…'}</span>` + btn('bigger', t('bd.bigger'), '<b class="bd-a2">A</b>') : ''),
+      + (text.length ? '<i data-txt></i>' : ''),   // сюда встаёт #bdTxt
     bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : '',
     btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)'),
   ];
   const s = parts.filter(Boolean).join('<hr>');
+  if (text.length) bdTxtFill(text);
   if (s === bdBarWas) return;
+  const at = document.activeElement, keep = bdTxt.contains(at);
+  bdTxt.classList.add('hide'); $('bdTools').append(bdTxt);   // не выбран текст — поля ждут в доке скрытыми
   el.innerHTML = bdBarWas = s;
+  const slot = el.querySelector('[data-txt]');
+  if (slot) { slot.replaceWith(bdTxt); bdTxt.classList.remove('hide'); }
+  nbSoon();   // бейдж «Новое» у полей
+  if (keep && slot) at.focus();
 }
 // Какой набор в доке. Выбрали предмет — «Правка» открывается сама, сняли выбор — возвращается «Добавить».
 // Взяли инструмент из «Добавить» (хоть клавишей) — открывается «Добавить». Пока мышь что-то тянет, набор не меняется.
@@ -52,7 +59,9 @@ function bdDock(k) {
   bdk.at = k;
   bdDockShow();
 }
+let bdDockWas = 'add';
 function bdDockShow() {
+  if (bdDockWas !== bdk.at) { bdDockWas = bdk.at; nbSoon(); }
   for (const [k, id] of Object.entries(BD_SETS)) $(id).classList.toggle('hide', k !== bdk.at);
   document.querySelectorAll('#bdDock [data-dock]').forEach(b => {
     const on = b.dataset.dock === bdk.at;
@@ -81,6 +90,8 @@ function bdPopsOff() {
   if (bdOpOn()) bdOpShow(false);
   if (bdSendOn()) bdSendMenu(null);
   if (bdTurnOn()) bdTurnShow(false);
+  if (bdSizesOn()) bdSizesShow(false);
+  if (fp.sel === bdFontEl) fpClose();
 }
 
 // ----- поворот и отражение: одна кнопка, три действия в панельке; она не закрывается, чтобы повернуть несколько раз -----
@@ -131,25 +142,92 @@ function bdSetCol(key) {
   if (key && (!list.length || list.some(bdIsNote))) bd.col = key;   // следующий стикер такой же
   bdPanels(); bdPaint();
 }
-// буквы на ступень крупнее или мельче
-function bdSetSize(up) {
-  const list = bdLettered().map(p => {
-    const v = up ? BD_SIZES.find(s => s > p.fs + .5) ?? p.fs * 1.25 : BD_SIZES.findLast(s => s < p.fs - .5) ?? p.fs * .8;
-    return [p, Math.max(1, Math.min(bdIsNote(p) ? p.w / 4 : 4000, v))];
-  }).filter(([p, v]) => up ? v > p.fs : v < p.fs);
+// ----- шрифт и размер букв: поля #bdTxt одни на всё время, поэтому перерисовка «Правки» не отнимает у них фокус -----
+const bdTxt = $('bdTxt'), bdFontEl = $('bdFont'), bdFsEl = $('bdFs');
+const BD_FONT0 = 'Segoe UI';   // обычный шрифт (BD_FONT), в файл доски не пишется
+function bdTxtFill(text) {
+  const font = bdSame(text.map(p => p.font || BD_FONT0)), fs = bdSame(text.map(p => Math.round(p.fs)));
+  mtFontPut(bdFontEl, font || '');
+  bdFontEl.style.fontFamily = font && !MT_FONT_ICONS.test(font) && !fontMiss(font, fontLetters(font)).length ? `"${font}"` : '';
+  if (document.activeElement !== bdFsEl || !bdFsEl.dataset.dirty) bdFsEl.value = fs ?? '';
+}
+// меняет буквы выбранного: set(p) правит предмет и говорит, изменилось ли что-то
+function bdSetText(list, set) {
   if (bd.act || !list.length) return;
   bdMark();
-  for (const [p, v] of list) {
-    const k = v / p.fs, E = bd.edit?.p === p ? bd.edit : null;
-    p.fs = v;
+  for (const p of list) {
+    const E = bd.edit?.p === p ? bd.edit : null, auto = E ? E.auto : bdHugs(p) ? Infinity : 0, fs = p.fs;
+    set(p);
+    const k = p.fs / fs;
     if (!bdIsNote(p)) { p.w *= k; if (E) E.auto *= k; }
-    bdTextFit(p);
+    bdTextFit(p, auto * k);
   }
   bdPanels(); bdPaint();
 }
+async function bdSetFont(font) {
+  font = font === BD_FONT0 ? '' : font;
+  const list = bdLettered();
+  await fontReady(font);   // ширина надписи считается уже новым шрифтом
+  bdSetText(list.filter(p => bd.items.includes(p)).filter(p => (p.font || '') !== font), p => { p.font = font; });
+}
+const bdFsFor = (p, v) => Math.max(1, Math.min(bdIsNote(p) ? p.w / 4 : 4000, v));   // в стикер должно влезть хоть несколько букв
+function bdSetSize(v) {
+  bdSetText(bdLettered().filter(p => Math.round(p.fs) !== v && Math.abs(bdFsFor(p, v) - p.fs) > .01), p => { p.fs = bdFsFor(p, v); });
+}
+// выбрали: фокус обратно в текст, если его правят, иначе клавиши снова у поля
+function bdTxtDone() {
+  if (bdTxt.contains(document.activeElement)) document.activeElement.blur();
+  if (bd.edit) bdTa.focus({preventScroll: true});
+}
+bdFontEl.addEventListener('change', () => { bdSetFont(bdFontEl.value); bdTxtDone(); });
+function bdFsTake() {
+  if (!bdFsEl.dataset.dirty) return;
+  delete bdFsEl.dataset.dirty;
+  const v = Math.round(parseFloat(bdFsEl.value.replace(',', '.')));
+  if (v > 0) bdSetSize(v);
+  bdPanels();   // не число — в поле вернётся прежнее
+}
+bdFsEl.addEventListener('focus', () => bdFsEl.select());
+bdFsEl.addEventListener('input', () => { bdFsEl.dataset.dirty = 1; });
+bdFsEl.addEventListener('blur', bdFsTake);
+bdTxt.addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  const step = e.target === bdFsEl && {ArrowUp: 1, ArrowDown: -1}[e.key];
+  if (step) {
+    e.preventDefault();
+    bdFsTake();
+    const text = bdLettered();
+    if (text.length) bdSetSize(Math.max(1, Math.round(Math.max(...text.map(p => p.fs))) + step * (e.shiftKey ? 10 : 1)));
+    bdFsEl.select();
+    return;
+  }
+  if (e.key !== 'Escape' && e.key !== 'Tab' && !(e.key === 'Enter' && e.target === bdFsEl)) return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === 'Escape') { delete bdFsEl.dataset.dirty; bdPanels(); }
+  bdSizesShow(false);
+  bdTxtDone();
+});
+// нажали мимо: набранный размер применяется, пока выбор ещё прежний
+document.addEventListener('pointerdown', e => { if (document.activeElement === bdFsEl && e.target !== bdFsEl) bdFsTake(); }, true);
+// список размеров у стрелки
+const bdSizesEl = $('bdSizes'), bdSizesOn = () => !bdSizesEl.classList.contains('hide');
+function bdSizesShow(on) {
+  bdSizesEl.classList.toggle('hide', !on);
+  $('bdFsMore').setAttribute('aria-expanded', on);
+  if (!on) return;
+  const now = bdSame(bdLettered().map(p => Math.round(p.fs)));
+  bdSizesEl.innerHTML = BD_SIZES.map(v => `<button type="button" data-fs="${v}"${v === now ? ' class="on"' : ''}>${v}</button>`).join('');
+  bdPopAt(bdSizesEl, bdFsEl.parentNode.getBoundingClientRect());
+  const b = bdSizesEl.querySelector('.on');
+  if (b) bdSizesEl.scrollTop = b.offsetTop - (bdSizesEl.clientHeight - b.offsetHeight) / 2;
+}
+bdSizesEl.addEventListener('mousedown', e => e.preventDefault());   // фокус остаётся в тексте
+bdSizesEl.addEventListener('click', e => { const b = e.target.closest('[data-fs]'); if (!b) return; bdSetSize(+b.dataset.fs); bdSizesShow(false); bdTxtDone(); });
+document.addEventListener('pointerdown', e => { if (bdSizesOn() && !e.target.closest('#bdSizes,#bdFsMore')) bdSizesShow(false); }, true);
+window.addEventListener('resize', () => bdSizesShow(false));
 
 const BD_DO = {
-  color: () => bdPalette(bdPalAt === 'bar' ? null : 'bar'), less: () => bdSetSize(false), bigger: () => bdSetSize(true),
+  color: () => bdPalette(bdPalAt === 'bar' ? null : 'bar'), sizes: () => bdSizesShow(!bdSizesOn()),
   crop: () => bdCropStart(), uncrop: () => bdCropWhole(), cropok: () => bdEditEnd(),
   flipH: () => bdFlip('fx'), flipV: () => bdFlip('fy'), gray: () => bdGray(), op: () => bdOpShow(!bdOpOn()),
   turn: () => bdTurnShow(!bdTurnOn()), rotate: () => bdRotate(),
@@ -159,7 +237,7 @@ const BD_DO = {
 $('bdBar').addEventListener('click', e => {
   const b = e.target.closest('[data-do]');
   if (!b) return;
-  if (!/^(color|less|bigger|uncrop)$/.test(b.dataset.do)) bdEditEnd();
+  if (!/^(color|sizes|uncrop)$/.test(b.dataset.do)) bdEditEnd();
   if (bd.sel.size) BD_DO[b.dataset.do](b);
 });
 $('bdPal').addEventListener('click', e => { const b = e.target.closest('[data-col]'); if (b) { bdSetCol(b.dataset.col); bdPalette(null); } });

@@ -41,7 +41,7 @@ function bdPlan(ms = Math.max(2000, bdf.last + bdf.bytes / 5000 - Date.now())) {
     else bdSave();
   }, ms);
 }
-const BD_FIELDS = ['id', 'kind', 'path', 'x', 'y', 'w', 'h', 'text', 'fs', 'col', 'crop', 'fx', 'fy', 'rot', 'bw', 'op', 'from', 'to', 'grp', 'lock'];   // boardItem в boardfile.go
+const BD_FIELDS = ['id', 'kind', 'path', 'x', 'y', 'w', 'h', 'text', 'fs', 'font', 'col', 'crop', 'fx', 'fy', 'rot', 'bw', 'op', 'from', 'to', 'grp', 'lock'];   // boardItem в boardfile.go
 // предмет для программы. Тоньше сотой программа не берёт (boardItemOK), а полоска в точку высотой, если её уменьшить, тоньше: иначе не записалась бы вся доска
 const bdPlain = p => Object.fromEntries(BD_FIELDS.map(k => [k, /^(w|h|fs)$/.test(k) && p[k] < .01 ? .01 : p[k]]));
 const bdDoc = () => ({

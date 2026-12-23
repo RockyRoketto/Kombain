@@ -148,6 +148,9 @@ func TestSystemFonts(t *testing.T) {
 	if !slices.Contains(fonts, "Arial") || slices.ContainsFunc(fonts, func(f string) bool { return strings.HasPrefix(f, "@") }) {
 		t.Errorf("%d шрифтов: %v", len(fonts), fonts[:min(len(fonts), 5)])
 	}
+	if f := systemFontInfo(); !slices.Contains(f.cyr, "Arial") || slices.Contains(f.cyr, "Wingdings") || f.full["Arial"] != "" {
+		t.Errorf("кириллица у %d шрифтов, полное имя Arial: %q", len(f.cyr), f.full["Arial"])
+	}
 }
 
 // Формат полного JSON whisper.cpp. Многобайтовая буква разрезана между частями слова, поэтому файл читается как сырые байты.

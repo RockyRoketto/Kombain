@@ -56,7 +56,7 @@ func TestBoardNotes(t *testing.T) {
 		{ID: 12, Kind: "note", X: 1, Y: 2, W: 240, H: 180, Text: "Берём\nэтот", FS: 20, Col: "plum"},
 		{ID: 13, Kind: "note", X: 1, Y: 2, W: 240, H: 180, FS: 20},
 		{ID: 14, Kind: "sec", X: 0, Y: 0, W: 10, H: 10},
-		{ID: 15, Kind: "text", X: 0, Y: 0, W: 10, H: 10, Text: "a", FS: 32, Col: "teal"},
+		{ID: 15, Kind: "text", X: 0, Y: 0, W: 10, H: 10, Text: "a", FS: 32, Col: "teal", Font: "Times New Roman"},
 	}
 	n := len(d.Items)
 	d.Items = append(d.Items, add...)
@@ -82,9 +82,13 @@ func TestBoardNotes(t *testing.T) {
 	// незнакомый цвет и лишние поля чужого файла не теряют предмет
 	c := boardDoc{Items: boardItems{
 		{Kind: "note", W: 1, H: 1, FS: 1, Col: "red;}", Path: "C:/x.png", PW: 5},
-		{Kind: "sec", W: 1, H: 1, FS: 9, Img: "img/x.png"},
+		{Kind: "sec", W: 1, H: 1, FS: 9, Img: "img/x.png", Font: "Arial"},
+		{Kind: "note", W: 1, H: 1, FS: 1, Font: `Arial"; x`},
+		{Kind: "note", W: 1, H: 1, FS: 1, Font: strings.Repeat("я", boardMaxFont+1)},
+		{Kind: "note", W: 1, H: 1, FS: 1, Font: "Комик Санс"},
 	}}
-	if boardClean(&c, nil) != 0 || c.Items[0].Col != "" || c.Items[0].Path != "" || c.Items[0].PW != 0 || c.Items[1].FS != 0 || c.Items[1].Img != "" {
+	if boardClean(&c, nil) != 0 || c.Items[0].Col != "" || c.Items[0].Path != "" || c.Items[0].PW != 0 || c.Items[1].FS != 0 || c.Items[1].Img != "" ||
+		c.Items[1].Font != "" || c.Items[2].Font != "" || c.Items[3].Font != "" || c.Items[4].Font != "Комик Санс" {
 		t.Errorf("%+v", c.Items)
 	}
 	for what, it := range map[string]boardItem{

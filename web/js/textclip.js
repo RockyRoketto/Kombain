@@ -119,7 +119,7 @@ function mtTextDraw(x, H, box, rev, kk) {
 // картинка на диске, размер в долях холста
 async function mtTextMake(x, c) {
   const d = mvCanvasDims();
-  try { await document.fonts.load(`${x.size * 100}px "${x.font}"`); } catch (e) {}
+  await fontReady(x.font);
   const pic = mtTextDraw(x, d.h, x.box && c && c.w > 0 ? {w: c.w * d.w, h: c.h * d.h} : null);
   const r = await api('text-png', {data: pic.cv.toDataURL('image/png').split(',')[1]});
   if (r.error) { say('err', t('mt.secText'), r.error); return null; }
@@ -301,24 +301,3 @@ const mtTextAdd = (fx, fy) => dialog(async () => {
   $('mtTextS').select();
 });
 
-// ---------- шрифты Windows: для текста и для субтитров ----------
-let mtFontList = [];
-// Название показано своим шрифтом. В значковых шрифтах вместо букв рисунки, название было бы не прочитать.
-const MT_FONT_ICONS = /^(wingdings|webdings|symbol|marlett|ms outlook|bookshelf symbol|mt extra)/i;
-function mtFontOpt(font) {
-  const o = new Option(font, font);
-  if (!MT_FONT_ICONS.test(font)) o.style.fontFamily = `"${font}"`;
-  return o;
-}
-function mtFontPut(sel, font) {
-  // шрифта с другого компьютера может не быть в списке: значение всё равно показать
-  if (![...sel.options].some(o => o.value === font)) sel.add(mtFontOpt(font));
-  sel.value = font;
-}
-async function mtFontsLoad() {
-  const r = await api('fonts');
-  mtFontList = r.fonts && r.fonts.length ? r.fonts : ['Arial', 'Segoe UI', 'Tahoma', 'Verdana', 'Times New Roman', 'Georgia', 'Impact'];
-  [$('mtTextFont'), $('mtSubsFont')].forEach(sel => { const keep = sel.value; sel.replaceChildren(...mtFontList.map(mtFontOpt)); if (keep) mtFontPut(sel, keep); });
-  mtPanel();
-}
-mtFontsLoad();

@@ -16,13 +16,36 @@ type logFontW struct {
 	FaceName                                                                           [32]uint16
 }
 
+// enumLogFont: ENUMLOGFONTEXW без хвоста (Style, Script)
+type enumLogFont struct {
+	logFontW
+	FullName [64]uint16
+}
+
+// fontInfo: имена для GDI и libass; full — полное имя начертания, если оно другое (по имени «Akrobat Bold» браузер шрифт не находит,
+// fontReady в fontpick.js); cyr — шрифты с кириллицей
+type fontInfo struct {
+	names []string
+	full  map[string]string
+	cyr   []string
+}
+
+func systemFonts() []string { return systemFontInfo().names }
+
 // Один раз за запуск: число обратных вызовов в Go ограничено, а шрифты пока программа открыта почти не меняются
-var systemFonts = sync.OnceValue(func() []string {
-	seen := map[string]bool{}
-	cb := windows.NewCallback(func(lf *logFontW, _, _, _ uintptr) uintptr {
+var systemFontInfo = sync.OnceValue(func() fontInfo {
+	const russian = 204 // RUSSIAN_CHARSET: шрифт приходит по разу на каждую письменность
+	seen, info := map[string]bool{}, fontInfo{full: map[string]string{}}
+	cb := windows.NewCallback(func(lf *enumLogFont, _, _, _ uintptr) uintptr {
 		// имя с @ — тот же шрифт для вертикального письма
 		if name := windows.UTF16ToString(lf.FaceName[:]); name != "" && name[0] != '@' {
+			if full := windows.UTF16ToString(lf.FullName[:]); !seen[name] && full != "" && full != name {
+				info.full[name] = full
+			}
 			seen[name] = true
+			if lf.CharSet == russian && !slices.Contains(info.cyr, name) {
+				info.cyr = append(info.cyr, name)
+			}
 		}
 		return 1
 	})
@@ -32,12 +55,11 @@ var systemFonts = sync.OnceValue(func() []string {
 		lf := logFontW{CharSet: 1} // DEFAULT_CHARSET: все шрифты
 		windows.NewLazySystemDLL("gdi32.dll").NewProc("EnumFontFamiliesExW").Call(dc, uintptr(unsafe.Pointer(&lf)), cb, 0, 0)
 	}
-	names := make([]string, 0, len(seen))
 	for name := range seen {
-		names = append(names, name)
+		info.names = append(info.names, name)
 	}
-	slices.Sort(names)
-	return names
+	slices.Sort(info.names)
+	return info
 })
 
 // textWidth: ширина строки шрифтом font высотой строки px (как Fontsize в ASS: высота ячейки, ascent + descent).

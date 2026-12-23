@@ -1,5 +1,5 @@
 // ---------- вкладка «Доска»: стикеры, текст и разделы ----------
-// Стикер (note), текст (text): text, fs (высота шрифта), col. Раздел (sec): text — название, col.
+// Стикер (note), текст (text): text, fs (высота шрифта), font (шрифт Windows, пусто — BD_FONT), col. Раздел (sec): text — название, col.
 // Разделы всегда лежат ниже остальных, больший под меньшим (bdSort). Что лежит в разделе, нигде не записано: решает место (bdWith).
 // col — ключ BD_COLS, а не сам цвет. Пусто — обычный цвет этого вида; у текста он от темы: белый или чёрный.
 const BD_COLS = {   // фон стикера; буквы и рамка раздела: средний тон, читается на тёмном и на светлом поле. От темы не зависит (решение автора). Ключи проверяет boardCols (boardfile.go)
@@ -24,6 +24,8 @@ const bdColKey = p => p.col || BD_DEF[p.kind];
 const bdPad = p => bdIsNote(p) ? p.fs * .8 : 0;
 const bdTextH = p => bdLines(p).length * p.fs * BD_LH + bdPad(p) * 2;
 const bdAutoW = p => Math.max(p.fs, bdTextWide(p) + p.fs * .1);
+// ширина текста — по самому тексту, рукой её не меняли
+const bdHugs = p => p.kind === 'text' && bdLines(p).length === p.text.split('\n').length && Math.abs(p.w - bdAutoW(p)) < p.fs * .06;
 // высота по тексту; auto — предел ширины, пока её не задали рукой; min — ниже стикер не сжимать
 function bdTextFit(p, auto, min = p.h) {
   if (bdIsSec(p)) return;
@@ -147,7 +149,7 @@ function bdEdit(p, fresh) {
   bdEditEnd();
   if (bd.act || p.lock || bdIsImg(p) || bdIsArr(p)) return;
   bdSelect([p.id], true);
-  const auto = !bdIsSec(p) && !bdIsNote(p) && (fresh || bdLines(p).length === p.text.split('\n').length && Math.abs(p.w - bdAutoW(p)) < p.fs * .06) ? Math.max(p.fs * 24, p.w) : 0;
+  const auto = fresh && p.kind === 'text' || bdHugs(p) ? Math.max(p.fs * 24, p.w) : 0;
   bd.edit = {p, was: p.text || '', w: p.w, h: p.h, auto, top: fresh ? bd.undo.at(-1) : null, fresh};
   bdTa.className = 'bd-edit' + (bdIsSec(p) ? ' sec' : '');
   bdTa.maxLength = bdIsSec(p) ? 200 : BD_TEXT;   // 200 — boardMaxTitle
@@ -158,24 +160,27 @@ function bdEdit(p, fresh) {
   bdPaint();
 }
 // где в строке поля ввода линия букв: на холсте она на 20 из 27
-const bdBase = (() => { let v; return () => {
-  if (v === undefined) { bdTx.g.font = '100px ' + BD_FONT; const m = bdTx.g.measureText('x'), a = m.fontBoundingBoxAscent / 5, d = m.fontBoundingBoxDescent / 5; v = 20 - ((20 * BD_LH - a - d) / 2 + a); }
+const bdBases = new Map();
+const bdBase = font => {
+  let v = bdBases.get(font);
+  if (v === undefined) { bdTx.g.font = '100px ' + font; const m = bdTx.g.measureText('x'), a = m.fontBoundingBoxAscent / 5, d = m.fontBoundingBoxDescent / 5; v = 20 - ((20 * BD_LH - a - d) / 2 + a); bdBases.set(font, v); }
   return v;
-}; })();
+};
 function bdEditPlace() {
   const p = bd.edit?.p;
   if (!p) return;
   const s = bdTa.style, X = (p.x - bdv.x) * bdv.z, Y = (p.y - bdv.y) * bdv.z;
   if (bdIsSec(p)) {
     s.width = Math.max(140, bdPillW(bdTa.value) + BD_PILL.pad * 2 + 6) + 'px'; s.height = BD_PILL.h + 'px';
-    s.background = bdCol(bdColKey(p)); s.color = BD_INK;
+    s.background = bdCol(bdColKey(p)); s.color = BD_INK; s.fontFamily = '';
     s.transform = `translate(${X}px,${Y - BD_PILL.up}px)`;
     return;
   }
-  const u = p.fs / 20, pad = bdPad(p);
+  const u = p.fs / 20, pad = bdPad(p), font = bdFont(p);
+  s.fontFamily = font;
   s.width = (p.w - pad * 2) / u + .4 + 'px'; s.height = Math.max(20 * BD_LH, (p.h - pad * 2) / u) + 'px';
   s.background = 'none'; s.color = bdIsNote(p) ? BD_INK : bdCol(p.col, true);
-  s.transform = `translate(${X + pad * bdv.z}px,${Y + (pad + bdBase() * u) * bdv.z}px) scale(${u * bdv.z})`;
+  s.transform = `translate(${X + pad * bdv.z}px,${Y + (pad + bdBase(font) * u) * bdv.z}px) scale(${u * bdv.z})`;
 }
 bdTa.addEventListener('input', () => {
   const E = bd.edit;
@@ -213,7 +218,7 @@ bdTa.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();
   bdEditEnd();
 });
-bdTa.addEventListener('blur', () => { if (document.hasFocus()) bdEditEnd(); });   // ушли в другую программу — правка остаётся
+bdTa.addEventListener('blur', e => { if (document.hasFocus() && !bdTxt.contains(e.relatedTarget) && !fpEl.contains(e.relatedTarget)) bdEditEnd(); });   // ушли в другую программу или выбирают шрифт и размер — правка остаётся
 bdTa.addEventListener('scroll', () => { bdTa.scrollTop = bdTa.scrollLeft = 0; });
 // нажали мимо поля ввода: правка закончена. Цвет и размер на плашке меняются, не прерывая её
-document.addEventListener('pointerdown', e => { if (bd.edit && e.target !== bdTa && !e.target.closest('#bdBar,#bdPal,#bdDock,.ctx')) bdEditEnd(); }, true);
+document.addEventListener('pointerdown', e => { if (bd.edit && e.target !== bdTa && !e.target.closest('#bdBar,#bdPal,#bdSizes,#fontPop,#bdDock,.ctx')) bdEditEnd(); }, true);

@@ -155,6 +155,7 @@ async function bdCopyPic(n, list) {
 }
 // снимок выбранного или картинки с правками для других программ: копии подходящего размера по одной, чтобы не занять память
 async function bdShot(list) {
+  await Promise.all(list.map(p => fontReady(p.font)));
   const b = bdBox(list);
   if (list.some(bdIsSec)) b.y0 -= BD_SEC_UP;
   const w = b.x1 - b.x0, h = b.y1 - b.y0;

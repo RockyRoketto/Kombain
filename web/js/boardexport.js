@@ -89,6 +89,7 @@ async function bdExpBitmap(p, k) {
 }
 // готовый файл в памяти: PNG, а для PDF — JPEG
 async function bdExpDraw(q, fmt, bg, signal, step) {
+  await Promise.all(q.list.map(p => fontReady(p.font)));
   const c = new OffscreenCanvas(q.w, q.h), g = c.getContext('2d', {willReadFrequently: true});   // в памяти процессора: на видеокарте большой холст занял бы втрое больше
   if (!g) throw new Error('canvas');
   try {

@@ -80,6 +80,7 @@ function mvLook() {
 const mvSubLines = new Map();
 var mvSubsSel = false;   // выбраны ли субтитры во вьюпорте: тогда видны рамка и ручки
 function mvSubLine(font) {
+  if (!fontWait.has(font)) fontReady(font);
   if (!mvSubLines.has(font)) {
     const g = document.createElement('canvas').getContext('2d');
     g.font = `100px "${font}"`;
