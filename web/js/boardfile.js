@@ -218,12 +218,17 @@ function bdWhen(ms) {
   return d.toLocaleDateString(loc, {day: 'numeric', month: 'long', ...(d.getFullYear() === now.getFullYear() ? {} : {year: 'numeric'})});
 }
 // имена и пути чужие: в разметку только через esc
-const bdTile = b => `<button type="button" class="bd-tile${b.path === bdf.path ? ' on' : ''}" data-path="${esc(b.path)}" title="${esc(b.path)}">` +
-  `<span class="bd-pic"><img src="/board-thumb?t=${TOKEN}&amp;v=${b.mod}&amp;p=${encodeURIComponent(b.path)}" alt="" loading="lazy" onerror="this.remove()"></span><b>${esc(b.name)}</b><small>${esc(bdWhen(b.mod))}</small></button>`;
+const BD_STAR = '<svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/></svg>';
+const bdTilePic = b => `<span class="bd-pic"><img src="/board-thumb?t=${TOKEN}&amp;v=${b.mod}&amp;p=${encodeURIComponent(b.path)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+const bdRecentRow = b => `<button type="button" class="bd-row" data-path="${esc(b.path)}" title="${esc(b.path)}">${bdTilePic(b)}<span><b>${esc(b.name)}</b><small>${esc(bdWhen(b.mod))}</small></span>${b.pin ? BD_STAR : ''}</button>`;
+const bdAct = (act, b, title, svg, on) => `<button type="button" data-act="${act}" data-of="${esc(b.path)}"${on ? ' class="on"' : ''} title="${esc(title)}" aria-label="${esc(title + ': ' + b.name)}">${svg}</button>`;
+const bdTile = b => `<div class="bd-cell"><button type="button" class="bd-tile${b.path === bdf.path ? ' on' : ''}" data-path="${esc(b.path)}" title="${esc(b.path)}">` +
+  `${bdTilePic(b)}<b>${esc(b.name)}</b><small>${esc(bdWhen(b.mod))}</small></button>` +
+  `<div class="bd-acts">${bdAct('del', b, t('bd.del'), `<svg viewBox="0 0 24 24">${BD_ICO.del}</svg>`)}${bdAct('pin', b, t(b.pin ? 'bd.unpin' : 'bd.pin'), BD_STAR, b.pin)}</div></div>`;
 function bdListShow() {
   $('bdTiles').innerHTML = `<button type="button" class="bd-tile bd-plus" data-new><span class="bd-pic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><b>${t('bd.newName')}</b></button>` + bdf.list.map(bdTile).join('') +
     `<button type="button" class="bd-tile bd-plus${bdf.example ? ' on' : ''}" data-do="example"><span class="bd-pic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><b>${t('bd.exName')}</b><small>${t('bd.exTile')}</small></button>`;
-  $('bdRecent').innerHTML = bdf.list.filter(b => b.path !== bdf.path).slice(0, 6).map(bdTile).join('');
+  $('bdRecent').innerHTML = bdf.list.filter(b => b.path !== bdf.path).slice(0, 6).map(bdRecentRow).join('');
   $('bdRecentH').classList.toggle('hide', !$('bdRecent').children.length);
   $('bdDir').textContent = $('bdDir').title = bdf.dir;
   $('bdBack').classList.toggle('hide', !bdf.open);
@@ -234,6 +239,39 @@ async function bdListLoad() {
   bdf.dir = r.dir; bdf.list = r.list;
   bdListShow();
   if (!$('bdMenu').classList.contains('hide')) bdMenuPlace();
+}
+async function bdPinBoard(b) {
+  const r = await api('board-pin', {path: b.path, on: !b.pin});
+  if (r.error) say('err', t('bd.pinFailed'), r.error);
+  await bdListLoad();
+}
+async function bdDelBoard(b) {
+  if (bdf.moving || await askBox(t('bd.delT', {name: b.name}), t(b.hard ? 'bd.delHard' : 'bd.delD'), [
+    {id: 'cancel', text: t('close.cancel')},
+    {id: 'del', text: t('kh.del'), primary: true},
+  ]) !== 'del') return;
+  await bdMove(async () => {
+    const mine = () => bdf.open && bdf.path.toLowerCase() === b.path.toLowerCase();
+    while (bdf.job) await bdf.job;
+    // как запись файла: автосохранение ждёт, иначе удалённая доска записалась бы заново
+    await (bdf.job = (async () => {
+      const r = await api('board-delete', {path: b.path});
+      if (r.error) say('err', t('bd.delFailed'), r.error);
+      else if (mine()) bdClose();
+      bdf.job = null;
+    })());
+  });
+  await bdListLoad();
+}
+// открытую доску удалили: остаётся список
+function bdClose() {
+  bdWipe();
+  clearTimeout(bdf.timer); clearTimeout(bdf.keep);
+  Object.assign(bd, {items: [], sel: new Set(), undo: [], redo: [], nextId: 1});
+  Object.assign(bdf, {open: false, path: '', name: '', rev: '', bytes: 0, seq: 0, saved: 0, timer: 0, keep: 0, err: '', grey: false, arrived: null, gen: bdf.gen + 1});
+  closeToast('bdsave');
+  bdKeepDrop();
+  bdHome(true); bdChanged();
 }
 function bdHome(on) {
   bdMenu(false);
@@ -277,7 +315,10 @@ for (const id of ['bdMenu', 'bdHome']) $(id).addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (id === 'bdMenu') bdMenu(false);
-  if (b.dataset.path) bdOpen(b.dataset.path);
+  if (b.dataset.act) {
+    const of = bdf.list.find(l => l.path === b.dataset.of);
+    if (of) (b.dataset.act === 'pin' ? bdPinBoard : bdDelBoard)(of);
+  } else if (b.dataset.path) bdOpen(b.dataset.path);
   else if ('new' in b.dataset) bdNew();
   else BD_MENU[b.dataset.do]?.();
 });

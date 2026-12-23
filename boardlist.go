@@ -31,13 +31,16 @@ type boardKeep struct {
 
 type boardRecent struct {
 	Path string    `json:"path"`
-	At   time.Time `json:"at"` // когда открывали или сохраняли
+	At   time.Time `json:"at"`            // когда открывали или сохраняли
+	Pin  bool      `json:"pin,omitempty"` // закреплена: стоит в начале списка
 }
 
 type boardTile struct {
 	Path string `json:"path"`
 	Name string `json:"name"`
 	Mod  int64  `json:"mod"` // когда изменён файл, мс
+	Pin  bool   `json:"pin,omitempty"`
+	Hard bool   `json:"hard,omitempty"` // на этом диске нет корзины: удаление насовсем
 	at   time.Time
 }
 
@@ -67,15 +70,65 @@ func boardRecents() []boardRecent {
 func boardUsed(path, from string) {
 	boardListMu.Lock()
 	defer boardListMu.Unlock()
+	pin := false
 	l := slices.DeleteFunc(boardRecents(), func(r boardRecent) bool {
-		return strings.EqualFold(r.Path, path) || strings.EqualFold(r.Path, from)
+		same := strings.EqualFold(r.Path, path) || strings.EqualFold(r.Path, from)
+		pin = pin || same && r.Pin
+		return same
 	})
-	l = slices.Insert(l, 0, boardRecent{path, time.Now()})
-	b, _ := json.Marshal(l[:min(len(l), boardMaxRecent)])
-	writeFileAtomic(boardRecentPath(), b)
+	boardRecentsWrite(slices.Insert(l, 0, boardRecent{path, time.Now(), pin}))
 }
 
-// boardTiles: последние доски и всё, что лежит в папке досок; свежие первыми. Удалённые и недоступные пропускаются.
+// boardRecentsWrite: лишние давние доски отбрасываются, закреплённые остаются. Зовут под boardListMu
+func boardRecentsWrite(l []boardRecent) error {
+	n := 0
+	l = slices.DeleteFunc(l, func(r boardRecent) bool { n++; return n > boardMaxRecent && !r.Pin })
+	b, _ := json.Marshal(l)
+	return writeFileAtomic(boardRecentPath(), b)
+}
+
+// boardPin закрепляет доску в начале списка или открепляет
+func boardPin(path string, on bool) error {
+	if !isBoardFile(path) {
+		return errBoardBad
+	}
+	boardListMu.Lock()
+	defer boardListMu.Unlock()
+	l := boardRecents()
+	i := slices.IndexFunc(l, func(r boardRecent) bool { return strings.EqualFold(r.Path, path) })
+	if i < 0 { // лежит в папке досок, но здесь её ещё не открывали
+		l, i = append(l, boardRecent{Path: path}), len(l)
+	}
+	l[i].Pin = on
+	return boardRecentsWrite(l)
+}
+
+var boardTrash = moveToTrash // тест не сорит в настоящую корзину
+
+// boardDelete убирает файл доски в корзину и из списка. Файла уже нет — только из списка
+func boardDelete(path string) error {
+	if !isBoardFile(path) {
+		return errBoardBad
+	}
+	boardZipMu.Lock()
+	defer boardZipMu.Unlock()
+	if st, err := os.Stat(path); err == nil {
+		if !st.Mode().IsRegular() {
+			return errBoardBad
+		}
+		if err := boardTrash([]string{path}); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	boardListMu.Lock()
+	defer boardListMu.Unlock()
+	boardRecentsWrite(slices.DeleteFunc(boardRecents(), func(r boardRecent) bool { return strings.EqualFold(r.Path, path) }))
+	return nil
+}
+
+// boardTiles: последние доски и всё, что лежит в папке досок; закреплённые первыми, дальше свежие. Удалённые и недоступные пропускаются.
 func boardTiles(dir string) []boardTile {
 	at := map[string]boardRecent{} // ключ в нижнем регистре: Windows имена не различает
 	boardListMu.Lock()
@@ -93,9 +146,9 @@ func boardTiles(dir string) []boardTile {
 	ch := make(chan boardTile, len(at)) // с запасом: опоздавшие допишут и закончатся сами
 	for _, r := range at {
 		go func() {
-			t := boardTile{Path: r.Path, Name: boardName(r.Path), at: r.At}
+			t := boardTile{Path: r.Path, Name: boardName(r.Path), Pin: r.Pin, at: r.At}
 			if st, err := os.Stat(r.Path); err == nil && st.Mode().IsRegular() && isBoardFile(r.Path) {
-				t.Mod = st.ModTime().UnixMilli()
+				t.Mod, t.Hard = st.ModTime().UnixMilli(), !hasTrash(r.Path)
 				if st.ModTime().After(t.at) {
 					t.at = st.ModTime()
 				}
@@ -115,7 +168,15 @@ wait:
 			break wait
 		}
 	}
-	slices.SortFunc(out, func(a, b boardTile) int { return b.at.Compare(a.at) })
+	slices.SortFunc(out, func(a, b boardTile) int {
+		if a.Pin != b.Pin {
+			if a.Pin {
+				return -1
+			}
+			return 1
+		}
+		return b.at.Compare(a.at)
+	})
 	return out[:min(len(out), boardMaxRecent)]
 }
 
@@ -326,6 +387,33 @@ func (s *Server) boardFileRoutes(mux *http.ServeMux) {
 		}
 		boardUsed(p, body.Path)
 		return map[string]any{"path": p, "name": boardName(p)}
+	})
+
+	post("board-pin", func(dec func(any) bool) any {
+		var body struct {
+			Path string `json:"path"`
+			On   bool   `json:"on"`
+		}
+		if !dec(&body) {
+			return fail(tr("err.badRequest"))
+		}
+		if err := boardPin(body.Path, body.On); err != nil {
+			return fail(boardErr(err, body.Path))
+		}
+		return none
+	})
+
+	post("board-delete", func(dec func(any) bool) any {
+		var body struct {
+			Path string `json:"path"`
+		}
+		if !dec(&body) {
+			return fail(tr("err.badRequest"))
+		}
+		if err := boardDelete(body.Path); err != nil {
+			return fail(boardErr(err, body.Path))
+		}
+		return none
 	})
 
 	// запись на случай сбоя и перезагрузки страницы; пустой запрос её убирает

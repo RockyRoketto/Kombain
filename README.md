@@ -89,7 +89,7 @@ An endless canvas where you gather references, screenshots and ideas in one plac
 - Sticky notes, text, arrows and sections; items snap to each other like in Figma, and "Tidy up" lines them up in even rows.
 - Crop, flip, black and white and opacity right on the board: the picture file stays untouched.
 - "Send to…" passes pictures to the other tabs, "To board" brings in generated pictures, video frames, palettes and QR codes. The board or any part of it exports to PNG or PDF.
-- A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague. Copy items from board to board in full quality.
+- A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague. Copy items from board to board in full quality, pin the boards you need in the list and delete the rest.
 - Hundreds of large photos stay smooth, also on slower PCs.
 
 <img src="docs/screens/en/board.jpg" width="100%" alt="Board: the example board with references, sticky notes and the actions above a selected picture">

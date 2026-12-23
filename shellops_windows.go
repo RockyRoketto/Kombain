@@ -53,6 +53,12 @@ func moveToTrash(paths []string) error {
 	return nil
 }
 
+// hasTrash: корзина есть только на встроенных дисках, с флешки и из сети Windows удаляет сразу насовсем
+func hasTrash(path string) bool {
+	root, err := windows.UTF16PtrFromString(filepath.VolumeName(path) + `\`)
+	return err == nil && windows.GetDriveType(root) == windows.DRIVE_FIXED
+}
+
 // revealFile открывает папку в Проводнике с выделенным файлом. Кавычки ставим сами: Проводник не понимает
 // стандартное экранирование Go, если весь аргумент /select,… взят в кавычки.
 func revealFile(path string) {

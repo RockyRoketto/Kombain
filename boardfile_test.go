@@ -337,6 +337,43 @@ func TestBoardListAndRestore(t *testing.T) {
 		t.Errorf("список: %+v", l)
 	}
 
+	// закреплённая стоит первой, переживает открытие, переименование и переполнение списка
+	if err := boardPin(in, true); err != nil {
+		t.Fatal(err)
+	}
+	boardUsed(out, "")
+	for i := range boardMaxRecent + 5 {
+		boardUsed(filepath.Join(dir, fmt.Sprint("нет", i, boardExt)), "")
+	}
+	if l = boardTiles(dir); len(l) != 1 || l[0].Path != in || !l[0].Pin {
+		t.Errorf("закреплённая: %+v", l)
+	}
+	boardUsed(out, in)
+	if l = boardTiles(dir); len(l) != 2 || l[0].Path != out || !l[0].Pin || l[1].Pin {
+		t.Errorf("закрепление после переименования: %+v", l)
+	}
+	if boardPin(out, false) != nil || boardTiles(dir)[0].Pin {
+		t.Error("не открепилась")
+	}
+
+	// удаление: файл в корзину и из списка; не доску не трогает
+	was := boardTrash
+	defer func() { boardTrash = was }()
+	boardTrash = func(l []string) error { return os.Remove(l[0]) }
+	other := boardWrite(t, "x.txt", []byte("x"))
+	if boardDelete(other) == nil || !fileExists(other) {
+		t.Error("удалился чужой файл")
+	}
+	if err := boardDelete(out); err != nil || fileExists(out) {
+		t.Error("доска не удалилась:", err)
+	}
+	if err := boardDelete(out); err != nil {
+		t.Error("файла уже нет:", err)
+	}
+	if l = boardTiles(dir); len(l) != 1 || l[0].Path != in {
+		t.Errorf("после удаления: %+v", l)
+	}
+
 	k := boardKeep{Path: in, Name: "в папке", Dirty: true, Doc: d}
 	k.Doc.Items = append(boardItems{{ID: 1, Kind: "img", Path: boardWrite(t, "x.png", boardTestPNG(t, 4, 4)), W: 1, H: 1}}, d.Items...)
 	b, _ := json.Marshal(k)

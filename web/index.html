@@ -1891,14 +1891,15 @@ __CSS__
     <button type="button" class="btn primary sm bd-own hide" id="bdOwn" data-i18n="bd.own"></button>
     <!-- меню у названия и экран с досками: boardfile.js -->
     <div class="bd-menu hide" id="bdMenu">
-      <button type="button" data-do="new" data-i18n="bd.newName"></button>
-      <button type="button" data-do="open"><span data-i18n="bd.open"></span><kbd>Ctrl+O</kbd></button>
-      <button type="button" data-do="as"><span data-i18n="bd.saveAs"></span><kbd>Ctrl+Shift+S</kbd></button>
-      <button type="button" data-do="rename" data-i18n="bd.rename"></button>
-      <button type="button" data-do="all" data-i18n="bd.all"></button>
-      <button type="button" data-do="example" data-i18n="bd.exMenu"></button>
+      <h4 data-i18n="bd.menuThis"></h4>
+      <button type="button" data-do="rename"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg><span data-i18n="bd.rename"></span></button>
+      <button type="button" data-do="as"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg><span data-i18n="bd.saveAs"></span><kbd>Ctrl+Shift+S</kbd></button>
+      <h4 data-i18n="bd.menuOther"></h4>
+      <button type="button" data-do="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="bd.newName"></span></button>
+      <button type="button" data-do="open"><svg viewBox="0 0 24 24"><path d="M3.5 19V5.5h6l2 2.500h7V11M3.500 19l3-8H21l-3 8z"/></svg><span data-i18n="bd.open"></span><kbd>Ctrl+O</kbd></button>
+      <button type="button" data-do="all"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span data-i18n="bd.all"></span></button>
       <h4 id="bdRecentH" data-i18n="bd.recent"></h4>
-      <div class="bd-tiles" id="bdRecent"></div>
+      <div id="bdRecent"></div>
     </div>
     <div class="bd-home" id="bdHome">
       <div class="bd-home-in">
