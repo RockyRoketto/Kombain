@@ -150,9 +150,10 @@ func ffQuiet(ctx context.Context, ffm string, args ...string) error {
 	args = append([]string{"-hide_banner", "-nostdin", "-loglevel", "error", "-y"}, args...)
 	cmd := exec.CommandContext(ctx, ffm, args...)
 	hide(cmd)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%s", errSummary(string(out), err, 2))
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := runTied(cmd); err != nil {
+		return fmt.Errorf("%s", errSummary(out.String(), err, 2))
 	}
 	return nil
 }

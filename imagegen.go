@@ -58,6 +58,17 @@ var aiGPU = &gpuGate{}
 // в галерее ждёт, пока очередь доделает задачу, а очередь — пока фон убран (gpuGate тогда выгружает прежнего).
 var aiWork sync.Mutex
 
+// underAIWork: fn под aiWork. Замок снимается и при панике внутри; пока ждали очереди, запрос могли отменить — тогда
+// работа не начинается.
+func underAIWork(ctx context.Context, fn func() error) error {
+	aiWork.Lock()
+	defer aiWork.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return fn()
+}
+
 // GenTask: строка очереди, как её видит страница
 type GenTask struct {
 	ID         int         `json:"id"`

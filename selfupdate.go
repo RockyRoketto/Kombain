@@ -223,13 +223,11 @@ func (s *Server) updateApp() error {
 		if err == nil {
 			s.mu.Lock()
 			// «без установки» нажимали на этой версии — не спрашиваем снова на новой
-			st := s.settings
-			if st.SetupDeclined == appVersion {
-				st.SetupDeclined = ver
-				s.settings = st
+			if s.settings.SetupDeclined == appVersion {
+				s.settings.SetupDeclined = ver
+				saveSettings(s.settings) // под замком, как все записи настроек
 			}
 			s.mu.Unlock()
-			saveSettings(st)
 			err = replaceSelf(path)
 		}
 		if err != nil {

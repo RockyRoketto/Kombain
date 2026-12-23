@@ -292,10 +292,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/ffmpeg-skip", s.api(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.settings.SkipFFmpeg = s.ffv.Latest
-		st := s.settings
+		saveSettings(s.settings) // под замком: иначе старая копия затрёт то, что записали в тот же миг
 		s.refreshFFLocked()
 		s.mu.Unlock()
-		saveSettings(st)
 		writeJSON(w, map[string]any{"ok": true})
 	}))
 
@@ -311,10 +310,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/app-skip", s.api(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.settings.SkipApp = s.appUpd.Latest
-		st := s.settings
+		saveSettings(s.settings) // под замком: иначе старая копия затрёт то, что записали в тот же миг
 		s.refreshAppLocked()
 		s.mu.Unlock()
-		saveSettings(st)
 		writeJSON(w, map[string]any{"ok": true})
 	}))
 
@@ -357,9 +355,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/setup-later", s.api(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.settings.SetupDeclined = appVersion
-		st := s.settings
+		saveSettings(s.settings)
 		s.mu.Unlock()
-		saveSettings(st)
 		writeJSON(w, map[string]any{"ok": true})
 	}))
 

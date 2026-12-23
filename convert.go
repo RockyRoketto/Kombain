@@ -105,18 +105,20 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 		src, srcSize = list, framesSize
 		si.joinFPS, si.fps, si.dur = rateStr, rateVal, float64(len(frames))/rateVal
 	}
+	// Результат всегда пишется рядом во временный файл (кадры — во временную папку) и встаёт на место только после
+	// успеха: после сбоя под итоговым именем не остаётся обрубка, который следующий запуск принял бы за готовый.
+	var out string
 	if f.Kind == "seq" {
-		seqRemove(dst, src) // перезапись: кадры прошлой, более длинной версии не должны остаться
-		if err := os.MkdirAll(dst, 0o755); err != nil {
+		out = partDir(dst)
+		os.RemoveAll(out) // огрызок от прошлого сбоя
+		defer os.RemoveAll(out)
+		if err := os.MkdirAll(out, 0o755); err != nil {
 			fail(err)
 			return
 		}
-	}
-	// перезапись: пишем рядом во временный файл, старый результат заменяем только после удачи
-	out := dst
-	if f.Kind != "seq" && hasResult(dst) {
+	} else {
 		out = partPath(dst)
-		os.Remove(out) // огрызок от прошлого сбоя
+		os.Remove(out)
 		defer os.Remove(out)
 	}
 	// монтаж сравнивать с исходниками незачем: он нужен в любом случае
@@ -177,27 +179,28 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 	}
 
 	if ctx.Err() != nil {
-		removeResult(f, src, out)
 		s.set(i, func(fs *FileState) { fs.Status = "canceled"; fs.Msg = "" })
 		return
 	}
 	if err != nil {
-		removeResult(f, src, out)
 		short, hint := errSummary(stderr, err, 2), friendlyErr(stderr, err)
 		s.set(i, func(fs *FileState) { fs.Status = "error"; fs.Msg = short; fs.Hint = hint })
 		s.logT("log.errorLong", name, errSummary(stderr, err, 8))
 		return
 	}
 	if f.Kind == "seq" {
-		made := seqFrames(dst, src)
+		made := seqFrames(out, src)
 		if len(made) == 0 { // например, кусок обрезки целиком за концом файла
-			seqRemove(dst, src)
 			fail(errors.New(tr("snap.noFrame")))
 			return
 		}
 		var size int64
 		for _, p := range made {
 			size += fileSize(p)
+		}
+		if err := seqPlace(ctx, out, dst, src); err != nil {
+			fail(err)
+			return
 		}
 		s.set(i, func(fs *FileState) {
 			fs.Status, fs.Pct, fs.DstSize, fs.Msg = "ok", 100, size, tr("seq.done", len(made))
@@ -212,11 +215,10 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 		s.kept(i, tr("conv.noGain"))
 		return
 	}
-	if out != dst {
-		if err := os.Rename(out, dst); err != nil { // например, старый файл открыт в другой программе
-			fail(err)
-			return
-		}
+	syncFile(out)                                      // без этого после отключения питания переименованный файл может оказаться пустым
+	if err := replaceFile(ctx, out, dst); err != nil { // например, старый файл открыт в другой программе
+		fail(err)
+		return
 	}
 	msg := ""
 	if twoPass && r.height != "" && r.height != num(req.Height) {
@@ -244,7 +246,7 @@ func (s *Server) runFF(ctx context.Context, i int, ffm string, args []string, du
 	cmd.Stderr = &stderr
 	stdout, err := cmd.StdoutPipe()
 	if err == nil {
-		err = cmd.Start()
+		err = startTied(cmd)
 	}
 	if err != nil {
 		return "", err

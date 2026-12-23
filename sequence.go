@@ -3,8 +3,10 @@ package main
 // Кадры: видео в папку PNG и картинки обратно в одно видео.
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
@@ -53,18 +55,57 @@ func seqRemove(dir, src string) {
 	os.Remove(dir)
 }
 
-// removeResult: убрать результат неудачной или отменённой конвертации
-func removeResult(f Format, src, dst string) {
-	if f.Kind == "seq" {
-		seqRemove(dst, src)
-		return
-	}
-	os.Remove(dst)
+// partMark: метка временных файлов и папок конвертации
+const partMark = ".kbpart"
+
+// partName: имя временного файла для результата dst. Хэш полного пути не даёт двум задачам пачки и чужим файлам
+// совпасть, начало имени — чтобы после сбоя было понятно, чей это огрызок. % ffmpeg принял бы за шаблон.
+func partName(dst, ext string) string {
+	stem := []rune(strings.ReplaceAll(strings.TrimSuffix(filepath.Base(dst), ext), "%", "_"))
+	stem = stem[:min(len(stem), 40)]
+	h := fnv.New32a()
+	h.Write([]byte(strings.ToLower(dst)))
+	return fmt.Sprintf("~%s.%08x%s", string(stem), h.Sum32(), partMark)
 }
 
-// partPath: временный файл рядом с результатом при перезаписи. Расширение то же, по нему ffmpeg выбирает формат.
+// partPath: временный файл рядом с результатом. Расширение то же, по нему ffmpeg выбирает формат.
 func partPath(dst string) string {
-	return filepath.Join(filepath.Dir(dst), "~"+filepath.Base(dst))
+	ext := filepath.Ext(dst)
+	return filepath.Join(filepath.Dir(dst), partName(dst, ext)+ext)
+}
+
+// partDir: временная папка для кадров рядом с папкой результата
+func partDir(dst string) string {
+	return filepath.Join(filepath.Dir(dst), partName(dst, ""))
+}
+
+// isPart: временный файл или папка конвертации (остаётся, если компьютер выключился)
+func isPart(p string) bool {
+	name := filepath.Base(p)
+	return strings.HasPrefix(name, "~") && (strings.HasSuffix(name, partMark) || strings.HasSuffix(fileStem(name), partMark))
+}
+
+// seqPlace: готовые кадры из from — в папку dst. Прошлые кадры этого исходника убираются только теперь, чужие файлы
+// в папке остаются. Если своей папки у результата нет, она появляется сразу целиком.
+func seqPlace(ctx context.Context, from, dst, src string) error {
+	seqRemove(dst, src) // кадры прошлой, более длинной версии не должны остаться
+	if !dirExists(dst) {
+		return replaceFile(ctx, from, dst)
+	}
+	for _, p := range seqFrames(from, src) {
+		if err := replaceFile(ctx, p, filepath.Join(dst, filepath.Base(p))); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// syncFile: дописать файл на диск до переименования
+func syncFile(p string) {
+	if f, err := os.OpenFile(p, os.O_RDWR, 0); err == nil {
+		f.Sync()
+		f.Close()
+	}
 }
 
 // hasResult: результат уже есть. Для файла это непустой файл, для папки кадров — непустая папка.

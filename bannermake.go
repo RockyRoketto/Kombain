@@ -262,9 +262,11 @@ func (s *Server) bmkRoutes(mux *http.ServeMux) {
 			fail(tr("bg.notInstalled"), true)
 			return
 		}
-		aiWork.Lock()
-		out, err := bgSrv.CutPNG(r.Context(), data)
-		aiWork.Unlock()
+		var out []byte
+		err = underAIWork(r.Context(), func() (err error) {
+			out, err = bgSrv.CutPNG(r.Context(), data)
+			return
+		})
 		if err != nil {
 			fail(err.Error(), false)
 			return

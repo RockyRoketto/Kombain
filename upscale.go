@@ -139,7 +139,7 @@ var upRunCLI = func(ctx context.Context, model, in, out string) error {
 		cmd.Stdout, cmd.Stderr = logf, logf
 	}
 	hide(cmd)
-	if err := cmd.Run(); err != nil {
+	if err := runTied(cmd); err != nil {
 		return errT("ai.upscaleFailed", err)
 	}
 	if !fileExists(out) {
@@ -292,9 +292,10 @@ func (s *Server) upRoutes(mux *http.ServeMux) {
 		}
 		data, err := os.ReadFile(body.Path)
 		if err == nil {
-			aiWork.Lock()
-			data, err = upImage(r.Context(), data, body.Factor, upStyleOf(body.Kind))
-			aiWork.Unlock()
+			err = underAIWork(r.Context(), func() (err error) {
+				data, err = upImage(r.Context(), data, body.Factor, upStyleOf(body.Kind))
+				return
+			})
 		}
 		out := upOutPath(body.Path, body.Factor, body.OutDir)
 		if err == nil && strings.TrimSpace(body.OutDir) != "" {
@@ -336,9 +337,10 @@ func (s *Server) upRoutes(mux *http.ServeMux) {
 		data, err := os.ReadFile(body.Path)
 		if err == nil {
 			// генератор рисует: ждём конца его задачи
-			aiWork.Lock()
-			data, err = upImage(r.Context(), data, body.Factor, style)
-			aiWork.Unlock()
+			err = underAIWork(r.Context(), func() (err error) {
+				data, err = upImage(r.Context(), data, body.Factor, style)
+				return
+			})
 		}
 		var p string
 		if err == nil {

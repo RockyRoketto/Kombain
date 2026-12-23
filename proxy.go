@@ -283,7 +283,7 @@ func (j *proxyJob) encode(ctx context.Context, ffm string, args []string, done, 
 	cmd.Stderr = &stderr
 	stdout, err := cmd.StdoutPipe()
 	if err == nil {
-		err = cmd.Start()
+		err = startTied(cmd)
 	}
 	if err != nil {
 		return err

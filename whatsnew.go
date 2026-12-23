@@ -91,7 +91,6 @@ func (s *Server) newsSeen() error {
 	s.mu.Lock()
 	s.news, s.newsEn = "", ""
 	s.settings.SeenVersion = appVersion
-	st := s.settings
-	s.mu.Unlock()
-	return saveSettings(st)
+	defer s.mu.Unlock()
+	return saveSettings(s.settings)
 }

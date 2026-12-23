@@ -211,7 +211,7 @@ func whisperSpeech(ctx context.Context, model, wav, out, lang, dtw string) error
 	hide(cmd)
 	pr, pw := io.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
-	if err := cmd.Start(); err != nil {
+	if err := startTied(cmd); err != nil {
 		return err
 	}
 	var tail []string
@@ -263,7 +263,7 @@ func whisperAudio(ctx context.Context, ffm string, p Project, wav string) error 
 	hide(cmd)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := runTied(cmd); err != nil {
 		if msg := strings.TrimSpace(stderr.String()); msg != "" && ctx.Err() == nil {
 			return errors.New(msg)
 		}

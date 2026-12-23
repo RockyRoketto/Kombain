@@ -214,3 +214,74 @@ func TestDownloadStall(t *testing.T) {
 		t.Error("недокачанный файл не удалён")
 	}
 }
+
+// ffmpeg пишет не под итоговым именем: после сбоя там не остаётся обрубка, принятого за готовый файл
+func TestPartNames(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.mp4"), filepath.Join(dir, "b.mp4")
+	for _, p := range []string{partPath(a), partDir(filepath.Join(dir, "клип.v2_frames"))} {
+		if !isPart(p) || filepath.Dir(p) != dir {
+			t.Errorf("%s", p)
+		}
+	}
+	if partPath(a) == a || partPath(a) == partPath(b) || filepath.Ext(partPath(a)) != ".mp4" {
+		t.Error(partPath(a), partPath(b))
+	}
+	long := partPath(filepath.Join(dir, strings.Repeat("ё", 200)+" 100%.png"))
+	if strings.Contains(long, "%") || len([]rune(filepath.Base(long))) > 70 {
+		t.Error(long)
+	}
+	os.WriteFile(partPath(a), []byte("x"), 0o644)
+	os.WriteFile(b, []byte("x"), 0o644)
+	os.MkdirAll(partDir(filepath.Join(dir, "k_frames")), 0o755)
+	os.WriteFile(filepath.Join(partDir(filepath.Join(dir, "k_frames")), "k_000001.png"), []byte("x"), 0o644)
+	if got := walkMedia(dir); len(got) != 1 || got[0].Path != b {
+		t.Errorf("%+v", got)
+	}
+}
+
+// прошлые кадры убираются только вместе с появлением новых, чужие файлы остаются
+func TestSeqPlace(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "k.mp4"), filepath.Join(dir, "k_frames")
+	put := func(d string, names ...string) {
+		os.MkdirAll(d, 0o755)
+		for _, n := range names {
+			os.WriteFile(filepath.Join(d, n), []byte(n), 0o644)
+		}
+	}
+	from := partDir(dst)
+	put(from, "k_000001.png")
+	if err := seqPlace(context.Background(), from, dst, src); err != nil || len(seqFrames(dst, src)) != 1 || dirExists(from) {
+		t.Fatal(err)
+	}
+	put(dst, "k_000002.png", "заметка.txt")
+	put(from, "k_000001.png")
+	if err := seqPlace(context.Background(), from, dst, src); err != nil {
+		t.Fatal(err)
+	}
+	if len(seqFrames(dst, src)) != 1 || !fileExists(filepath.Join(dst, "заметка.txt")) {
+		t.Error(seqFrames(dst, src))
+	}
+}
+
+// ошибка ffmpeg: ни под итоговым именем, ни во временном ничего не остаётся, прошлые кадры целы
+func TestConvertFailedLeavesNothing(t *testing.T) {
+	dir := t.TempDir()
+	src, dst, frames := filepath.Join(dir, "a.mov"), filepath.Join(dir, "a.mp4"), filepath.Join(dir, "a_frames")
+	os.WriteFile(src, []byte("not a video"), 0o644)
+	os.MkdirAll(frames, 0o755)
+	old := filepath.Join(frames, "a_000001.png")
+	os.WriteFile(old, []byte("old"), 0o644)
+	s := &Server{files: []*FileState{{Path: src, Dst: dst, Status: "pending", f: formats["mp4"]},
+		{Path: src, Dst: frames, Status: "pending", f: Format{Kind: "seq"}}}}
+	for i := range s.files {
+		s.convert(context.Background(), i, StartReq{Format: "mp4", Overwrite: true}, filepath.Join(dir, "нет-ffmpeg.exe"))
+		if s.files[i].Status != "error" {
+			t.Errorf("статус %q", s.files[i].Status)
+		}
+	}
+	if fileExists(dst) || fileExists(partPath(dst)) || dirExists(partDir(frames)) || !fileExists(old) {
+		t.Error("остатки или пропали прошлые кадры")
+	}
+}

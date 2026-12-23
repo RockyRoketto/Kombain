@@ -96,24 +96,33 @@ func installInfo() InstallInfo {
 	return ii
 }
 
-func copyFile(src, dst string) error {
+// writeCopy: содержимое src в новый файл path, дописанное на диск; при ошибке path не остаётся
+func writeCopy(src, path string) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	tmp := dst + ".new"
-	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	out, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		os.Remove(tmp)
-		return err
+	_, err = io.Copy(out, in)
+	if err == nil {
+		err = out.Sync()
 	}
-	if err := out.Close(); err != nil {
-		os.Remove(tmp)
+	if e := out.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		os.Remove(path)
+	}
+	return err
+}
+
+func copyFile(src, dst string) error {
+	tmp := dst + ".new"
+	if err := writeCopy(src, tmp); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, dst); err != nil {
@@ -290,23 +299,51 @@ func createShortcut(lnk, target string) error {
 func canSelfUpdate() bool { return selfExe() != "" }
 
 // replaceSelf: запущенный exe Windows удалить не даёт, но переименовать — даёт.
-// Свой exe → Konvertor.exe.old, новый → на его место. .old удалит следующий запуск.
 func replaceSelf(newExe string) error {
 	self := selfExe()
 	if self == "" {
 		return errT("inst.noSelf")
 	}
-	old := self + ".old"
-	os.Remove(old)
-	if err := os.Rename(self, old); err != nil {
-		return errT("inst.notWritable", self)
-	}
-	if err := copyFile(newExe, self); err != nil {
-		os.Rename(old, self)
-		return errT("inst.writeFailed", err)
+	if err := swapExe(newExe, self); err != nil {
+		return err
 	}
 	os.Remove(newExe)
 	return nil
+}
+
+// exeRename: переименование при замене exe (в проверках подставное)
+var exeRename = os.Rename
+
+// swapExe: сначала копия нового exe ложится рядом (self.new), и только потом два быстрых переименования:
+// self → self.old, self.new → self. Обрыв во время долгого копирования оставляет прежнюю программу на месте.
+// .new и .old убирает следующий запуск (afterUpdate).
+func swapExe(newExe, self string) error {
+	fresh, old := self+".new", self+".old"
+	if err := writeCopy(newExe, fresh); err != nil {
+		return errT("inst.writeFailed", err)
+	}
+	os.Remove(old)
+	if err := exeRename(self, old); err != nil {
+		os.Remove(fresh)
+		return errT("inst.notWritable", self)
+	}
+	if err := exeRename(fresh, self); err != nil {
+		exeRename(old, self)
+		os.Remove(fresh)
+		return errT("inst.writeFailed", err)
+	}
+	return nil
+}
+
+// cleanUpdate: остатки обновления рядом с exe. .old может ещё держать прошлый процесс, поэтому пробуем несколько раз.
+func cleanUpdate(self string) {
+	os.Remove(self + ".new")
+	for i := 0; i < 20; i++ {
+		if err := os.Remove(self + ".old"); err == nil || os.IsNotExist(err) {
+			return
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 }
 
 // restartSelf запускает новый exe и закрывает этот (новый подождёт, пока освободится порт)
@@ -323,17 +360,9 @@ func restartSelf(s *Server) {
 	os.Exit(0)
 }
 
-// afterUpdate: убрать .old от прошлой версии и поправить версию в «Установленных приложениях»
+// afterUpdate: убрать остатки .new и .old от прошлой версии и поправить версию в «Установленных приложениях»
 func afterUpdate(inst InstallInfo) InstallInfo {
-	go func() {
-		old := selfExe() + ".old"
-		for i := 0; i < 20; i++ { // прошлый процесс может ещё закрываться
-			if err := os.Remove(old); err == nil || os.IsNotExist(err) {
-				return
-			}
-			time.Sleep(500 * time.Millisecond)
-		}
-	}()
+	go cleanUpdate(selfExe())
 	if inst.Installed {
 		renameOldShortcuts()
 	}

@@ -374,127 +374,197 @@ func bgFile(in, out string, infer func([]float32, []int64) ([]float32, []int64, 
 
 // ---- сторона программы ----
 
+// bgProc: один запущенный обработчик. Всё, что к нему относится, лежит здесь: остановка (простой, gpuGate) не может
+// обнулить ввод у картинки, которая уже держит этот обработчик, — запись в убитый процесс просто вернёт ошибку.
+type bgProc struct {
+	cmd   *exec.Cmd
+	in    io.WriteCloser
+	out   *bufio.Scanner
+	done  chan struct{}
+	model string
+}
+
+func (p *bgProc) alive() bool {
+	select {
+	case <-p.done:
+		return false
+	default:
+		return true
+	}
+}
+
+func (p *bgProc) kill() {
+	p.in.Close()
+	p.cmd.Process.Kill()
+	<-p.done
+}
+
 type bgWorker struct {
-	mu      sync.Mutex // процесс: запуск, остановка
+	mu      sync.Mutex // поля ниже
 	busy    sync.Mutex // одна картинка за раз
-	cmd     *exec.Cmd
-	in      io.WriteCloser
-	out     *bufio.Scanner
-	done    chan struct{}
-	model   string
+	p       *bgProc
 	adapter string
 	timer   *time.Timer
+	use     int // растёт с каждой картинкой: таймер простоя, заведённый до неё, уже ничего не гасит
 }
 
 var bgSrv = &bgWorker{}
 
-func (b *bgWorker) Stop() {
-	b.mu.Lock()
-	cmd, done, in := b.cmd, b.done, b.in
-	b.cmd, b.done, b.in, b.out, b.model = nil, nil, nil, nil, ""
+// bgStartLimit: сколько ждать, пока обработчик загрузит модель. Около 1 ГБ с медленного диска и первая подготовка
+// DirectML идут долго, это предел только для зависшего запуска.
+var bgStartLimit = 5 * time.Minute
+
+// bgCommand: запуск обработчика (в проверках подставной)
+var bgCommand = func(model string) (*exec.Cmd, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(exe, "--bg-worker", bgEngineDir(), model)
+	cmd.Dir = bgEngineDir()
+	return cmd, nil
+}
+
+// detach: забрать обработчик у bgWorker; вызывать под b.mu
+func (b *bgWorker) detach() *bgProc {
+	p := b.p
+	b.p = nil
 	if b.timer != nil {
 		b.timer.Stop()
+		b.timer = nil
 	}
+	return p
+}
+
+func (b *bgWorker) Stop() {
+	b.mu.Lock()
+	p := b.detach()
 	b.mu.Unlock()
-	if cmd != nil && cmd.Process != nil {
-		in.Close()
-		cmd.Process.Kill()
-		<-done
+	if p != nil {
+		p.kill()
 	}
 	aiGPU.drop("bg")
+}
+
+// stopProc гасит именно этот обработчик: если он уже заменён новым, новый не трогаем
+func (b *bgWorker) stopProc(p *bgProc) {
+	b.mu.Lock()
+	cur := b.p == p
+	if cur {
+		b.detach()
+	}
+	b.mu.Unlock()
+	p.kill()
+	if cur {
+		aiGPU.drop("bg")
+	}
+}
+
+// stopIdle: сработал таймер простоя, заведённый после картинки номер use
+func (b *bgWorker) stopIdle(use int) {
+	b.mu.Lock()
+	if b.use != use {
+		b.mu.Unlock()
+		return
+	}
+	p := b.detach()
+	b.mu.Unlock()
+	if p != nil {
+		p.kill()
+		aiGPU.drop("bg")
+	}
 }
 
 // Running: обработчик запущен (держит видеопамять)
 func (b *bgWorker) Running() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.cmd != nil
+	return b.p != nil
 }
 
-func (b *bgWorker) start(model string) error {
+// start: готовый к работе обработчик с этой моделью — прежний или новый
+func (b *bgWorker) start(ctx context.Context, model string) (*bgProc, error) {
 	b.mu.Lock()
-	if b.cmd != nil && b.model == model {
-		select {
-		case <-b.done:
-		default:
-			b.mu.Unlock()
-			return nil
-		}
+	if p := b.p; p != nil && p.model == model && p.alive() {
+		b.mu.Unlock()
+		return p, nil
 	}
 	b.mu.Unlock()
 	b.Stop()
+	p := &bgProc{model: model, done: make(chan struct{})}
 	if !bgShareGPU() {
 		aiGPU.take("bg", func() { go b.Stop() })
 	}
-	exe, err := os.Executable()
+	cmd, err := bgCommand(model)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	os.MkdirAll(aiLogDir(), 0o755)
 	logf, err := os.Create(filepath.Join(aiLogDir(), "bgremove.log"))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	cmd := exec.Command(exe, "--bg-worker", bgEngineDir(), model)
-	cmd.Dir = bgEngineDir()
 	cmd.Stderr = logf
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		logf.Close()
-		return err
+		return nil, err
 	}
 	outPipe, err := cmd.StdoutPipe()
 	if err != nil {
 		logf.Close()
-		return err
+		return nil, err
 	}
 	hide(cmd)
 	if err := cmd.Start(); err != nil {
 		logf.Close()
-		return err
+		return nil, err
 	}
 	dieWithUs(cmd)
-	done := make(chan struct{})
 	go func() {
 		cmd.Wait()
 		logf.Close()
-		close(done)
+		close(p.done)
 	}()
 	sc := bufio.NewScanner(outPipe)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	p.cmd, p.in, p.out = cmd, in, sc
 	b.mu.Lock()
-	b.cmd, b.in, b.out, b.done, b.model = cmd, in, sc, done, model
+	b.p = p
 	b.mu.Unlock()
-	r, err := b.read(context.Background())
+	wait, cancel := context.WithTimeout(ctx, bgStartLimit)
+	defer cancel()
+	r, err := b.read(wait, p)
+	if ctx.Err() != nil {
+		b.stopProc(p)
+		return nil, ctx.Err()
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil, errT("bg.startSlow")
+	}
 	if err == nil && !r.Ready {
 		err = errors.New(r.Err)
 	}
 	if err != nil {
-		b.Stop()
-		return errT("bg.failed", err.Error())
+		b.stopProc(p)
+		return nil, errT("bg.failed", err.Error())
 	}
 	b.mu.Lock()
 	b.adapter = r.Adapter
 	b.mu.Unlock()
-	return nil
+	return p, nil
 }
 
 // read: следующий ответ обработчика. Строки не JSON (если библиотека что-то напечатала) пропускаются.
-func (b *bgWorker) read(ctx context.Context) (bgResp, error) {
-	b.mu.Lock()
-	sc, done := b.out, b.done
-	b.mu.Unlock()
-	if sc == nil {
-		return bgResp{}, errors.New("bgremove: not running")
-	}
+func (b *bgWorker) read(ctx context.Context, p *bgProc) (bgResp, error) {
 	type res struct {
 		r   bgResp
 		err error
 	}
 	ch := make(chan res, 1)
 	go func() {
-		for sc.Scan() {
-			line := sc.Bytes()
+		for p.out.Scan() {
+			line := p.out.Bytes()
 			if len(line) == 0 || line[0] != '{' {
 				continue
 			}
@@ -510,8 +580,7 @@ func (b *bgWorker) read(ctx context.Context) (bgResp, error) {
 	case x := <-ch:
 		return x.r, x.err
 	case <-ctx.Done():
-		go b.Stop() // ответ уже не нужен: обработчик убираем, иначе следующий запрос прочтёт чужой ответ
-		<-done
+		b.stopProc(p) // ответ уже не нужен: обработчик убираем, иначе следующий запрос прочтёт чужой ответ
 		return bgResp{}, ctx.Err()
 	}
 }
@@ -522,29 +591,39 @@ func (b *bgWorker) Cut(ctx context.Context, in, out string) error {
 	if model == "" || !bgReady() {
 		return errT("bg.notInstalled")
 	}
+	return b.cut(ctx, model, in, out)
+}
+
+func (b *bgWorker) cut(ctx context.Context, model, in, out string) error {
 	b.busy.Lock()
 	defer b.busy.Unlock()
-	if err := b.start(model); err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	b.mu.Lock()
+	b.use++ // до start: таймер прошлой картинки не должен погасить обработчик под этой
 	if b.timer != nil {
 		b.timer.Stop()
+		b.timer = nil
 	}
-	w := b.in
+	use := b.use
 	b.mu.Unlock()
-	line, _ := json.Marshal(bgReq{In: in, Out: out})
-	if _, err := w.Write(append(line, '\n')); err != nil {
-		b.Stop()
+	p, err := b.start(ctx, model)
+	if err != nil {
 		return err
 	}
-	r, err := b.read(ctx)
+	line, _ := json.Marshal(bgReq{In: in, Out: out})
+	if _, err := p.in.Write(append(line, '\n')); err != nil {
+		b.stopProc(p)
+		return err
+	}
+	r, err := b.read(ctx, p)
 	if err != nil {
 		return err
 	}
 	b.mu.Lock()
-	if b.cmd != nil {
-		b.timer = time.AfterFunc(bgIdle, b.Stop)
+	if b.p == p {
+		b.timer = time.AfterFunc(bgIdle, func() { b.stopIdle(use) })
 	}
 	b.mu.Unlock()
 	if !r.OK {
@@ -655,9 +734,10 @@ func (s *Server) bgRoutes(mux *http.ServeMux) {
 		data, err := os.ReadFile(body.Path)
 		if err == nil {
 			// генератор рисует: ждём конца его задачи (вместе на видеокарте не помещаются)
-			aiWork.Lock()
-			data, err = bgSrv.CutPNG(r.Context(), data)
-			aiWork.Unlock()
+			err = underAIWork(r.Context(), func() (err error) {
+				data, err = bgSrv.CutPNG(r.Context(), data)
+				return
+			})
 		}
 		var p string
 		if err == nil {
@@ -714,9 +794,7 @@ func (s *Server) bgFileRoutes(mux *http.ServeMux) {
 				return
 			}
 		}
-		aiWork.Lock()
-		err := bgSrv.Cut(r.Context(), body.Path, out)
-		aiWork.Unlock()
+		err := underAIWork(r.Context(), func() error { return bgSrv.Cut(r.Context(), body.Path, out) })
 		if err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})
 			return

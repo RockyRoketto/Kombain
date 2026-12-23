@@ -144,7 +144,10 @@ func infos(paths []string) []FileInfo {
 func walkMedia(dir string) []FileInfo {
 	var found []string
 	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && mediaExt[strings.ToLower(filepath.Ext(p))] {
+		if err == nil && d.IsDir() && p != dir && isPart(p) {
+			return filepath.SkipDir // кадры, не дописанные из-за сбоя
+		}
+		if err == nil && !d.IsDir() && !isPart(p) && mediaExt[strings.ToLower(filepath.Ext(p))] {
 			found = append(found, p)
 		}
 		return nil

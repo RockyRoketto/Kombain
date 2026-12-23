@@ -146,7 +146,7 @@ func runQuiet(ffm string, timeout time.Duration, args ...string) ([]byte, []byte
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb
-	cmd.Run()
+	runTied(cmd)
 	return out.Bytes(), errb.Bytes()
 }
 

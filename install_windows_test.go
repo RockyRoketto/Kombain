@@ -3,6 +3,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"golang.org/x/sys/windows/registry"
@@ -45,5 +47,53 @@ func TestProjectType(t *testing.T) {
 	if k, err := registry.OpenKey(registry.CURRENT_USER, root+`\`+projectProgID, registry.QUERY_VALUE); err == nil {
 		k.Close()
 		t.Error("тип файла остался после удаления")
+	}
+}
+
+func TestSwapExe(t *testing.T) {
+	dir := t.TempDir()
+	self, fresh := filepath.Join(dir, "app.exe"), filepath.Join(dir, "download.exe")
+	read := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
+	reset := func() {
+		os.WriteFile(self, []byte("old"), 0o755)
+		os.WriteFile(fresh, []byte("new"), 0o755)
+	}
+	// ни одна неудача не должна оставить без программы и с мусором .new
+	broken := func(name string) {
+		if read(self) != "old" || fileExists(self+".new") {
+			t.Errorf("%s: exe %q", name, read(self))
+		}
+	}
+	reset()
+	if swapExe(filepath.Join(dir, "нет.exe"), self) == nil {
+		t.Error("нет нового файла, а ошибки нет")
+	}
+	broken("копирование")
+	defer func() { exeRename = os.Rename }()
+	for _, bad := range []string{self, self + ".new"} {
+		reset()
+		exeRename = func(from, to string) error {
+			if from == bad {
+				return os.ErrPermission
+			}
+			return os.Rename(from, to)
+		}
+		if swapExe(fresh, self) == nil {
+			t.Error("переименование не удалось, а ошибки нет")
+		}
+		broken(filepath.Base(bad))
+	}
+	exeRename = os.Rename
+	reset()
+	if err := swapExe(fresh, self); err != nil {
+		t.Fatal(err)
+	}
+	if read(self) != "new" || read(self+".old") != "old" || fileExists(self+".new") {
+		t.Errorf("exe %q, old %q", read(self), read(self+".old"))
+	}
+	os.WriteFile(self+".new", []byte("огрызок"), 0o755)
+	cleanUpdate(self)
+	if fileExists(self+".new") || fileExists(self+".old") || read(self) != "new" {
+		t.Error("остатки не убраны")
 	}
 }

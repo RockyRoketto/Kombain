@@ -3,7 +3,7 @@ package main
 // Галерея генератора: всё, что лежит в <папка ИИ>\gallery\ГГГГ-ММ\ парами «картинка.png + картинка.json».
 // Список читается с диска при каждом запросе, но .json разбирается только у новых и изменённых файлов (galIndex).
 // Поиск, избранное и фильтр по модели — здесь, страница получает уже готовую страницу списка.
-// Миниатюры (/gen-thumb) — JPEG по длинной стороне 384, лежат в gallery\.thumbs\ и пересобираются, если картинка новее.
+// Миниатюры (/gen-thumb) — JPEG по длинной стороне 384, лежат в gallery\.thumbs\<месяц>\ и пересобираются, если картинка новее.
 // Удаление — в корзину Windows (moveToTrash), чтобы случайный щелчок можно было вернуть.
 
 import (
@@ -41,8 +41,21 @@ func genInGallery(p string) bool {
 
 func genSidecar(p string) string { return strings.TrimSuffix(p, filepath.Ext(p)) + ".json" }
 
+// genThumbPath: имена картинок в разных месяцах повторяются, поэтому у каждого месяца своя папка миниатюр
 func genThumbPath(p string) string {
-	return filepath.Join(genGalleryRoot(), ".thumbs", strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))+".jpg")
+	stem := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+	return filepath.Join(genGalleryRoot(), ".thumbs", filepath.Base(filepath.Dir(p)), stem+".jpg")
+}
+
+// genThumbsSweep: миниатюры прежнего вида (все месяцы в одной папке) больше не читаются, убираем
+func genThumbsSweep(root string) {
+	dir := filepath.Join(root, ".thumbs")
+	ents, _ := os.ReadDir(dir)
+	for _, e := range ents {
+		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".jpg") {
+			os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 // galItem: картинка галереи, как её видит страница
@@ -66,6 +79,7 @@ var galIndex = struct {
 
 // genGalleryAll: все картинки галереи, новые сверху
 func genGalleryAll(root string) []galItem {
+	genThumbsSweep(root)
 	months, _ := os.ReadDir(root)
 	galIndex.Lock()
 	defer galIndex.Unlock()

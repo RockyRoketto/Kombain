@@ -274,7 +274,9 @@ func (s *Server) tryDownload(url string) error {
 			}
 			_, err = io.Copy(w, rc)
 			rc.Close()
-			w.Close()
+			if e := w.Close(); err == nil {
+				err = e // на полном диске ошибка может прийти только здесь
+			}
 			if err != nil {
 				os.Remove(tmp)
 				return err
