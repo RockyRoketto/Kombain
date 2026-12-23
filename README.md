@@ -4,7 +4,7 @@
 
 # Kombain
 
-**Converter, player, video editor, color tools, utilities and an image generator in one Windows app**
+**Converter, player, video editor, color tools, reference board, utilities and an image generator in one Windows app**
 
 [![Version](https://img.shields.io/github/v/release/RockyRoketto/Kombain?label=version&color=e9b872)](https://github.com/RockyRoketto/Kombain/releases/latest)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a4a52)
@@ -93,6 +93,10 @@ An endless canvas where you gather references, screenshots and ideas in one plac
 - Hundreds of large photos stay smooth, also on slower PCs.
 
 <img src="docs/screens/en/board.jpg" width="100%" alt="Board: the example board with references, sticky notes and the actions above a selected picture">
+
+<img src="docs/screens/en/board-send.jpg" width="100%" alt="Board: the «Send to…» menu passes a picture to the other tabs">
+
+<img src="docs/screens/en/board-list.jpg" width="100%" alt="Board: the list of boards with previews and pinned ones">
 
 ### Utilities
 

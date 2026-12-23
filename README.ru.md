@@ -4,7 +4,7 @@
 
 # Kombain
 
-**Конвертер, плеер, монтаж, цвет, утилиты и генератор картинок в одной программе для Windows**
+**Конвертер, плеер, монтаж, цвет, доска референсов, утилиты и генератор картинок в одной программе для Windows**
 
 [![Версия](https://img.shields.io/github/v/release/RockyRoketto/Kombain?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=e9b872)](https://github.com/RockyRoketto/Kombain/releases/latest)
 ![Windows 10 и 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4a4a52)
@@ -93,6 +93,10 @@
 - Сотни крупных фото двигаются плавно, в том числе на слабом компьютере.
 
 <img src="docs/screens/ru/board.jpg" width="100%" alt="Доска: пример с референсами, стикерами и действиями над выбранной картинкой">
+
+<img src="docs/screens/ru/board-send.jpg" width="100%" alt="Доска: меню «Отправить в…» отдаёт картинку другим вкладкам">
+
+<img src="docs/screens/ru/board-list.jpg" width="100%" alt="Доска: список досок с миниатюрами и закреплёнными сверху">
 
 ### Утилиты
 
