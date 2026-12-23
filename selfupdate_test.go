@@ -29,11 +29,11 @@ func TestLatestApp(t *testing.T) {
 	appReleaseURL = srv.URL + "/rel"
 	defer func() { appReleaseURL = old }()
 
-	release = `{"tag_name":"v9.1.0","body":"- новое\r\n\r\n### English\r\n\r\n- new\r\n","html_url":"page","assets":[
+	release = `{"tag_name":"v999.0.0","body":"- новое\r\n\r\n### English\r\n\r\n- new\r\n","html_url":"page","assets":[
 	 {"name":"notes.txt","browser_download_url":"x"},
 	 {"name":"Konvertor.exe","browser_download_url":"` + srv.URL + `/Konvertor.exe","size":11,"digest":"sha256:` + hex.EncodeToString(sum[:]) + `"}]}`
 	r, err := latestApp()
-	if err != nil || r.ver != "9.1.0" || r.notes != "- новое" || r.notesEn != "- new" || r.size != 11 || r.sha256 != hex.EncodeToString(sum[:]) {
+	if err != nil || r.ver != "999.0.0" || r.notes != "- новое" || r.notesEn != "- new" || r.size != 11 || r.sha256 != hex.EncodeToString(sum[:]) {
 		t.Fatalf("got %+v %v", r, err)
 	}
 
@@ -55,9 +55,9 @@ func TestLatestApp(t *testing.T) {
 	}
 
 	for name, body := range map[string]string{
-		"нет exe":  `{"tag_name":"v9.1.0","assets":[]}`,
+		"нет exe":  `{"tag_name":"v999.0.0","assets":[]}`,
 		"нет тега": `{"tag_name":"latest","assets":[{"name":"Konvertor.exe","browser_download_url":"u"}]}`,
-		"черновик": `{"tag_name":"v9.1.0","draft":true,"assets":[{"name":"Konvertor.exe","browser_download_url":"u"}]}`,
+		"черновик": `{"tag_name":"v999.0.0","draft":true,"assets":[{"name":"Konvertor.exe","browser_download_url":"u"}]}`,
 		"не json":  `<html>`,
 	} {
 		release = body
@@ -66,8 +66,8 @@ func TestLatestApp(t *testing.T) {
 		}
 	}
 
-	s.settings.SkipApp = "9.1.0"
-	s.appUpd.Latest = "9.1.0"
+	s.settings.SkipApp = "999.0.0"
+	s.appUpd.Latest = "999.0.0"
 	s.refreshAppLocked()
 	if !s.appUpd.Update || !s.appUpd.Skipped {
 		t.Errorf("refresh: %+v", s.appUpd)
