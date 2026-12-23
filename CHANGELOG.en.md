@@ -3,6 +3,15 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 9.0
+
+- New Board tab: an endless canvas for references, screenshots and ideas. The first visit opens an example that shows the way around.
+- Drop pictures and whole folders onto the board, or a picture straight from the browser, and paste screenshots and text with Ctrl+V.
+- Sticky notes, text, arrows and sections. Items snap to each other, and «Tidy up» lines everything up in even rows.
+- Crop, flip, black and white and opacity right on the board; the picture file stays untouched.
+- «Send to…» passes pictures from the board to other tabs, and «To board» brings in generated pictures, video frames, palettes, QR codes and finished files.
+- A board saves itself into a .kboard file with its pictures inside, so you can hand it to a colleague. The whole board or part of it exports to PNG or PDF. In the list of boards you can pin the ones you need and delete the rest.
+
 ## 8.3
 
 - Uninstalling keeps your generator gallery pictures, and the uninstall window lists what will be removed.
