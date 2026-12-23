@@ -46,7 +46,10 @@ async function mtAskSave() {
 // Обновление перезапускает программу, поэтому сначала про проект. Ответ api или null, если передумали.
 async function appUpdate() {
   if (askDone || !await mtAskSave()) return null;
-  return api('app-update');
+  const r = await api('app-update');
+  // проект решили не сохранять: после перезапуска его не предлагаем. Любая правка перепишет автосохранение без отметки.
+  if (!r.error && tkDirty()) storeSet(TK_SAVE_KEY, JSON.stringify(Object.assign(tkFile(), {path: tkPath, dirty: true, dropped: true})));
+  return r;
 }
 
 // Окно просит закрыться. running: про идущую работу уже спросили и получили согласие.
@@ -73,7 +76,7 @@ if (NEW_RUN) (async () => {
   if (!saved || !Array.isArray(saved.tracks) || !saved.tracks.some(x => x && x.clips && x.clips.length)) return;
   const r = await api('session');
   // без поля dirty проект записала прежняя версия: он мог быть не сохранён, поэтому тоже спрашиваем
-  if (saved.dirty !== undefined && !(r.crashed && saved.dirty)) return;
+  if (saved.dirty !== undefined && !(r.crashed && saved.dirty && !saved.dropped)) return;
   const a = await askBox(t('restore.title'), t('restore.text'), [
     {id: 'cancel', text: t('restore.no')},
     {id: 'restore', text: t('restore.yes'), primary: true},
