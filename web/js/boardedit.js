@@ -86,17 +86,24 @@ function bdTidyList() {
   for (const p of list) { const k = !same && p.grp ? 'g' + p.grp : p; if (out.has(k)) out.get(k).push(p); else out.set(k, [p]); }
   return [...out.values()];
 }
+// блок: предмет, раздел с содержимым или группа со всем, что в ней. pill — с табличкой раздела над ним
+function bdBlock(l, pill) {
+  const p = l.length === 1 ? l[0] : null, c = bdBox(l), g = l[0].grp;
+  if (pill && l.some(bdIsSec)) c.y0 -= BD_SEC_UP;
+  const ids = new Set((p ? l : bd.items.filter(q => q.grp === g)).map(q => q.id));
+  return {x: c.x0, y: c.y0, w: c.x1 - c.x0, h: c.y1 - c.y0, ox: c.x0, oy: c.y0, pic: p && bdIsImg(p) ? p : null, own: p && !bdIsSec(p) ? l : bdWith(ids)};
+}
+// сдвинуть содержимое блоков на то, на сколько сдвинули сами блоки; dx, dy — ещё и всех вместе
+function bdBlocksMove(blocks, dx = 0, dy = 0) {
+  const done = new Set();   // предмет группы может лежать ещё и в разделе: двигаем один раз
+  for (const u of blocks) for (const p of u.own) if (!done.has(p)) { done.add(p); p.x += u.x + dx - u.ox; p.y += u.y + dy - u.oy; }
+}
 function bdTidy() {
   const list = bdTidyList(), one = bdTidyOne();
   if (bd.act || list.length < 2) return;
   const hs = list.filter(l => l.length === 1 && bdIsImg(l[0])).map(l => l[0].h).sort((p, q) => p - q), h = hs[hs.length >> 1];   // высота ряда — средняя из имеющихся
   const snap = bdSnap(), rows = [];
-  const all = list.map(l => {   // блок: предмет, раздел с табличкой и содержимым или группа со всем, что в ней
-    const p = l.length === 1 ? l[0] : null, c = bdBox(l), g = l[0].grp;
-    if (l.some(bdIsSec)) c.y0 -= BD_SEC_UP;
-    const ids = new Set((p ? l : bd.items.filter(q => q.grp === g)).map(q => q.id));
-    return {x: c.x0, y: c.y0, w: c.x1 - c.x0, h: c.y1 - c.y0, ox: c.x0, oy: c.y0, pic: p && bdIsImg(p) ? p : null, own: p && !bdIsSec(p) ? l : bdWith(ids)};
-  });
+  const all = list.map(l => bdBlock(l, true));
   const b = bdBox(all), mine = new Set(all.flatMap(u => u.own));
   const wall = bd.items.filter(p => p.lock && !mine.has(p) && !bdIsArr(p) && !bdIsSec(p) && !all.some(u => bdCross(u, bdRect(p))));   // закреплённое, на котором ничего из этого не лежало: не накрыть его
   for (const p of all.slice().sort((p, q) => p.y - q.y)) {
@@ -110,8 +117,7 @@ function bdTidy() {
     const c = bdBox(line), at = {x0: b.x0, y0: b.y0, x1: b.x0 + c.x1, y1: b.y0 + c.y1};
     if (wall.some(p => bdCross(p, at))) [b.x0, b.y0] = bdSpot(c.x1, c.y1, b.x0 + c.x1 / 2, b.y0 + c.y1 / 2, wall);
   }
-  const done = new Set();   // предмет группы может лежать ещё и в разделе: двигаем один раз
-  for (const u of line) for (const p of u.own) if (!done.has(p)) { done.add(p); p.x += u.x + b.x0 - u.ox; p.y += u.y + b.y0 - u.oy; }
+  bdBlocksMove(line, b.x0, b.y0);
   if (one) { const c = bdBox(line); one.w = c.x1 + g * 2; one.h = c.y1 + g * 2; bdSort(); }
   const was = new Map(snap.items.map(p => [p.id, p]));
   if (bd.items.every(p => { const o = was.get(p.id); return bdEq(p.x, o.x) && bdEq(p.y, o.y) && bdEq(p.w, o.w) && bdEq(p.h, o.h); })) { bdRestore(snap); return; }
@@ -159,7 +165,7 @@ async function bdShot(list) {
   g.imageSmoothingQuality = 'high';
   for (const p of list) {
     if (!bdIsImg(p)) { bdDrawItem(g, p, k, k); continue; }
-    const F = bdFullOf(p), need = Math.max(F.w, F.h) * k, l = BD_LV.find(l => l >= need && l < Math.max(p.pw, p.ph)) || 0;
+    const F = bdFullOf(bdOwn(p)), need = Math.max(F.w, F.h) * k, l = BD_LV.find(l => l >= need && l < Math.max(p.pw, p.ph)) || 0;
     let r = await fetch(bdUrl(p.path, l));
     if (!r.ok) r = await fetch(bdUrl(p.path, BD_LV[0]));
     if (!r.ok) continue;
@@ -262,9 +268,11 @@ function bdCtx(cx, cy, p) {
     ...(pics.length ? [
     {label: t('bd.flipH'), key: 'Shift+H', run: () => bdFlip('fx')},
     {label: t('bd.flipV'), key: 'Shift+V', run: () => bdFlip('fy')},
+    {label: t('bd.rotate'), key: 'Shift+R', run: bdRotate},
     {label: t('bd.picReset'), off: !pics.some(bdPicEdited), run: bdPicReset},
     '-'] : []),
     ...(bd.sel.size > 1 || secs ? [tidy] : []),
+    ...(bdAlignList().length > 1 ? [{label: t('bd.align'), run: () => bdAlignMenu({left: cx, right: cx, top: cy, bottom: cy})}] : []),
     ...(bdCanGroup() ? [{label: t('bd.group'), key: 'Ctrl+G', run: bdGroup}] : []),
     ...(bdCanUngroup() ? [{label: t('bd.ungroup'), key: 'Ctrl+Shift+G', run: bdUngroup}] : []),
     lock,
@@ -277,6 +285,7 @@ function bdCtx(cx, cy, p) {
     '-',
     tidy,
     {label: t('bd.fitAll'), key: 'Shift+1', off: !bd.items.length, run: () => bdFit()},
+    {label: t('bd.find'), key: 'Ctrl+F', off: !bd.items.length, run: bdFindOpen},
     {label: t('bd.expAllM'), off: !bd.items.length, run: () => bdExpOpen('all')},
   ]);
 }

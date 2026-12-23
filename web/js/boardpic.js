@@ -1,16 +1,37 @@
 // ---------- вкладка «Доска»: правки картинки ----------
 // Файл картинки не меняется, правки лежат в предмете: crop — видимая часть [x, y, ширина, высота] в долях оригинала, fx, fy — отражена
-// по горизонтали и вертикали, bw — чёрно-белая, op — непрозрачность (0 — полная). crop не правим на месте, а заменяем целиком: массив общий с отменой.
+// по горизонтали и вертикали, rot — повёрнута на столько четвертей по часовой (после отражения), bw — чёрно-белая, op — непрозрачность
+// (0 — полная). crop не правим на месте, а заменяем целиком: массив общий с отменой.
 bd.crop = null;   // идёт обрезка: {p, snap — как было до неё}
 const BD_WHOLE = [0, 0, 1, 1];
 const bdCropOf = p => p.crop || BD_WHOLE;
-const bdPicEdited = p => !!(p.crop || p.fx || p.fy || p.bw || p.op);
-// где на поле лежала бы картинка целиком; shown — как её видно, иначе как до отражения
-function bdFullOf(p, shown) {
-  const [x, y, w, h] = bdCropOf(p), W = p.w / w, H = p.h / h;
-  return {x: p.x - (shown && p.fx ? 1 - x - w : x) * W, y: p.y - (shown && p.fy ? 1 - y - h : y) * H, w: W, h: H};
+const bdPicEdited = p => !!(p.crop || p.fx || p.fy || p.rot || p.bw || p.op);
+const bdRot = p => p.rot || 0;
+// прямоугольник картинки «в себе», до поворота: середина та же. Рисуем и считаем в нём, а холст поворачиваем (bdTurn)
+const bdOwn = p => bdRot(p) & 1 ? {...p, x: p.x + (p.w - p.h) / 2, y: p.y + (p.h - p.w) / 2, w: p.h, h: p.w} : p;
+function bdTurn(g, p) {
+  const x = p.x + p.w / 2, y = p.y + p.h / 2;
+  g.translate(x, y); g.rotate(bdRot(p) * Math.PI / 2); g.translate(-x, -y);
 }
-const bdDens = p => p.pw * bdCropOf(p)[2] / p.w;   // точек оригинала в единице поля
+// обрезка в долях оригинала → как её видно на поле (отражение, потом поворот) и обратно
+function bdCropScr([x, y, w, h], p) {
+  if (p.fx) x = 1 - x - w;
+  if (p.fy) y = 1 - y - h;
+  for (let i = 0; i < bdRot(p); i++) [x, y, w, h] = [1 - y - h, x, h, w];
+  return [x, y, w, h];
+}
+function bdCropOrig([x, y, w, h], p) {
+  for (let i = 0; i < bdRot(p); i++) [x, y, w, h] = [y, 1 - x - w, h, w];
+  if (p.fx) x = 1 - x - w;
+  if (p.fy) y = 1 - y - h;
+  return [x, y, w, h];
+}
+// где на поле лежала бы картинка целиком; shown — как её видно, иначе как до отражения (p тогда — bdOwn)
+function bdFullOf(p, shown) {
+  const [x, y, w, h] = shown ? bdCropScr(bdCropOf(p), p) : bdCropOf(p), W = p.w / w, H = p.h / h;
+  return {x: p.x - x * W, y: p.y - y * H, w: W, h: H};
+}
+const bdDens = p => p.pw * bdCropOf(p)[2] / (bdRot(p) & 1 ? p.h : p.w);   // точек оригинала в единице поля
 
 // ----- рисование -----
 // ч/б готовится один раз на копию, а не фильтром в каждом кадре
@@ -24,19 +45,32 @@ function bdPicTo(g, b, p) {
   const [x, y, w, h] = bdCropOf(p), W = b.width, H = b.height;
   g.save();
   if (p.op) g.globalAlpha *= p.op;
-  if (p.fx || p.fy) { g.translate(p.fx ? p.x * 2 + p.w : 0, p.fy ? p.y * 2 + p.h : 0); g.scale(p.fx ? -1 : 1, p.fy ? -1 : 1); }
-  g.drawImage(b, x * W, y * H, w * W, h * H, p.x, p.y, p.w, p.h);
+  if (p.rot) bdTurn(g, p);
+  const q = bdOwn(p);
+  if (q.fx || q.fy) { g.translate(q.fx ? q.x * 2 + q.w : 0, q.fy ? q.y * 2 + q.h : 0); g.scale(q.fx ? -1 : 1, q.fy ? -1 : 1); }
+  g.drawImage(b, x * W, y * H, w * W, h * H, q.x, q.y, q.w, q.h);
   g.restore();
 }
 
-// ----- отражение, ч/б, прозрачность: у всех выбранных картинок -----
+// ----- отражение, поворот, ч/б, прозрачность: у всех выбранных картинок -----
 const bdPics = () => bdPicked().filter(p => bdIsImg(p) && !p.lock);
 function bdFlip(k) {
   const list = bdPics();
   if (bd.act || !list.length) return;
   bdMark();
-  for (const p of list) p[k] = !p[k];
+  for (const p of list) { const own = bdRot(p) & 1 ? (k === 'fx' ? 'fy' : 'fx') : k; p[own] = !p[own]; }   // отражаем так, как видно: у лежащей на боку оси поменялись
   bdPanels(); bdPaint();
+}
+// на четверть по часовой, вокруг своей середины
+function bdRotate() {
+  const list = bdPics();
+  if (bd.act || !list.length) return;
+  bdMark();
+  for (const p of list) {
+    Object.assign(p, {x: p.x + (p.w - p.h) / 2, y: p.y + (p.h - p.w) / 2, w: p.h, h: p.w});
+    p.rot = (bdRot(p) + 1) % 4;
+  }
+  bdSort(); bdPanels(); bdPaint();
 }
 function bdGray() {
   const list = bdPics(), on = !list.every(p => p.bw);
@@ -58,7 +92,10 @@ function bdPicReset() {
   const list = bdPics().filter(bdPicEdited);
   if (bd.act || !list.length) return;
   bdMark();
-  for (const p of list) { Object.assign(p, bdFullOf(p, true)); p.crop = undefined; p.fx = p.fy = p.bw = false; p.op = 0; }
+  for (const p of list) {
+    const {x, y, w, h} = bdOwn({...bdFullOf(p, true), rot: p.rot});   // целая и снова прямо, на той же середине
+    Object.assign(p, {x, y, w, h, crop: undefined, fx: false, fy: false, rot: 0, bw: false, op: 0});
+  }
   bdChanged();
 }
 const bdOpEl = $('bdOp'), bdOpIn = bdOpEl.querySelector('input');
@@ -103,8 +140,7 @@ function bdCropEnd(back) {
 function bdCropPut(p, F, x0, y0, x1, y1) {
   let x = (x0 - F.x) / F.w, y = (y0 - F.y) / F.h, w = (x1 - x0) / F.w, h = (y1 - y0) / F.h;
   if (w > .9999 && h > .9999) { Object.assign(p, F); p.crop = undefined; return; }
-  if (p.fx) x = 1 - x - w;
-  if (p.fy) y = 1 - y - h;
+  [x, y, w, h] = bdCropOrig([x, y, w, h], p);
   x = Math.max(0, x); y = Math.max(0, y); w = Math.min(w, 1 - x); h = Math.min(h, 1 - y);
   Object.assign(p, {crop: [x, y, w, h], x: x0, y: y0, w: x1 - x0, h: y1 - y0});
 }

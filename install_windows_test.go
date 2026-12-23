@@ -43,6 +43,12 @@ func TestProjectType(t *testing.T) {
 	if got, want := read(projectProgID+`\shell\open\command`), `"`+exe+`" "%1"`; got != want {
 		t.Errorf("команда %q, ждали %q", got, want)
 	}
+	if got := read(boardExt); got != boardProgID {
+		t.Errorf("расширение %s ведёт на %q", boardExt, got)
+	}
+	if got, want := read(boardProgID+`\shell\open\command`), `"`+exe+`" "%1"`; got != want {
+		t.Errorf("команда доски %q, ждали %q", got, want)
+	}
 	deleteProjectType(root)
 	if k, err := registry.OpenKey(registry.CURRENT_USER, root+`\`+projectProgID, registry.QUERY_VALUE); err == nil {
 		k.Close()

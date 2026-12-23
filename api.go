@@ -207,10 +207,13 @@ func (s *Server) routes() *http.ServeMux {
 		incoming := s.incoming
 		project := s.incomingProject
 		s.incomingProject = ""
+		board := s.incomingBoard
+		s.incomingBoard = ""
 		s.incoming = nil
 		writeJSON(w, map[string]any{
 			"incoming":   incoming,
 			"project":    project,
+			"board":      board,
 			"batchSeq":   s.batchSeq,
 			"ffmpeg":     s.ffmpeg,
 			"dl":         s.dl,

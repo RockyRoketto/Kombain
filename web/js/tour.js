@@ -54,6 +54,10 @@ const TOURS = {
     {id: 'bd.tidy', sel: '#bdTidy', kind: 'base'},
     {id: 'bd.export', sel: '#bdExport', kind: 'base'},
     {id: 'bd.name', sel: '#bdName', kind: 'base'},
+    {id: 'bd.eye', sel: '#bdEye', kind: 'new'},
+    {id: 'bd.find', sel: '#bdFindBtn', kind: 'new'},
+    {id: 'bd.mono', sel: '#bdMono', kind: 'new'},
+    {id: 'bd.align', sel: '#bdBar [data-do="align"]', kind: 'new'},   // кнопка есть, когда выбрано несколько
     {id: 'bd.send', sel: '#bdBar [data-do="send"]', kind: 'new'},   // кнопка есть, только пока выбрана картинка
   ],
   gen: [   // без скачанной модели вместо холста экран установки: шаги холста и ленты покажутся позже

@@ -74,7 +74,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('bdExp'
 // ----- рисование -----
 // оригинал нужного размера; не прочитался — самая крупная копия, какая есть. null — картинки нет совсем
 async function bdExpBitmap(p, k) {
-  const F = bdFullOf(p), w = Math.max(1, Math.round(F.w * k)), h = Math.max(1, Math.round(F.h * k));
+  const F = bdFullOf(bdOwn(p)), w = Math.max(1, Math.round(F.w * k)), h = Math.max(1, Math.round(F.h * k));
   for (const l of [0, BD_LV.at(-1), BD_LV[0]]) {
     try {
       const r = await fetch(bdUrl(p.path, l));

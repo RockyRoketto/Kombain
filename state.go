@@ -70,6 +70,7 @@ type Server struct {
 
 	incoming        []FileInfo // файлы снаружи («Отправить», второй запуск), страница заберёт их при опросе
 	incomingProject string     // файл проекта монтажа снаружи: двойной щелчок по нему
+	incomingBoard   string     // файл доски снаружи, так же
 }
 
 type StartReq struct {
@@ -121,6 +122,11 @@ func (s *Server) addIncoming(paths []string) {
 		if isProjectFile(p) {
 			s.mu.Lock()
 			s.incomingProject = p
+			s.mu.Unlock()
+		}
+		if isBoardFile(p) {
+			s.mu.Lock()
+			s.incomingBoard = p
 			s.mu.Unlock()
 		}
 	}

@@ -53,6 +53,7 @@ bdCv.addEventListener('pointerdown', e => {
   bdCv.setPointerCapture(e.pointerId);
   if (e.button === 1 || bdSpace || bd.tool === 'hand') { bd.act = {k: 'pan', px, py}; bdCursor(); return; }
   if (bd.crop) { bdCropDown(px, py, x, y); return; }
+  if (bd.tool === 'pick') { bdPickColor(px, py, e.shiftKey); return; }
   if (bd.tool === 'arr') { bdArrDown(x, y, px, py, e.ctrlKey || e.metaKey); return; }
   if (bd.tool !== 'select') { bd.act = {k: 'new', x, y, px, py, on: false}; return; }
   const end = bdEndAt(px, py);
@@ -140,6 +141,7 @@ function bdFreeTo(a, x, y, free) {
 bdCv.addEventListener('pointermove', e => {
   const a = bd.act, [px, py] = bdXY(e), [x, y] = bdWorld(px, py);
   if (!a) {
+    if (bd.tool === 'pick') { bdPickShow(bdSpace ? -1 : px, py); return; }
     if (bd.tool === 'arr') { bdAim(bdSpace || e.ctrlKey || e.metaKey ? 0 : bdLinkAt(x, y)?.id || 0); return; }
     const n = bdGripAt(px, py);
     bdGripCursor(n);
@@ -212,10 +214,10 @@ for (const el of [bdCv, bdTa]) el.addEventListener('wheel', e => {
   bdZoomTo(bdv.z * Math.exp(-d * (e.ctrlKey && Math.abs(d) < 50 ? .01 : .0015)), px, py);   // щипок на тачпаде шлёт мелкие шаги с Ctrl
 }, {passive: false});
 
-function bdTool(k) { if (bd.crop) bdCropEnd(); if (bd.act?.k === 'new') { bd.act = null; bdBand(null); } bd.tool = k; bdAim(0); bdCursor(); bdPanels(); bdPaint(); }
+function bdTool(k) { if (bd.crop) bdCropEnd(); if (bd.act?.k === 'new') { bd.act = null; bdBand(null); } bd.tool = k; bdPickShow(-1); bdAim(0);bdCursor(); bdPanels(); bdPaint(); }
 const BD_KEYS = {
   KeyV: () => bdTool('select'), KeyH: () => bdTool('hand'), KeyI: () => bdPick(),
-  KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'),
+  KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'), KeyC: () => bdTool('pick'),
   Enter: () => { const p = bdLone(); if (bd.act) return; if (p) bdEdit(p); else bdCropStart(); },
   Delete: bdDelete, Backspace: bdDelete,
   BracketRight: () => bdOrder(true), BracketLeft: () => bdOrder(false),
@@ -224,7 +226,7 @@ const BD_CTRL = {   // Ctrl+V приходит событием paste (boardedit
   KeyC: () => bdCopy(), KeyX: () => bdCopy(true), KeyD: bdDup, KeyG: bdGroup,
   BracketRight: () => bdOrder(true, true), BracketLeft: () => bdOrder(false, true),
 };
-const BD_CTRL_SHIFT = {KeyG: bdUngroup, KeyL: bdLock}, BD_SHIFT = {KeyH: () => bdFlip('fx'), KeyV: () => bdFlip('fy')};
+const BD_CTRL_SHIFT = {KeyG: bdUngroup, KeyL: bdLock}, BD_SHIFT = {KeyH: () => bdFlip('fx'), KeyV: () => bdFlip('fy'), KeyR: () => bdRotate(), KeyG: () => bdMono()};
 const BD_ARROWS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
 document.addEventListener('keydown', e => {
   if (tab !== 'board' || document.querySelector('.modal:not(.hide)') || tkTyping(e.target) || e.altKey) return;
@@ -239,7 +241,10 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape' && (menu || bdHomeOn() && bdf.open)) fn = () => menu ? bdMenu(false) : bdHome(false);
   else if (bdHomeOn() || menu || bdf.moving) return;   // на экране досок и в меню клавиши поля не работают
   else if (ctrl && e.code === 'KeyS') fn = () => e.shiftKey || bdf.example ? bdSaveAs() : bdSave().then(ok => { if (ok && bdf.path) toast({id: 'bdok', type: 'ok', title: t('bd.saved'), text: esc(bdf.name), ttl: 2500}); });
-  else if (ctrl && e.code === 'KeyZ') fn = e.shiftKey ? bdRedo : bdUndo;
+  else if (ctrl && e.code === 'KeyF') fn = bdFindOpen;
+  else if (e.key === 'Escape' && bdFindOn()) fn = bdFindClose;
+  else if (e.key === 'Escape' && bdAlOn()) fn = () => bdAlignMenu(null);
+  else if (ctrl && e.code === 'KeyZ') fn =e.shiftKey ? bdRedo : bdUndo;
   else if (ctrl && e.code === 'KeyY') fn = bdRedo;
   else if (ctrl && e.code === 'KeyA') fn = () => { if (!bd.act) bdSelect(bd.items.map(p => p.id)); };
   else if (ctrl && !e.shiftKey && BD_CTRL[e.code] && (bd.sel.size || e.code === 'KeyD')) fn = BD_CTRL[e.code];

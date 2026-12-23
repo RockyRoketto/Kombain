@@ -10,6 +10,7 @@ function bdPanels() {
   $('bdTidy').disabled = bdTidyList().length < 2;
   $('bdExport').disabled = none;
   $('bdColor').innerHTML = bdSwatch(bd.col);
+  $('bdFindBtn').disabled = none;
   bdBarFill();
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
 }
@@ -19,7 +20,7 @@ function bdSizeTag() {
   const p = bd.sel.size === 1 && !bdv.guides && bd.act?.k !== 'band' ? bd.items.find(q => bd.sel.has(q.id) && bdIsImg(q)) : null, el = $('bdSz');
   el.classList.toggle('hide', !p);
   if (!p) return;
-  const c = bdCropOf(p), s = Math.round(p.pw * c[2]) + ' × ' + Math.round(p.ph * c[3]);
+  const c = bdCropOf(p), d = [Math.round(p.pw * c[2]), Math.round(p.ph * c[3])], s = (bdRot(p) & 1 ? d.reverse() : d).join(' × ');
   if (el.textContent !== s) el.textContent = s;
   el.style.transform = `translate(${(p.x + p.w / 2 - bdv.x) * bdv.z}px,${(p.y + p.h - bdv.y) * bdv.z + 9}px) translateX(-50%)`;
 }
@@ -98,7 +99,7 @@ function bdInit() {
   bdTheme();
 }
 function bdTabChanged() {
-  if (tab !== 'board') { if (bdInited) { bdActCancel(); bdSpace = false; bdMenu(false); bdRest(); bdSave(); } return; }
+  if (tab !== 'board') { if (bdInited) { bdActCancel(); bdSpace = false; bdMenu(false); bdFindClose(); bdAlignMenu(null); bdPickShow(-1); bdRest(); bdSave(); } return; }
   bdInit();
   if (!bdStarted) { bdStarted = true; if (!bdf.open) bdStart(); }
   if (bdf.grey) { bdf.grey = false; bdEdited(); }   // ушли раньше, чем загрузились картинки: миниатюра доделается сейчас

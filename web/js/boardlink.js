@@ -16,12 +16,14 @@ async function bdGiveFile(p, want) {
     let m = await createImageBitmap(blob);
     if (p.bw) m = bdGrayOf(m);
     const [cx, cy, cw, ch] = bdCropOf(p);
-    const c = new OffscreenCanvas(Math.max(1, Math.round(m.width * cw)), Math.max(1, Math.round(m.height * ch))), g = c.getContext('2d');
+    const w = Math.max(1, Math.round(m.width * cw)), h = Math.max(1, Math.round(m.height * ch)), side = bdRot(p) & 1;
+    const c = new OffscreenCanvas(side ? h : w, side ? w : h), g = c.getContext('2d');
     const jpg = ext === 'jpg' || ext === 'jpeg';
     g.imageSmoothingQuality = 'high';
     if (p.op) g.globalAlpha = p.op;
-    if (p.fx || p.fy) { g.translate(p.fx ? c.width : 0, p.fy ? c.height : 0); g.scale(p.fx ? -1 : 1, p.fy ? -1 : 1); }
-    g.drawImage(m, cx * m.width, cy * m.height, cw * m.width, ch * m.height, 0, 0, c.width, c.height);
+    if (p.rot) { g.translate(c.width / 2, c.height / 2); g.rotate(p.rot * Math.PI / 2); g.translate(-w / 2, -h / 2); }
+    if (p.fx || p.fy) { g.translate(p.fx ? w : 0, p.fy ? h : 0); g.scale(p.fx ? -1 : 1, p.fy ? -1 : 1); }
+    g.drawImage(m, cx * m.width, cy * m.height, cw * m.width, ch * m.height, 0, 0, w, h);
     m.close();
     // фото остаётся фото: JPG не раздувается в PNG. Прозрачности в JPG нет
     const toJpg = jpg && !p.op && (!want || want.test('.jpg'));

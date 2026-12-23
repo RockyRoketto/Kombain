@@ -33,7 +33,7 @@ import (
 const (
 	boardExt      = ".kboard"
 	boardApp      = "kombain-board"
-	boardVersion  = 4 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardVersion  = 5 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
 	boardMaxJSON  = 16 << 20
 	boardMaxDir   = 4 << 20 // оглавление ZIP
 	boardMaxItems = 5000
@@ -84,6 +84,8 @@ type boardItem struct {
 	// картинка отражена; у стрелки — начало справа и снизу
 	FX bool `json:"fx,omitempty"`
 	FY bool `json:"fy,omitempty"`
+	// картинка повёрнута на столько четвертей по часовой, после отражения; W и H — уже как видно
+	Rot int `json:"rot,omitempty"`
 	// к каким предметам прилипли начало и конец стрелки
 	From int `json:"from,omitempty"`
 	To   int `json:"to,omitempty"`
@@ -131,10 +133,13 @@ func boardItemTrim(it boardItem) boardItem {
 		if it.Op < .05 || it.Op >= 1 {
 			it.Op = 0
 		}
+		if it.Rot < 0 || it.Rot > 3 {
+			it.Rot = 0
+		}
 		return it
 	}
 	it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
-	it.Crop, it.BW, it.Op = [4]float64{}, false, 0
+	it.Crop, it.BW, it.Op, it.Rot = [4]float64{}, false, 0, 0
 	switch it.Kind {
 	case "sec":
 		it.FS, it.FX, it.FY = 0, false, false

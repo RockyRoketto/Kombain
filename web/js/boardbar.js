@@ -1,5 +1,7 @@
 // ---------- вкладка «Доска»: плашка действий над выбранным и выбор цвета ----------
 const BD_ICO = {
+  rotate: '<path d="M19.500 12a7.500 7.500 0 1 1-2.500-5.600M19.500 4v4.500H15"/>',
+  align: '<path d="M4 3.500v17M7.500 6.500h12v4h-12zM7.500 13.500h7v4h-7z"/>',
   look: '<path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/>',
   tidy: '<rect x="3.5" y="5" width="7" height="6" rx="1.5"/><rect x="13.5" y="5" width="7" height="6" rx="1.5"/><rect x="3.5" y="14" width="10" height="6" rx="1.5"/><rect x="16.5" y="14" width="4" height="6" rx="1.5"/>',
   wrap: '<path d="M4 8V5h6v3M4 8h16v11H4z"/>',
@@ -35,12 +37,13 @@ function bdBarFill() {
   : locked ? [btn('lock', t('bd.unlock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.lock}</svg><span>${esc(t('bd.unlock'))}</span>`), send, btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('more', t('bd.more'))]
   : [
     (pics.length === 1 && list.length === 1 ? btn('crop', t('bd.crop') + ' (Enter)', '', !!pics[0].crop) : '')
-      + (pics.length ? btn('flipH', t('bd.flipH') + ' (Shift+H)') + btn('flipV', t('bd.flipV') + ' (Shift+V)')
+      + (pics.length ? btn('rotate', t('bd.rotate') + ' (Shift+R)') + btn('flipH', t('bd.flipH') + ' (Shift+H)') + btn('flipV', t('bd.flipV') + ' (Shift+V)')
       + btn('gray', t('bd.gray'), '', pics.every(p => p.bw)) + btn('op', t('bd.op'), '', pics.some(p => p.op)) : ''),
     (tint.length ? btn('color', t('bd.colT'), col === null ? '<i class="bd-sw mix"></i>' : bdSwatch(col, !tint.some(bdIsNote))) : '')
       + (text.length ? btn('less', t('bd.less'), '<b class="bd-a1">A</b>') + `<span class="bd-fs">${fs ?? '…'}</span>` + btn('bigger', t('bd.bigger'), '<b class="bd-a2">A</b>') : ''),
     (list.length === 1 && bdIsImg(list[0]) ? btn('look', t('bd.look')) : '')
       + (bd.sel.size > 1 || list.some(bdIsSec) && bdTidyList().length > 1 ? btn('tidy', t('bd.tidy')) : '')
+      + (bdAlignList().length > 1 ? btn('align', t('bd.align')) : '')
       + (bd.sel.size > 1 ? btn('wrap', t('bd.wrap')) : '')
       + (bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : ''),
     send,
@@ -69,7 +72,7 @@ function bdBarPlace() {
       el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
     }
   }
-  if (out) { el.classList.add('hide'); if (bdPalAt === 'bar') bdPalette(null); if (bdOpOn()) bdOpShow(false); if (bdSendOn()) bdSendMenu(null); }
+  if (out) { el.classList.add('hide'); if (bdPalAt === 'bar') bdPalette(null); if (bdOpOn()) bdOpShow(false); if (bdSendOn()) bdSendMenu(null); if (bdAlOn() && !bd.sel.size) bdAlignMenu(null); }
 }
 
 // ----- цвет: одна палитра у плашки и у нижней панели -----
@@ -128,6 +131,7 @@ const BD_DO = {
   color: () => bdPalette(bdPalAt === 'bar' ? null : 'bar'), less: () => bdSetSize(false), bigger: () => bdSetSize(true),
   crop: () => bdCropStart(), uncrop: () => bdCropWhole(), cropok: () => bdEditEnd(),
   flipH: () => bdFlip('fx'), flipV: () => bdFlip('fy'), gray: () => bdGray(), op: () => bdOpShow(!bdOpOn()),
+  rotate: () => bdRotate(), align: b => bdAlignMenu(bdAlOn() ? null : b.getBoundingClientRect()),
   group: () => bdGroup(), ungroup: () => bdUngroup(), lock: () => bdLock(),
   look: () => bdLook(bdPicked()[0]), tidy: () => bdTidy(), wrap: () => bdWrap(), dup: () => bdDup(), del: () => bdDelete(),
   more: b => { const r = b.getBoundingClientRect(); bdCtx(r.left, r.bottom + 6, bdPicked()[0]); },

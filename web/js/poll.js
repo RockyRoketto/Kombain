@@ -48,6 +48,7 @@ async function poll() {
   if (!s.error) {
     snap = s;
     if (s.project) mtProjectIncoming(s.project);
+    if (s.board) bdIncoming(s.board);
     if ((s.incoming || []).length) {   // файлы снаружи: «Отправить» или второй запуск
       if (tab === 'banner' && s.incoming.every(f => /\.png$/i.test(f.path))) bAdd(s.incoming);
       else if (s.incoming.every(f => /\.pdf$/i.test(f.path))) { setTab('pdf'); pdfAddPaths(s.incoming.map(f => f.path)); }

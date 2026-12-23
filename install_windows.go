@@ -173,10 +173,11 @@ func doInstall(desktop bool) error {
 	return writeUninstallEntry(dst)
 }
 
-// Файл проекта монтажа: у него иконка программы, двойной щелчок открывает его в программе. Только для текущего пользователя.
+// Файлы проекта монтажа и доски: у них иконка программы, двойной щелчок открывает их в программе. Только для текущего пользователя.
 const (
 	classesKey    = `Software\Classes`
 	projectProgID = "Konvertor9000.Project"
+	boardProgID   = "Konvertor9000.Board"
 )
 
 func writeProjectType(root, exe string) error {
@@ -194,6 +195,10 @@ func writeProjectType(root, exe string) error {
 		{projectProgID, tr("dlg.projectFile")},
 		{projectProgID + `\DefaultIcon`, `"` + exe + `",0`},
 		{projectProgID + `\shell\open\command`, `"` + exe + `" "%1"`},
+		{boardExt, boardProgID},
+		{boardProgID, tr("dlg.boardFile")},
+		{boardProgID + `\DefaultIcon`, `"` + exe + `",0`},
+		{boardProgID + `\shell\open\command`, `"` + exe + `" "%1"`},
 	} {
 		if err := set(v[0], v[1]); err != nil {
 			return err
@@ -203,7 +208,8 @@ func writeProjectType(root, exe string) error {
 }
 
 func deleteProjectType(root string) {
-	for _, path := range []string{projectProgID + `\shell\open\command`, projectProgID + `\shell\open`, projectProgID + `\shell`, projectProgID + `\DefaultIcon`, projectProgID, projectExt, projectOldExt} {
+	for _, path := range []string{projectProgID + `\shell\open\command`, projectProgID + `\shell\open`, projectProgID + `\shell`, projectProgID + `\DefaultIcon`, projectProgID, projectExt, projectOldExt,
+		boardProgID + `\shell\open\command`, boardProgID + `\shell\open`, boardProgID + `\shell`, boardProgID + `\DefaultIcon`, boardProgID, boardExt} {
 		registry.DeleteKey(registry.CURRENT_USER, root+`\`+path)
 	}
 }

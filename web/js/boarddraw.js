@@ -56,7 +56,7 @@ function bdVis(p) {
 }
 // какая копия нужна предмету при этом масштабе; 0 — оригинал
 function bdWant(p) {
-  const c = bdCropOf(p), px = Math.max(p.w / c[2], p.h / c[3]) * bdv.z * bdv.D, full = Math.max(p.pw, p.ph);
+  const c = bdCropOf(p), q = bdOwn(p), px = Math.max(q.w / c[2], q.h / c[3]) * bdv.z * bdv.D, full = Math.max(p.pw, p.ph);
   for (const l of BD_LV) if (l < full && l >= px * .9) return l;
   return 0;
 }
@@ -68,13 +68,20 @@ function bdBest(c, want) {
 }
 // плитки оригинала, которые видны. Отражённую картинку считаем как до отражения: видимый кусок зеркалим
 function bdTiles(p) {
-  const F = bdFullOf(p), out = [];
+  const q = bdOwn(p), F = bdFullOf(q), out = [];
+  let vx0 = bdv.x, vy0 = bdv.y, vx1 = bdv.x + bdv.W / bdv.z, vy1 = bdv.y + bdv.H / bdv.z;
+  if (p.rot) {   // видимую часть поля поворачиваем обратно вокруг середины картинки
+    const mx = p.x + p.w / 2, my = p.y + p.h / 2;
+    let a = [vx0 - mx, vy0 - my], b = [vx1 - mx, vy1 - my];
+    for (let i = 0; i < p.rot; i++) { a = [a[1], -a[0]]; b = [b[1], -b[0]]; }
+    vx0 = mx + Math.min(a[0], b[0]); vx1 = mx + Math.max(a[0], b[0]); vy0 = my + Math.min(a[1], b[1]); vy1 = my + Math.max(a[1], b[1]);
+  }
   const span = (from, len, at, size, flip, f, fl, px) => {   // видимое вдоль одной оси в точках оригинала
     let a = Math.max(from, at), b = Math.min(from + len, at + size);
     if (flip) [a, b] = [at * 2 + size - b, at * 2 + size - a];
     return [Math.max(0, (a - f) * px / fl), Math.min(px, (b - f) * px / fl)];
   };
-  const [x0, x1] = span(bdv.x, bdv.W / bdv.z, p.x, p.w, p.fx, F.x, F.w, p.pw), [y0, y1] = span(bdv.y, bdv.H / bdv.z, p.y, p.h, p.fy, F.y, F.h, p.ph);
+  const [x0, x1] = span(vx0, vx1 - vx0, q.x, q.w, q.fx, F.x, F.w, p.pw), [y0, y1] = span(vy0, vy1 - vy0, q.y, q.h, q.fy, F.y, F.h, p.ph);
   for (let y = Math.floor(y0 / BD_TS) * BD_TS; y < y1; y += BD_TS)
     for (let x = Math.floor(x0 / BD_TS) * BD_TS; x < x1; x += BD_TS) out.push([x, y, Math.min(BD_TS, p.pw - x), Math.min(BD_TS, p.ph - y)]);
   return out;
@@ -251,16 +258,19 @@ function bdTheme() {
   bdPaint();
 }
 function bdDrawTiles(c, p) {
-  const cx = bdv.cx, k = bdv.z * bdv.D, F = bdFullOf(p), [cx0, cy0, cw, ch] = bdCropOf(p), sx = p.fx ? -1 : 1, sy = p.fy ? -1 : 1;
-  const X = v => { const x = F.x + v * F.w / p.pw; return Math.round(((p.fx ? p.x * 2 + p.w - x : x) - bdv.x) * k); };
-  const Y = v => { const y = F.y + v * F.h / p.ph; return Math.round(((p.fy ? p.y * 2 + p.h - y : y) - bdv.y) * k); };
+  const cx = bdv.cx, k = bdv.z * bdv.D, q = bdOwn(p), F = bdFullOf(q), [cx0, cy0, cw, ch] = bdCropOf(p), sx = p.fx ? -1 : 1, sy = p.fy ? -1 : 1;
+  const X = v => { const x = F.x + v * F.w / p.pw; return Math.round(((q.fx ? q.x * 2 + q.w - x : x) - bdv.x) * k); };
+  const Y = v => { const y = F.y + v * F.h / p.ph; return Math.round(((q.fy ? q.y * 2 + q.h - y : y) - bdv.y) * k); };
+  const ta = [1, 0, -1, 0][bdRot(p)], tb = [0, 1, 0, -1][bdRot(p)];   // поворот на четверти: косинус и синус
+  const mx = Math.round((p.x + p.w / 2 - bdv.x) * k), my = Math.round((p.y + p.h / 2 - bdv.y) * k);
   const L = cx0 * p.pw, T = cy0 * p.ph, R = L + cw * p.pw, B = T + ch * p.ph;   // видимая часть в точках оригинала
   cx.save();
   if (p.op) cx.globalAlpha *= p.op;
   for (const m of c.tl.values()) {
     const x0 = Math.max(L, m.x), y0 = Math.max(T, m.y), x1 = Math.min(R, m.x + m.b.width), y1 = Math.min(B, m.y + m.b.height);
     if (x1 <= x0 || y1 <= y0) continue;
-    cx.setTransform(sx, 0, 0, sy, X(x0), Y(y0));   // края плиток по целым точкам: без швов
+    cx.setTransform(ta, tb, -tb, ta, mx - ta * mx + tb * my, my - tb * mx - ta * my);
+    cx.transform(sx, 0, 0, sy, X(x0), Y(y0));   // края плиток по целым точкам: без швов
     cx.drawImage(m.b, x0 - m.x, y0 - m.y, x1 - x0, y1 - y0, 0, 0, Math.abs(X(x1) - X(x0)), Math.abs(Y(y1) - Y(y0)));
   }
   cx.restore();
@@ -345,6 +355,7 @@ function bdDraw() {
     if (bdIsImg(p)) bdDrawImg(cx, p); else bdDrawItem(cx, p, k, bdv.D);
   }
   if (bd.crop) { bdDrawCrop(); bdSizeTag(); bdBarPlace(); return; }
+  if (bd.tool === 'pick') { $('bdSz').classList.add('hide'); bdBarPlace(); return; }   // пипетка берёт цвет с холста: рамок на нём быть не должно
   cx.strokeStyle = col.sel;
   for (const p of bd.items) {
     const aim = p.id === bdv.aim;

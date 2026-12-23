@@ -41,7 +41,7 @@ function bdPlan(ms = Math.max(2000, bdf.last + bdf.bytes / 5000 - Date.now())) {
     else bdSave();
   }, ms);
 }
-const BD_FIELDS = ['id', 'kind', 'path', 'x', 'y', 'w', 'h', 'text', 'fs', 'col', 'crop', 'fx', 'fy', 'bw', 'op', 'from', 'to', 'grp', 'lock'];   // boardItem в boardfile.go
+const BD_FIELDS = ['id', 'kind', 'path', 'x', 'y', 'w', 'h', 'text', 'fs', 'col', 'crop', 'fx', 'fy', 'rot', 'bw', 'op', 'from', 'to', 'grp', 'lock'];   // boardItem в boardfile.go
 // предмет для программы. Тоньше сотой программа не берёт (boardItemOK), а полоска в точку высотой, если её уменьшить, тоньше: иначе не записалась бы вся доска
 const bdPlain = p => Object.fromEntries(BD_FIELDS.map(k => [k, /^(w|h|fs)$/.test(k) && p[k] < .01 ? .01 : p[k]]));
 const bdDoc = () => ({
@@ -274,7 +274,7 @@ function bdClose() {
   bdHome(true); bdChanged();
 }
 function bdHome(on) {
-  bdMenu(false);
+  bdMenu(false); bdFindClose(); bdAlignMenu(null);
   if (on) { bdActCancel(); bdListShow(); }
   if (on !== bdHomeOn()) { $('boardView').classList.toggle('home', on); if (tab === 'board') tourCtxChanged(); }   // шаги тура видны только на самой доске
 }
@@ -340,6 +340,13 @@ async function bdStart() {
   if (bdf.open || bdf.moving) return;
   if (!tourSeen('bd.example') && await bdExample()) tourMark(['bd.example']);
   else if (!bdf.open) bdShow();
+}
+// двойной щелчок по .kboard в Проводнике (poll.js)
+async function bdIncoming(path) {
+  bdStarted = true;   // не открывать по дороге список досок
+  setTab('board');
+  await bdOpen(path);
+  if (!bdf.open) await bdStart();   // не прочитался: обычный первый экран
 }
 // после сбоя: правки, которые не успели попасть в файл (session.js)
 async function bdRecover(r) {
