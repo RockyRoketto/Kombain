@@ -4,14 +4,15 @@
 const BD_PULL = 6;      // сила магнита в точках экрана, при любом масштабе одна
 const BD_EPS = .01;     // «совпало» на поле
 const BD_AX = [['x0', 'x1', 'y0', 'y1'], ['y0', 'y1', 'x0', 'x1']];
-const bdRect = p => ({x0: p.x, y0: p.y, x1: p.x + p.w, y1: p.y + p.h});
+const bdRect = p => ({x0: p.x, y0: p.y, x1: p.x + p.w, y1: p.y + p.h, sec: bdIsSec(p)});
 const bdEq = (a, b) => Math.abs(a - b) < BD_EPS;
-const bdSnapTo = () => bd.items.filter(p => !bd.sel.has(p.id) && bdVis(p)).map(bdRect);
+const bdSnapTo = () => bd.items.filter(p => !bd.sel.has(p.id) && !bd.act?.from?.has(p.id) && bdVis(p)).map(bdRect);   // содержимое раздела едет с ним
 const bdMarks = (q, s, e) => [q[s], (q[s] + q[e]) / 2, q[e]];
 
-// ряд, в котором стоит b: соседи L и R и промежутки между остальными. Промежуток, где сейчас сам b, не считается
+// ряд, в котором стоит b: соседи L и R и промежутки между остальными. Промежуток, где сейчас сам b, не считается.
+// Раздел, внутри которого стоит b, — не сосед: считаются те, кто лежит в нём рядом
 function bdRow(b, list, [s, e, cs, ce]) {
-  const mid = (b[s] + b[e]) / 2, row = list.filter(q => q[cs] < b[ce] && q[ce] > b[cs]).sort((p, q) => p[s] - q[s]);
+  const mid = (b[s] + b[e]) / 2, row = list.filter(q => q[cs] < b[ce] && q[ce] > b[cs] && !(q.sec && q[s] < b[e] && q[e] > b[s])).sort((p, q) => p[s] - q[s]);
   let L = null, R = null, end = null;
   const gaps = [];
   for (const q of row) {
@@ -43,25 +44,36 @@ const bdSizeBox = (a, k) => {
   const x = a.ax + a.sx * a.w * k, y = a.ay + a.sy * a.h * k;
   return {x0: Math.min(a.ax, x), y0: Math.min(a.ay, y), x1: Math.max(a.ax, x), y1: Math.max(a.ay, y)};
 };
+// размеры вдоль оси i, к которым тянет подвижный край блока b; from — неподвижный край, dir — в какую сторону от него
+function bdPulls(b, list, i, from, dir) {
+  const [s, e] = BD_AX[i], out = [], edge = v => out.push((v - from) * dir);
+  for (const q of list) { for (const v of bdMarks(q, s, e)) edge(v); out.push(q[e] - q[s]); }
+  const {L, R, gaps} = bdRow(b, list, BD_AX[i]);
+  for (const {g} of gaps) { if (dir > 0 && R) edge(R[s] - g); if (dir < 0 && L) edge(L[e] + g); }
+  return out.filter(v => v > 0);
+}
 function bdSnapSize(a, k, list) {
   const b = bdSizeBox(a, k);
   let best = BD_PULL / bdv.z, hit = k;
-  BD_AX.forEach((ax, i) => {
-    const [s, e] = ax, from = i ? a.ay : a.ax, dir = i ? a.sy : a.sx, len = i ? a.h : a.w;
-    const size = v => { const d = Math.abs(v - len * k); if (v > 0 && d < best) { best = d; hit = v / len; } };
-    const edge = v => size((v - from) * dir);
-    for (const q of list) { for (const v of bdMarks(q, s, e)) edge(v); size(q[e] - q[s]); }
-    const {L, R, gaps} = bdRow(b, list, ax);
-    for (const {g} of gaps) { if (dir > 0 && R) edge(R[s] - g); if (dir < 0 && L) edge(L[e] + g); }
-  });
+  for (const i of [0, 1]) {
+    const len = i ? a.h : a.w;
+    for (const v of bdPulls(b, list, i, i ? a.ay : a.ax, i ? a.sy : a.sx)) { const d = Math.abs(v - len * k); if (d < best) { best = d; hit = v / len; } }
+  }
+  return hit;
+}
+// одна сторона сама по себе (стикер, раздел, ширина текста): len — длина сейчас
+function bdSnapSide(b, list, i, from, dir, len) {
+  let best = BD_PULL / bdv.z, hit = len;
+  for (const v of bdPulls(b, list, i, from, dir)) { const d = Math.abs(v - len); if (d < best) { best = d; hit = v; } }
   return hit;
 }
 
-// что показать, когда блок уже встал. size — меняется размер: {sx, sy}, тогда важны только подвижные края
+// что показать, когда блок уже встал. size — меняется размер: {sx, sy}, тогда важны только подвижные края (0 — по этой оси размер не меняется)
 function bdGuides(b, list, size) {
   const lines = [], gaps = [], sizes = [];
   BD_AX.forEach((ax, i) => {
     const [s, e, cs, ce] = ax, mid = (b[s] + b[e]) / 2, dir = size && (i ? size.sy : size.sx);
+    if (dir === 0) return;
     const line = v => {
       const on = list.filter(q => bdMarks(q, s, e).some(m => bdEq(m, v)));
       if (on.length) lines.push({ax: i, v, a: Math.min(b[cs], ...on.map(q => q[cs])), z: Math.max(b[ce], ...on.map(q => q[ce]))});

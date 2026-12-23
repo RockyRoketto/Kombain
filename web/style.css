@@ -2768,6 +2768,10 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .bd-view canvas.hand{cursor:grab}
 .bd-view canvas.grab{cursor:grabbing}
+.bd-view canvas.cross{cursor:crosshair}
+/* поле ввода лежит ровно поверх предмета, место и размер ставит bdEditPlace; geometricPrecision — чтобы строки переносились там же, где на холсте */
+.bd-view .bd-edit{position:absolute;left:0;top:0;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:none;box-shadow:none;background:none;resize:none;overflow:hidden;transform-origin:0 0;font:400 20px/27px "Segoe UI",sans-serif;letter-spacing:0;text-rendering:geometricPrecision;white-space:pre-wrap;overflow-wrap:anywhere}
+.bd-view .bd-edit.sec{padding:0 10px;border-radius:7px;font:600 13px/24px "Segoe UI";white-space:pre;box-shadow:0 0 0 2px var(--accs)}
 .bd-view svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
 /* файлы тянут над доской */
 .bd-view::after{content:"";position:absolute;inset:8px;border:2px dashed var(--accs);border-radius:16px;background:rgba(var(--acc-rgb),.06);opacity:0;pointer-events:none;transition:opacity .12s}
@@ -2786,6 +2790,17 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-tools button{width:42px;height:42px;border-radius:13px}
 .bd-tools svg{width:22px;height:22px}
 .bd-zoom{right:14px;bottom:16px}
+@media (max-width:920px){.bd-zoom{bottom:84px}}   /* иначе наезжает на инструменты */
+.bd-bar{position:fixed;left:0;top:0;z-index:15;max-width:calc(100vw - 16px);flex-wrap:wrap}
+.bd-fs{min-width:26px;text-align:center;color:var(--tx3);font-size:12.5px;font-variant-numeric:tabular-nums}
+.bd-a1{font-size:12px}.bd-a2{font-size:17px}
+.bd-sw{display:block;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.45)}
+.bd-sw.sq{border-radius:6px;box-shadow:inset 0 0 0 1.5px rgba(160,155,145,.75)}   /* квадратик — фон стикера, кружок — цвет букв и рамки */
+.bd-sw.mix{background:conic-gradient(#8a6414,#2f6399,#a83a5c,#8a6414)}
+.bd-pal{position:fixed;z-index:21;display:grid;grid-auto-flow:column;grid-auto-columns:32px;width:max-content;max-width:calc(100vw - 16px);overflow:auto;padding:5px;background:var(--s1);border:1px solid var(--line2);border-radius:14px;box-shadow:0 14px 40px -10px var(--sh)}
+.bd-pal button{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:10px;background:none}
+.bd-pal button:hover{background:var(--s3)}
+.bd-pal button.on{box-shadow:inset 0 0 0 2px var(--accs)}
 .bd-pan .bd-pct{min-width:54px;font-variant-numeric:tabular-nums}
 .bd-empty{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 40px);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;pointer-events:none}
 .bd-empty button{pointer-events:auto}

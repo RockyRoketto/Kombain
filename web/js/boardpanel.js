@@ -8,6 +8,8 @@ function bdPanels() {
   $('bdRedo').disabled = !bd.redo.length;
   $('bdFit').disabled = none;
   $('bdTidy').disabled = bdTidyList().length < 2;
+  $('bdColor').innerHTML = bdSwatch(bd.col);
+  bdBarFill();
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
 }
 function bdZoomText() { $('bdPct').textContent = Math.round(bdv.z * 100) + '%'; }

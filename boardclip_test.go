@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +43,95 @@ func TestBoardText(t *testing.T) {
 	old := boardTestZip(t, boardEntry{"board.json", zip.Deflate, boardTestJSON("")})
 	if _, _, err := readBoard(old); err != nil {
 		t.Error("старая доска:", err)
+	}
+}
+
+// Стикеры и разделы переживают запись, открытие и копирование между досками.
+func TestBoardNotes(t *testing.T) {
+	dir := boardTestHome(t)
+	p, d := filepath.Join(dir, "a.kboard"), boardTestDoc(t)
+	add := boardItems{
+		{ID: 11, Kind: "sec", X: -50, Y: -60, W: 900, H: 700, Text: "Раздел <b>", Col: "blue"},
+		{ID: 12, Kind: "note", X: 1, Y: 2, W: 240, H: 180, Text: "Берём\nэтот", FS: 20, Col: "plum"},
+		{ID: 13, Kind: "note", X: 1, Y: 2, W: 240, H: 180, FS: 20},
+		{ID: 14, Kind: "sec", X: 0, Y: 0, W: 10, H: 10},
+		{ID: 15, Kind: "text", X: 0, Y: 0, W: 10, H: 10, Text: "a", FS: 32, Col: "teal"},
+	}
+	n := len(d.Items)
+	d.Items = append(d.Items, add...)
+	if _, err := writeBoard(p, d, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, lost, err := readBoard(p)
+	if err != nil || lost != 0 || got.V != boardVersion || len(got.Items) != n+len(add) {
+		t.Fatalf("предметов %d, потеряно %d, %v", len(got.Items), lost, err)
+	}
+	for i, w := range add {
+		if got.Items[n+i] != w {
+			t.Errorf("%+v, нужно %+v", got.Items[n+i], w)
+		}
+	}
+	if _, ok := boardClipSet(got.Items); !ok {
+		t.Fatal("не скопировалось")
+	}
+	if items, lost, own := boardClipGet(); own && (lost != 0 || len(items) != n+len(add) || items[n] != add[0] || items[n+1] != add[1]) {
+		t.Errorf("из буфера: %+v, потеряно %d", items, lost)
+	}
+
+	// незнакомый цвет и лишние поля чужого файла не теряют предмет
+	c := boardDoc{Items: boardItems{
+		{Kind: "note", W: 1, H: 1, FS: 1, Col: "red;}", Path: "C:/x.png", PW: 5},
+		{Kind: "sec", W: 1, H: 1, FS: 9, Img: "img/x.png"},
+	}}
+	if boardClean(&c, nil) != 0 || c.Items[0].Col != "" || c.Items[0].Path != "" || c.Items[0].PW != 0 || c.Items[1].FS != 0 || c.Items[1].Img != "" {
+		t.Errorf("%+v", c.Items)
+	}
+	for what, it := range map[string]boardItem{
+		"стикер без шрифта": {Kind: "note", W: 1, H: 1},
+		"длинный стикер":    {Kind: "note", W: 1, H: 1, FS: 1, Text: strings.Repeat("я", boardMaxText+1)},
+		"длинное название":  {Kind: "sec", W: 1, H: 1, Text: strings.Repeat("я", boardMaxTitle+1)},
+	} {
+		if boardItemOK(it) {
+			t.Error("принят", what)
+		}
+	}
+	// только стикеры: для других программ это текст, пустой стикер — ничего
+	for _, l := range []boardItems{add[:2], add[2:3]} {
+		if put, err := boardClipData(l, nil); put == nil || err != nil {
+			t.Error("текст для других программ:", err)
+		}
+	}
+
+	// цвета на странице и здесь одни и те же
+	js, err := webFS.ReadFile("web/js/boardnote.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range boardCols {
+		if !strings.Contains(string(js), "\n  "+k+": [") {
+			t.Error("в BD_COLS нет", k)
+		}
+		for _, lang := range []string{langRU, langEN} {
+			if pageDict()[lang]["bd.col."+k] == "" {
+				t.Error(lang, "нет названия цвета", k)
+			}
+		}
+	}
+}
+
+// Файлы прежних версий открываются без потерь.
+func TestBoardOldVersions(t *testing.T) {
+	boardTestHome(t)
+	text := `{"id":1,"kind":"text","x":0,"y":0,"w":30,"h":20,"text":"a","fs":20}`
+	pic := boardTestPNG(t, 8, 8)
+	name := "img/" + strings.Repeat("ab", 16) + ".png"
+	img := `{"id":2,"kind":"img","img":"` + name + `","x":0,"y":0,"w":10,"h":10}`
+	for v, items := range map[int]string{1: img, 2: img + "," + text} {
+		js := fmt.Sprintf(`{"app":"kombain-board","v":%d,"items":[%s]}`, v, items)
+		d, lost, err := readBoard(boardTestZip(t, boardEntry{"board.json", zip.Deflate, []byte(js)}, boardEntry{name, zip.Store, pic}))
+		if err != nil || lost != 0 || len(d.Items) != v {
+			t.Errorf("версия %d: предметов %d, потеряно %d, %v", v, len(d.Items), lost, err)
+		}
 	}
 }
 

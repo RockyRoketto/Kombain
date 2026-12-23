@@ -85,13 +85,19 @@ func boardClipPic(n int, shot []byte) error {
 }
 
 func boardClipData(items boardItems, shot []byte) (put func() error, err error) {
-	var text []string
+	var text []string // тексты, стикеры и названия разделов
+	pics := false
 	for _, it := range items {
-		if it.Kind == "text" {
+		if it.Kind == "img" {
+			pics = true
+		} else if strings.TrimSpace(it.Text) != "" {
 			text = append(text, it.Text)
 		}
 	}
-	if len(text) == len(items) {
+	if !pics {
+		if len(text) == 0 { // пустой стикер: другим программам отдать нечего
+			return func() error { return nil }, nil
+		}
 		return func() error { return copyText(strings.ReplaceAll(strings.Join(text, "\n\n"), "\n", "\r\n")) }, nil
 	}
 	if len(shot) > 0 {

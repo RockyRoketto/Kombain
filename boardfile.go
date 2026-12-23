@@ -33,7 +33,7 @@ import (
 const (
 	boardExt      = ".kboard"
 	boardApp      = "kombain-board"
-	boardVersion  = 2 // 2 — появился текст; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardVersion  = 3 // 2 — появился текст, 3 — стикеры и разделы; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
 	boardMaxJSON  = 16 << 20
 	boardMaxDir   = 4 << 20 // оглавление ZIP
 	boardMaxItems = 5000
@@ -43,6 +43,7 @@ const (
 	boardMaxPos   = 1e8
 	boardMaxName  = 100
 	boardMaxText  = 20000 // знаков в одном тексте
+	boardMaxTitle = 200   // в названии раздела
 
 	boardSrcAge  = 30 * 24 * time.Hour
 	boardSrcSize = 4 << 30
@@ -52,12 +53,15 @@ var (
 	boardSrcRe = regexp.MustCompile(`^[0-9a-f]{32}\.[a-z]{3,4}$`)
 	boardZipMu sync.Mutex // запись, переименование и чтение досок по очереди
 
+	// цвета стикеров, текста и разделов: BD_COLS в boardnote.js
+	boardCols = []string{"sand", "clay", "rose", "plum", "blue", "teal", "moss", "gray"}
+
 	errBoardBad = errors.New("board: bad file")
 	errBoardNew = errors.New("board: newer version")
 	errBoardBig = errors.New("board: too big")
 )
 
-// boardItem: предмет доски, картинка (img) или текст (text). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
+// boardItem: предмет доски: картинка (img), текст (text), стикер (note) или раздел (sec, в Text название). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
 type boardItem struct {
 	ID   int     `json:"id"`
 	Kind string  `json:"kind"`
@@ -70,7 +74,8 @@ type boardItem struct {
 	W    float64 `json:"w"`
 	H    float64 `json:"h"`
 	Text string  `json:"text,omitempty"`
-	FS   float64 `json:"fs,omitempty"` // высота шрифта
+	FS   float64 `json:"fs,omitempty"`  // высота шрифта
+	Col  string  `json:"col,omitempty"` // цвет из boardCols; пусто — обычный
 }
 
 // boardItemOK: вид известен, числа и текст в пределах
@@ -81,10 +86,28 @@ func boardItemOK(it boardItem) bool {
 	switch it.Kind {
 	case "img":
 		return true
-	case "text":
-		return boardNum(it.FS) && it.FS >= .01 && strings.TrimSpace(it.Text) != "" && utf8.RuneCountInString(it.Text) <= boardMaxText
+	case "text", "note": // стикер бывает и пустой
+		return boardNum(it.FS) && it.FS >= .01 && (it.Kind == "note" || strings.TrimSpace(it.Text) != "") && utf8.RuneCountInString(it.Text) <= boardMaxText
+	case "sec":
+		return utf8.RuneCountInString(it.Text) <= boardMaxTitle
 	}
 	return false
+}
+
+// boardItemTrim убирает поля, которых у этого вида не бывает
+func boardItemTrim(it boardItem) boardItem {
+	if it.Kind == "img" {
+		it.Text, it.FS, it.Col = "", 0, ""
+		return it
+	}
+	it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
+	if it.Kind == "sec" {
+		it.FS = 0
+	}
+	if !slices.Contains(boardCols, it.Col) {
+		it.Col = "" // незнакомый цвет — не повод терять предмет
+	}
+	return it
 }
 
 // boardItems читается с пределом числа: иначе пара мегабайт «{},{},…» заняла бы гигабайты памяти
@@ -385,12 +408,10 @@ func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 			lost++
 			continue
 		}
-		if it.Kind == "text" {
-			it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
+		if it = boardItemTrim(it); it.Kind != "img" {
 			out = append(out, it)
 			continue
 		}
-		it.Text, it.FS = "", 0
 		key := it.Img + "|" + it.Path
 		g, ok := seen[key]
 		if !ok {
@@ -493,12 +514,10 @@ func writeBoard(path string, d boardDoc, thumb []byte) (string, error) {
 		if !boardItemOK(it) {
 			return "", errBoardBad
 		}
-		if it.Kind == "text" {
-			it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
+		if it = boardItemTrim(it); it.Kind != "img" {
 			items[i] = it
 			continue
 		}
-		it.Text, it.FS = "", 0
 		if !boardStored(it.Path) {
 			return "", errBoardBad
 		}

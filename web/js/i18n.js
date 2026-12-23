@@ -26,7 +26,7 @@ function applyLang() {
   render(); bLast = ''; bRender(); pdfLast = ''; pdfRender(); updateButtons(); renderSummary(snap);
   storeRender(); aboutRender(snap); fvRender();
   if (typeof learnRender === 'function') learnRender();   // страница «Обучение» (tour.js)
-  if (typeof bdf === 'object') { bdNameShow(); bdListShow(); }   // доска (boardfile.js)
+  if (typeof bdf === 'object') { bdNameShow(); bdListShow(); bdPalette(null); bdPanels(); }   // доска (boardfile.js)
   if (typeof gnStyleRender === 'function') gnStyleRender();
   if (typeof gmRender === 'function') gmRender();        // экран первого запуска / панель «Модели» во вкладке «Картинки»
   if (typeof bgFixSync === 'function') bgFixSync();       // подсказка у «Доработать» в «Убрать фон»

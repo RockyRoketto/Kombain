@@ -34,12 +34,12 @@ function bdPlan(ms = Math.max(2000, bdf.last + bdf.bytes / 5000 - Date.now())) {
     bdf.timer = 0;
     if (!bdUnsaved()) return;
     const small = tab === 'board' && Date.now() - bdf.since < 60000 && bd.items.some(p => bdIsImg(p) && !bdSmall(p) && !bdPic(p).bad.has(BD_LV[0]));
-    if (bd.act || small) bdPlan(700);   // мышь ещё тянет; для миниатюры ждём мелкие копии
+    if (bd.act || small || bd.edit && bd.items.length === 1 && !bd.edit.p.text) bdPlan(700);   // мышь ещё тянет или на новой доске пока только пустое поле ввода; для миниатюры ждём мелкие копии
     else bdSave();
   }, ms);
 }
 const bdDoc = () => ({
-  items: bd.items.map(({id, kind, path, x, y, w, h, text, fs}) => ({id, kind, path, x, y, w, h, text, fs})),
+  items: bd.items.filter(p => p.kind !== 'text' || p.text.trim()).map(({id, kind, path, x, y, w, h, text, fs, col}) => ({id, kind, path, x, y, w, h, text, fs, col})),   // текст, который ещё не начали набирать, не пишем
   view: {x: bdv.x + bdv.W / 2 / bdv.z, y: bdv.y + bdv.H / 2 / bdv.z, z: bdv.z},
 });
 async function bdKeepNow() {
@@ -58,7 +58,7 @@ function bdThumb() {
   g.translate(W / 2 - (b.x0 + b.x1) / 2 * k, H / 2 - (b.y0 + b.y1) / 2 * k); g.scale(k, k);
   g.imageSmoothingQuality = 'medium';
   for (const p of bd.items) {
-    if (!bdIsImg(p)) { bdDrawText(g, p, k); continue; }
+    if (!bdIsImg(p)) { bdDrawItem(g, p, k, 0); continue; }
     const m = bdSmall(p);
     if (m) g.drawImage(m, p.x, p.y, p.w, p.h);
     else { bdf.grey = true; g.fillStyle = '#7778'; g.fillRect(p.x, p.y, p.w, p.h); }
@@ -120,6 +120,7 @@ function bdShow(d) {
   // часть картинок не прочиталась: прежний файл не трогаем, доска сохранится рядом под новым именем
   Object.assign(bdf, {open: true, path: lost ? '' : d?.path || '', name: d?.name || t('bd.newName'), rev: d?.rev || '', bytes: d?.bytes || 0,
     seq: 0, saved: 0, dropped: -1, since: Date.now(), last: 0, timer: 0, keep: 0, err: '', grey: false, redone: false, gen: bdf.gen + 1});
+  bdSort();
   closeToast('bdsave');
   bdHome(false);
   bdResize();

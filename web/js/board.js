@@ -1,12 +1,12 @@
 // ---------- вкладка «Доска»: модель и отмена ----------
 // Предмет: {id, kind, x, y, w, h (место на поле)}, порядок в bd.items — порядок слоёв. У картинки (kind 'img') ещё path (файл в board-src,
-// см. boardfile.go), pw, ph (её размер), у текста ('text') — text и fs (высота шрифта).
-// Файлы доски: boarddraw.js (рисование и подгрузка), boardsnap.js (магнит), boardinput.js (мышь и клавиши), boardedit.js (слои, копии, буфер),
-// boardpanel.js (панели и добавление файлов), boardfile.js (файл доски и список досок).
+// см. boardfile.go), pw, ph (её размер). Стикер, текст и раздел — boardnote.js.
+// Файлы доски: boarddraw.js (рисование и подгрузка), boardsnap.js (магнит), boardnote.js (стикеры, текст, разделы), boardinput.js (мышь и клавиши), boardedit.js (слои, копии, буфер),
+// boardbar.js (плашка над выбранным, цвет), boardpanel.js (панели и добавление файлов), boardfile.js (файл доски и список досок).
 const bd = {
   items: [], sel: new Set(),   // sel — id выбранных
   undo: [], redo: [], nextId: 1,
-  tool: 'select',              // 'select' или 'hand'
+  tool: 'select',              // 'select', 'hand' или что сейчас ставим: 'note', 'text', 'sec'
   act: null,                   // что сейчас делает мышь (boardinput.js)
 };
 const BD_UNDO = 100;
@@ -25,6 +25,7 @@ function bdRestore(snap) {
   bdChanged();
 }
 function bdBack(from, to) {
+  bdEditEnd();
   if (bd.act || !from.length) return;
   to.push(bdSnap());
   bdRestore(from.pop());
@@ -49,9 +50,8 @@ function bdBox(list) {
 const bdCross = (p, b) => p.x < b.x1 && p.y < b.y1 && p.x + p.w > b.x0 && p.y + p.h > b.y0;
 
 const BD_ROW = 480, BD_GAP = 24;
-// ровные ряды от точки (0, 0), порядок списка сохраняется
-function bdRows(list) {
-  const wide = Math.sqrt(list.reduce((a, p) => a + (p.w + BD_GAP) * (p.h + BD_GAP), 0) * 1.6);
+// ровные ряды от точки (0, 0) не шире wide, порядок списка сохраняется
+function bdRows(list, wide = Math.sqrt(list.reduce((a, p) => a + (p.w + BD_GAP) * (p.h + BD_GAP), 0) * 1.6)) {
   let cx = 0, cy = 0, row = 0;
   for (const p of list) {
     if (cx > 0 && cx + p.w > wide) { cx = 0; cy += row + BD_GAP; row = 0; }
@@ -59,14 +59,15 @@ function bdRows(list) {
     cx += p.w + BD_GAP; row = Math.max(row, p.h);
   }
 }
-// левый верхний угол свободного места w × h, ближайшего к тому, чтобы встать серединой в точку (x, y)
+// левый верхний угол свободного места w × h, ближайшего к тому, чтобы встать серединой в точку (x, y). Раздел вокруг этой точки не мешает: кладём в него
 function bdSpot(w, h, x, y) {
   const X = x - w / 2, Y = y - h / 2, G = BD_GAP, far = (a, b) => Math.hypot(a - X, b - Y), xs = [X], ys = [Y];
-  const near = bd.items.map(p => [far(p.x + (p.w - w) / 2, p.y + (p.h - h) / 2), p]).sort((a, b) => a[0] - b[0]).slice(0, 60);
+  const all = bd.items.filter(p => !(bdIsSec(p) && p.w > w && p.h > h && x > p.x && y > p.y && x < p.x + p.w && y < p.y + p.h));
+  const near = all.map(p => [far(p.x + (p.w - w) / 2, p.y + (p.h - h) / 2), p]).sort((a, b) => a[0] - b[0]).slice(0, 60);
   for (const [, p] of near) { xs.push(p.x + p.w + G, p.x - G - w); ys.push(p.y + p.h + G, p.y - G - h); }
   const at = xs.flatMap(a => ys.map(b => [a, b])).sort((p, q) => far(...p) - far(...q)), g = G - .01;
-  return at.find(([a, b]) => { const r = {x0: a - g, y0: b - g, x1: a + w + g, y1: b + h + g}; return !bd.items.some(p => bdCross(p, r)); })
-    || [bdBox(bd.items).x1 + G * 2, Y];
+  return at.find(([a, b]) => { const r = {x0: a - g, y0: b - g, x1: a + w + g, y1: b + h + g}; return !all.some(p => bdCross(p, r)); })
+    || [bdBox(all).x1 + G * 2, Y];
 }
 // новые картинки ровными рядами вокруг точки (x, y). Мелкие не растягиваем. free — не ложиться на то, что уже есть
 function bdPlace(pics, x, y, free) {

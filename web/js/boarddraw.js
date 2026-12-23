@@ -41,7 +41,7 @@ function bdPicsSync() {
   for (const [path, c] of bdv.pics) if (!on.has(path)) { bdPicDrop(c); bdv.pics.delete(path); }
   for (const p of imgs) bdPic(p);
 }
-const bdVis = p => p.x + p.w > bdv.x && p.y + p.h > bdv.y && p.x < bdv.x + bdv.W / bdv.z && p.y < bdv.y + bdv.H / bdv.z;
+const bdVis = p => p.x + p.w > bdv.x && p.y + p.h > bdv.y && p.x < bdv.x + bdv.W / bdv.z && p.y - (bdIsSec(p) ? BD_PILL.up / bdv.z : 0) < bdv.y + bdv.H / bdv.z;
 // какая копия нужна предмету при этом масштабе; 0 — оригинал
 function bdWant(p) {
   const px = Math.max(p.w, p.h) * bdv.z * bdv.D, full = Math.max(p.pw, p.ph);
@@ -219,11 +219,13 @@ function bdSoftCheck() {
 function bdTheme() {
   const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue(k).trim();
   bdv.col = {bg: v('--bg'), dot: v('--bd-dot'), wait: v('--s3'), bad: v('--dim'), sel: v('--accs'), tx: v('--tx'), guide: v('--bd-guide')};
+  bdv.light = document.documentElement.dataset.theme === 'light';
   const c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = c.height = 48;
   g.fillStyle = bdv.col.bg; g.fillRect(0, 0, 48, 48);
   g.fillStyle = bdv.col.dot; g.beginPath(); g.arc(24, 24, 2.2, 0, 7); g.fill();
   bdv.dots = bdv.cx.createPattern(c, 'repeat');
+  bdPalette(null); bdPanels();   // цвета на плашке
   bdPaint();
 }
 function bdDrawTiles(c, p) {
@@ -234,11 +236,15 @@ function bdDrawTiles(c, p) {
 }
 // ----- текст: переносы считаются при шрифте 100, поэтому строки одни и те же при любом масштабе и размере -----
 const BD_LH = 1.35, BD_FONT = '"Segoe UI", sans-serif';   // BD_LH — высота строки в шрифтах
+// где можно перенести строку: после пробела, косой черты, дефиса и тире, у смайлика и иероглифа. Повторяет поле ввода, иначе текст прыгал бы после правки
+const BD_WIDE = '\\p{Extended_Pictographic}\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}';
+const BD_BREAK = new RegExp('(?<=\\s)(?=\\S)|(?<=[^\\s:/]/)(?=[^\\x00-\\x7f])(?=\\p{L})|(?<=\\S[?!–])(?=\\p{L})|(?<=\\S-)(?=[\\p{L}\\d])|(?<=\\S—)(?=\\S)|(?<=\\S)(?=—)'
+  + `|(?<=[^\\s\\u200d])(?=[${BD_WIDE}])|(?<=[${BD_WIDE}]\\ufe0f?)(?=[^\\s\\ufe0f\\u200d\\p{Emoji_Modifier}.,!?:;)»])`, 'u');
 const bdTx = {g: new OffscreenCanvas(1, 1).getContext('2d'), lines: new Map()};
 const bdTextW = s => { bdTx.g.font = '100px ' + BD_FONT; return bdTx.g.measureText(s).width; };
 const bdTextWide = p => Math.max(...p.text.split('\n').map(bdTextW)) * p.fs / 100;
 function bdLines(p) {
-  const wide = Math.round(p.w / p.fs * 100);
+  const wide = Math.max(1, Math.round((p.w - bdPad(p) * 2) / p.fs * 100));
   let m = bdTx.lines.get(p.text);
   if (!m) { if (bdTx.lines.size > 500) bdTx.lines.clear(); bdTx.lines.set(p.text, m = new Map()); }
   let out = m.get(wide);
@@ -247,7 +253,7 @@ function bdLines(p) {
   const fits = s => bdTextW(s.trimEnd()) <= wide + 2;
   for (const par of p.text.split('\n')) {
     let line = '';
-    for (const word of par.split(/(?<=\s)(?=\S)/)) {
+    for (const word of par.split(BD_BREAK)) {
       if (fits(line + word)) { line += word; continue; }
       if (line.trim()) out.push(line.trimEnd());
       line = word;
@@ -264,12 +270,17 @@ function bdLines(p) {
 }
 // k — точек экрана в единице поля
 function bdDrawText(g, p, k) {
+  const pad = bdPad(p), note = bdIsNote(p);
+  if (note) bdDrawNote(g, p, k);
+  if (g === bdv.cx && bd.edit?.p === p) return;   // буквы сейчас в поле ввода
+  let list = bdLines(p);
+  if (note) list = list.slice(0, Math.max(0, Math.floor((p.h - pad * 2) / (p.fs * BD_LH) + .01)));   // чужой файл: лишнее за край стикера не вылезает
   g.save();
-  g.translate(p.x, p.y); g.scale(p.fs / 20, p.fs / 20);
-  g.fillStyle = bdv.col.tx; g.font = '20px ' + BD_FONT;
+  g.translate(p.x + pad, p.y + pad); g.scale(p.fs / 20, p.fs / 20);
+  g.fillStyle = note ? BD_INK : bdCol(p.col, true); g.font = '20px ' + BD_FONT;
   const tiny = p.fs * k < 3.5;   // не прочитать: вместо букв полоски
   if (tiny) g.globalAlpha = .4;
-  bdLines(p).forEach((s, i) => { if (tiny) g.fillRect(0, i * 20 * BD_LH + 9, Math.min(p.w * 20 / p.fs, s.length * 10), 9); else g.fillText(s, 0, i * 20 * BD_LH + 20); });
+  list.forEach((s, i) => { if (tiny) g.fillRect(0, i * 20 * BD_LH + 9, Math.min((p.w - pad * 2) * 20 / p.fs, s.length * 10), 9); else g.fillText(s, 0, i * 20 * BD_LH + 20); });
   g.restore();
 }
 function bdDraw() {
@@ -287,7 +298,7 @@ function bdDraw() {
   cx.imageSmoothingQuality = bdv.res < 1 ? 'low' : 'medium';
   for (const p of bd.items) {
     if (!bdVis(p)) continue;
-    if (!bdIsImg(p)) { bdDrawText(cx, p, k); continue; }
+    if (!bdIsImg(p)) { bdDrawItem(cx, p, k, bdv.D); continue; }
     const c = bdPic(p), w = bdWant(p), b = bdBest(c, w);
     c.used = bdv.frame;
     const tiles = !w && c.tl.size > 0;
@@ -309,7 +320,7 @@ function bdDraw() {
     for (const [x, y] of bdCorners(g)) { cx.beginPath(); cx.roundRect(x - s, y - s, s * 2, s * 2, 2 / bdv.z); cx.fill(); cx.stroke(); }
   }
   if (bdv.guides) bdDrawGuides(bdv.guides);
-  bdSizeTag();
+  bdSizeTag(); bdBarPlace(); bdEditPlace();
 }
 function bdPaint() { bdv.dirty = true; bdWake(); }
 function bdWake() { if (!bdv.raf && tab === 'board') { bdv.last = 0; bdv.raf = requestAnimationFrame(bdLoop); } }
@@ -336,10 +347,11 @@ function bdZoomTo(z, px = bdv.W / 2, py = bdv.H / 2) {
   bdv.x = x - px / bdv.z; bdv.y = y - py / bdv.z;
   bdTouch();
 }
+const bdHead = list => list.some(bdIsSec) ? 96 : 70;   // у раздела сверху табличка с названием
 // max — крупнее не показывать
 function bdFit(list = bd.items, max = 1) {
   if (!list.length) { bdv.z = 1; bdv.x = bdv.y = 0; bdTouch(); return; }
-  const b = bdBox(list), top = 70, bot = 90, side = 40;   // место под панели
+  const b = bdBox(list), top = bdHead(list), bot = 90, side = 40;   // место под панели
   const z = Math.min(max, (bdv.W - side * 2) / (b.x1 - b.x0), (bdv.H - top - bot) / (b.y1 - b.y0));
   bdv.z = Math.min(BD_ZMAX, Math.max(BD_ZMIN, z));
   bdv.x = (b.x0 + b.x1) / 2 - bdv.W / 2 / bdv.z;
@@ -348,7 +360,7 @@ function bdFit(list = bd.items, max = 1) {
 }
 // показать предметы, если они не видны целиком: по возможности только сдвинуть поле
 function bdReveal(list) {
-  const b = bdBox(list), z = bdv.z, W = bdv.W / z, H = bdv.H / z, top = 70 / z, bot = 90 / z, side = 40 / z;
+  const b = bdBox(list), z = bdv.z, W = bdv.W / z, H = bdv.H / z, top = bdHead(list) / z, bot = 90 / z, side = 40 / z;
   if (b.x0 >= bdv.x && b.y0 >= bdv.y && b.x1 <= bdv.x + W && b.y1 <= bdv.y + H) return;
   if (b.x1 - b.x0 > W - side * 2 || b.y1 - b.y0 > H - top - bot) { bdFit(list); return; }
   bdv.x = Math.min(b.x0 - side, Math.max(b.x1 + side - W, bdv.x));
