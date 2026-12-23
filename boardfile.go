@@ -33,7 +33,7 @@ import (
 const (
 	boardExt      = ".kboard"
 	boardApp      = "kombain-board"
-	boardVersion  = 1 // новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardVersion  = 2 // 2 — появился текст; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
 	boardMaxJSON  = 16 << 20
 	boardMaxDir   = 4 << 20 // оглавление ZIP
 	boardMaxItems = 5000
@@ -42,6 +42,7 @@ const (
 	boardMaxThumb = 1 << 20
 	boardMaxPos   = 1e8
 	boardMaxName  = 100
+	boardMaxText  = 20000 // знаков в одном тексте
 
 	boardSrcAge  = 30 * 24 * time.Hour
 	boardSrcSize = 4 << 30
@@ -56,7 +57,7 @@ var (
 	errBoardBig = errors.New("board: too big")
 )
 
-// boardItem: предмет доски. В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
+// boardItem: предмет доски, картинка (img) или текст (text). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
 type boardItem struct {
 	ID   int     `json:"id"`
 	Kind string  `json:"kind"`
@@ -68,6 +69,22 @@ type boardItem struct {
 	Y    float64 `json:"y"`
 	W    float64 `json:"w"`
 	H    float64 `json:"h"`
+	Text string  `json:"text,omitempty"`
+	FS   float64 `json:"fs,omitempty"` // высота шрифта
+}
+
+// boardItemOK: вид известен, числа и текст в пределах
+func boardItemOK(it boardItem) bool {
+	if !boardNum(it.X) || !boardNum(it.Y) || !boardNum(it.W) || !boardNum(it.H) || it.W < .01 || it.H < .01 {
+		return false
+	}
+	switch it.Kind {
+	case "img":
+		return true
+	case "text":
+		return boardNum(it.FS) && it.FS >= .01 && strings.TrimSpace(it.Text) != "" && utf8.RuneCountInString(it.Text) <= boardMaxText
+	}
+	return false
 }
 
 // boardItems читается с пределом числа: иначе пара мегабайт «{},{},…» заняла бы гигабайты памяти
@@ -356,7 +373,7 @@ func (z *boardZip) image(name string, left *int64) (string, error) {
 
 func boardNum(v float64) bool { return math.Abs(v) <= boardMaxPos } // NaN не пройдёт
 
-// boardClean проверяет предметы. lost — сколько картинок прочитать не вышло. pic отдаёт путь картинки предмета.
+// boardClean проверяет предметы. lost — сколько из них прочитать не вышло. pic отдаёт путь картинки предмета.
 func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 	type got struct {
 		pic boardPic
@@ -364,10 +381,16 @@ func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 	}
 	seen, ids, out := map[string]got{}, map[int]bool{}, boardItems{}
 	for _, it := range d.Items {
-		if it.Kind != "img" || !boardNum(it.X) || !boardNum(it.Y) || !boardNum(it.W) || !boardNum(it.H) || it.W < .01 || it.H < .01 {
+		if !boardItemOK(it) {
 			lost++
 			continue
 		}
+		if it.Kind == "text" {
+			it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
+			out = append(out, it)
+			continue
+		}
+		it.Text, it.FS = "", 0
 		key := it.Img + "|" + it.Path
 		g, ok := seen[key]
 		if !ok {
@@ -381,12 +404,15 @@ func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 			lost++
 			continue
 		}
-		if it.ID < 1 || it.ID > 1e9 || ids[it.ID] {
-			it.ID = 0
-		}
-		ids[it.ID] = true
 		it.Img, it.Path, it.PW, it.PH = "", g.pic.Path, g.pic.W, g.pic.H
 		out = append(out, it)
+	}
+	for i := range out {
+		if id := out[i].ID; id < 1 || id > 1e9 || ids[id] {
+			out[i].ID = 0
+		} else {
+			ids[id] = true
+		}
 	}
 	next := 1
 	for i := range out {
@@ -464,7 +490,16 @@ func writeBoard(path string, d boardDoc, thumb []byte) (string, error) {
 	items, use := make(boardItems, len(d.Items)), []string(nil)
 	var sum int64
 	for i, it := range d.Items {
-		if it.Kind != "img" || !boardStored(it.Path) || !boardNum(it.X) || !boardNum(it.Y) || !boardNum(it.W) || !boardNum(it.H) {
+		if !boardItemOK(it) {
+			return "", errBoardBad
+		}
+		if it.Kind == "text" {
+			it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
+			items[i] = it
+			continue
+		}
+		it.Text, it.FS = "", 0
+		if !boardStored(it.Path) {
 			return "", errBoardBad
 		}
 		if !slices.Contains(use, it.Path) {

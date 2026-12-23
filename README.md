@@ -85,9 +85,10 @@ Gradients, palettes and everything you need to pick and check a color.
 
 An endless canvas where you gather references, screenshots and ideas in one place.
 
-- Drop pictures or a whole folder from Explorer, and they line up in even rows.
-- Zoom with the wheel, move around with Space or the middle button.
-- Select with a click or a frame, move, delete, undo and redo.
+- Drop pictures and whole folders from Explorer, or a picture straight from the browser, and paste screenshots or text with Ctrl+V.
+- Snapping like in Figma: items stick to their neighbours' edges, centres and even gaps. "Tidy up" lines everything up in even rows.
+- Resize by the corners, layer order, duplicates, undo and redo. Double-click to view a picture large.
+- Copy items from board to board in full quality, even if the first board has already been deleted.
 - Hundreds of large photos stay smooth: up close the original loads, and on slower PCs the board lowers its detail while moving.
 - A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague and delete the originals.
 - All boards are shown as tiles with previews, one click apart. After a crash, unsaved changes can be restored.

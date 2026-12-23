@@ -208,16 +208,10 @@ func boardRestore() (k boardKeep, lost int, ok bool) {
 	if err != nil {
 		return k, 0, false
 	}
-	if k.Path != "" && slices.ContainsFunc(k.Doc.Items, func(it boardItem) bool { return !fileExists(it.Path) }) {
+	if k.Path != "" && slices.ContainsFunc(k.Doc.Items, func(it boardItem) bool { return it.Kind == "img" && !fileExists(it.Path) }) {
 		readBoard(k.Path)
 	}
-	lost = boardClean(&k.Doc, func(it boardItem) (string, error) {
-		if !boardStored(it.Path) {
-			return "", errBoardBad
-		}
-		boardTouch(it.Path)
-		return it.Path, nil
-	})
+	lost = boardClean(&k.Doc, boardOwnPic)
 	return k, lost, true
 }
 
@@ -231,6 +225,7 @@ func (s *Server) boardFileRoutes(mux *http.ServeMux) {
 	}
 	fail := func(text string) any { return map[string]any{"error": text} }
 	none := map[string]any{}
+	boardClipRoutes(post, fail)
 
 	post("board-list", func(func(any) bool) any {
 		dir := s.boardFolder()

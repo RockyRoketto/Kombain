@@ -66,6 +66,7 @@ var (
 	procCloseClipboard   = windows.NewLazySystemDLL("user32.dll").NewProc("CloseClipboard")
 	procEmptyClipboard   = windows.NewLazySystemDLL("user32.dll").NewProc("EmptyClipboard")
 	procSetClipboardData = windows.NewLazySystemDLL("user32.dll").NewProc("SetClipboardData")
+	procClipSeq          = windows.NewLazySystemDLL("user32.dll").NewProc("GetClipboardSequenceNumber")
 	procRegisterClipFmt  = windows.NewLazySystemDLL("user32.dll").NewProc("RegisterClipboardFormatW")
 	procGlobalAlloc      = windows.NewLazySystemDLL("kernel32.dll").NewProc("GlobalAlloc")
 	procGlobalLock       = windows.NewLazySystemDLL("kernel32.dll").NewProc("GlobalLock")
@@ -148,6 +149,12 @@ func copyText(text string) error {
 		return errors.New(tr("err.clipboard"))
 	}
 	return nil
+}
+
+// clipSeq: номер содержимого буфера обмена, растёт при каждом копировании в любой программе
+func clipSeq() uint32 {
+	n, _, _ := procClipSeq.Call()
+	return uint32(n)
 }
 
 // documentsDir: «Документы» пользователя, даже если папку перенесли на другой диск или в OneDrive

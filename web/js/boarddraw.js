@@ -18,6 +18,7 @@ const bdv = {
   pics: new Map(), bytes: 0, limit: 250 << 20, busy: 0, ready: [],
   wk: null, wbusy: false, inbox: [], tileWait: false,
   col: {}, dots: null,
+  guides: null,                        // что показывает магнит (boardsnap.js)
 };
 const bdRank = l => l || 1e9;
 const bdSize = b => b.width * b.height * 4;
@@ -36,9 +37,9 @@ function bdPicDrop(c, keepSmall) {
   for (const [k, m] of c.tl) bdFree(c.tl, k, m.b);
 }
 function bdPicsSync() {
-  const on = new Set(bd.items.map(p => p.path));
+  const imgs = bd.items.filter(bdIsImg), on = new Set(imgs.map(p => p.path));
   for (const [path, c] of bdv.pics) if (!on.has(path)) { bdPicDrop(c); bdv.pics.delete(path); }
-  for (const p of bd.items) bdPic(p);
+  for (const p of imgs) bdPic(p);
 }
 const bdVis = p => p.x + p.w > bdv.x && p.y + p.h > bdv.y && p.x < bdv.x + bdv.W / bdv.z && p.y < bdv.y + bdv.H / bdv.z;
 // какая копия нужна предмету при этом масштабе; 0 — оригинал
@@ -135,7 +136,7 @@ function bdPump() {
   // что нужно видимым: копия и плитки
   const need = new Map();
   for (const p of bd.items) {
-    if (!bdVis(p)) continue;
+    if (!bdIsImg(p) || !bdVis(p)) continue;
     const c = bdPic(p), w = bdWant(p), far = Math.hypot(p.x + p.w / 2 - mx, p.y + p.h / 2 - my);
     let n = need.get(c);
     if (!n) need.set(c, n = {l: 0, tiles: new Map(), far});
@@ -217,7 +218,7 @@ function bdSoftCheck() {
 // ----- кадр -----
 function bdTheme() {
   const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue(k).trim();
-  bdv.col = {bg: v('--bg'), dot: v('--bd-dot'), wait: v('--s3'), bad: v('--dim'), sel: v('--accs')};
+  bdv.col = {bg: v('--bg'), dot: v('--bd-dot'), wait: v('--s3'), bad: v('--dim'), sel: v('--accs'), tx: v('--tx'), guide: v('--bd-guide')};
   const c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = c.height = 48;
   g.fillStyle = bdv.col.bg; g.fillRect(0, 0, 48, 48);
@@ -230,6 +231,46 @@ function bdDrawTiles(c, p) {
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);   // края плиток по целым точкам: без швов
   for (const m of c.tl.values()) { const x = X(m.x), y = Y(m.y); cx.drawImage(m.b, x, y, X(m.x + m.b.width) - x, Y(m.y + m.b.height) - y); }
   cx.restore();
+}
+// ----- текст: переносы считаются при шрифте 100, поэтому строки одни и те же при любом масштабе и размере -----
+const BD_LH = 1.35, BD_FONT = '"Segoe UI", sans-serif';   // BD_LH — высота строки в шрифтах
+const bdTx = {g: new OffscreenCanvas(1, 1).getContext('2d'), lines: new Map()};
+const bdTextW = s => { bdTx.g.font = '100px ' + BD_FONT; return bdTx.g.measureText(s).width; };
+const bdTextWide = p => Math.max(...p.text.split('\n').map(bdTextW)) * p.fs / 100;
+function bdLines(p) {
+  const wide = Math.round(p.w / p.fs * 100);
+  let m = bdTx.lines.get(p.text);
+  if (!m) { if (bdTx.lines.size > 500) bdTx.lines.clear(); bdTx.lines.set(p.text, m = new Map()); }
+  let out = m.get(wide);
+  if (out) return out;
+  m.set(wide, out = []);
+  const fits = s => bdTextW(s.trimEnd()) <= wide + 2;
+  for (const par of p.text.split('\n')) {
+    let line = '';
+    for (const word of par.split(/(?<=\s)(?=\S)/)) {
+      if (fits(line + word)) { line += word; continue; }
+      if (line.trim()) out.push(line.trimEnd());
+      line = word;
+      while (!fits(line) && line.length > 1) {   // длинная ссылка: режем по буквам
+        let n = line.length;
+        while (n > 1 && !fits(line.slice(0, n))) n = Math.max(1, Math.min(n - 1, Math.floor(n * wide / bdTextW(line.slice(0, n)))));
+        if (/[\ud800-\udbff]/.test(line[n - 1])) n++;
+        out.push(line.slice(0, n)); line = line.slice(n);
+      }
+    }
+    out.push(line.trimEnd());
+  }
+  return out;
+}
+// k — точек экрана в единице поля
+function bdDrawText(g, p, k) {
+  g.save();
+  g.translate(p.x, p.y); g.scale(p.fs / 20, p.fs / 20);
+  g.fillStyle = bdv.col.tx; g.font = '20px ' + BD_FONT;
+  const tiny = p.fs * k < 3.5;   // не прочитать: вместо букв полоски
+  if (tiny) g.globalAlpha = .4;
+  bdLines(p).forEach((s, i) => { if (tiny) g.fillRect(0, i * 20 * BD_LH + 9, Math.min(p.w * 20 / p.fs, s.length * 10), 9); else g.fillText(s, 0, i * 20 * BD_LH + 20); });
+  g.restore();
 }
 function bdDraw() {
   const cx = bdv.cx, k = bdv.z * bdv.D, col = bdv.col;
@@ -246,6 +287,7 @@ function bdDraw() {
   cx.imageSmoothingQuality = bdv.res < 1 ? 'low' : 'medium';
   for (const p of bd.items) {
     if (!bdVis(p)) continue;
+    if (!bdIsImg(p)) { bdDrawText(cx, p, k); continue; }
     const c = bdPic(p), w = bdWant(p), b = bdBest(c, w);
     c.used = bdv.frame;
     const tiles = !w && c.tl.size > 0;
@@ -259,6 +301,14 @@ function bdDraw() {
   }
   cx.strokeStyle = col.sel; cx.lineWidth = 2 / bdv.z;
   for (const p of bd.items) if (bd.sel.has(p.id) && bdVis(p)) cx.strokeRect(p.x - 1 / bdv.z, p.y - 1 / bdv.z, p.w + 2 / bdv.z, p.h + 2 / bdv.z);
+  const g = bdGrips();
+  if (g) {   // общая рамка и углы, за которые меняют размер
+    if (bd.sel.size > 1) { cx.lineWidth = 1 / bdv.z; cx.strokeRect(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0); }
+    const s = Math.min(4.5 / bdv.z, Math.max(2.5 / bdv.z, Math.min(g.x1 - g.x0, g.y1 - g.y0) / 6));   // у низкой строки углы меньше, чтобы не закрыть текст
+    cx.lineWidth = 1.5 / bdv.z; cx.fillStyle = '#fff';
+    for (const [x, y] of bdCorners(g)) { cx.beginPath(); cx.roundRect(x - s, y - s, s * 2, s * 2, 2 / bdv.z); cx.fill(); cx.stroke(); }
+  }
+  if (bdv.guides) bdDrawGuides(bdv.guides);
   bdSizeTag();
 }
 function bdPaint() { bdv.dirty = true; bdWake(); }
@@ -286,13 +336,23 @@ function bdZoomTo(z, px = bdv.W / 2, py = bdv.H / 2) {
   bdv.x = x - px / bdv.z; bdv.y = y - py / bdv.z;
   bdTouch();
 }
-function bdFit(list = bd.items) {
+// max — крупнее не показывать
+function bdFit(list = bd.items, max = 1) {
   if (!list.length) { bdv.z = 1; bdv.x = bdv.y = 0; bdTouch(); return; }
   const b = bdBox(list), top = 70, bot = 90, side = 40;   // место под панели
-  const z = Math.min(1, (bdv.W - side * 2) / (b.x1 - b.x0), (bdv.H - top - bot) / (b.y1 - b.y0));
+  const z = Math.min(max, (bdv.W - side * 2) / (b.x1 - b.x0), (bdv.H - top - bot) / (b.y1 - b.y0));
   bdv.z = Math.min(BD_ZMAX, Math.max(BD_ZMIN, z));
   bdv.x = (b.x0 + b.x1) / 2 - bdv.W / 2 / bdv.z;
   bdv.y = (b.y0 + b.y1) / 2 - (top + (bdv.H - top - bot) / 2) / bdv.z;
+  bdTouch();
+}
+// показать предметы, если они не видны целиком: по возможности только сдвинуть поле
+function bdReveal(list) {
+  const b = bdBox(list), z = bdv.z, W = bdv.W / z, H = bdv.H / z, top = 70 / z, bot = 90 / z, side = 40 / z;
+  if (b.x0 >= bdv.x && b.y0 >= bdv.y && b.x1 <= bdv.x + W && b.y1 <= bdv.y + H) return;
+  if (b.x1 - b.x0 > W - side * 2 || b.y1 - b.y0 > H - top - bot) { bdFit(list); return; }
+  bdv.x = Math.min(b.x0 - side, Math.max(b.x1 + side - W, bdv.x));
+  bdv.y = Math.min(b.y0 - top, Math.max(b.y1 + bot - H, bdv.y));
   bdTouch();
 }
 // другая доска: из памяти уходит всё, вместе с worker, где мог остаться целый оригинал

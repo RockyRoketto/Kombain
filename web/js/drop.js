@@ -64,7 +64,8 @@ window.addEventListener('drop', e => {
   }
   if (tab === 'board') {   // на доску: куда бросили, туда и лягут; пути даёт программа, в браузере файлы копируются
     const at = bdDropAt(e);
-    if (NATIVE_DROP) { try { window.chrome.webview.postMessageWithAdditionalObjects('konv:drop', e.dataTransfer.files); dropAim = at; return; } catch (err) {} }
+    const web = [...e.dataTransfer.types].some(k => k === 'text/html' || k === 'text/uri-list');   // картинка из браузера: файла на диске у неё нет
+    if (NATIVE_DROP && !web) { try { window.chrome.webview.postMessageWithAdditionalObjects('konv:drop', e.dataTransfer.files); dropAim = at; return; } catch (err) {} }
     bdDropFiles(dropEntries(e), at);
     return;
   }

@@ -33,13 +33,13 @@ function bdPlan(ms = Math.max(2000, bdf.last + bdf.bytes / 5000 - Date.now())) {
   if (!bdf.timer) bdf.timer = setTimeout(() => {
     bdf.timer = 0;
     if (!bdUnsaved()) return;
-    const small = tab === 'board' && Date.now() - bdf.since < 60000 && bd.items.some(p => !bdSmall(p) && !bdPic(p).bad.has(BD_LV[0]));
+    const small = tab === 'board' && Date.now() - bdf.since < 60000 && bd.items.some(p => bdIsImg(p) && !bdSmall(p) && !bdPic(p).bad.has(BD_LV[0]));
     if (bd.act || small) bdPlan(700);   // мышь ещё тянет; для миниатюры ждём мелкие копии
     else bdSave();
   }, ms);
 }
 const bdDoc = () => ({
-  items: bd.items.map(({id, kind, path, x, y, w, h}) => ({id, kind, path, x, y, w, h})),
+  items: bd.items.map(({id, kind, path, x, y, w, h, text, fs}) => ({id, kind, path, x, y, w, h, text, fs})),
   view: {x: bdv.x + bdv.W / 2 / bdv.z, y: bdv.y + bdv.H / 2 / bdv.z, z: bdv.z},
 });
 async function bdKeepNow() {
@@ -58,6 +58,7 @@ function bdThumb() {
   g.translate(W / 2 - (b.x0 + b.x1) / 2 * k, H / 2 - (b.y0 + b.y1) / 2 * k); g.scale(k, k);
   g.imageSmoothingQuality = 'medium';
   for (const p of bd.items) {
+    if (!bdIsImg(p)) { bdDrawText(g, p, k); continue; }
     const m = bdSmall(p);
     if (m) g.drawImage(m, p.x, p.y, p.w, p.h);
     else { bdf.grey = true; g.fillStyle = '#7778'; g.fillRect(p.x, p.y, p.w, p.h); }

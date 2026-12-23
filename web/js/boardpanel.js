@@ -7,12 +7,13 @@ function bdPanels() {
   $('bdUndo').disabled = !bd.undo.length;
   $('bdRedo').disabled = !bd.redo.length;
   $('bdFit').disabled = none;
+  $('bdTidy').disabled = bdTidyList().length < 2;
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
 }
 function bdZoomText() { $('bdPct').textContent = Math.round(bdv.z * 100) + '%'; }
 // размер файла под единственной выбранной картинкой
 function bdSizeTag() {
-  const p = bd.sel.size === 1 && bd.act?.k !== 'band' ? bd.items.find(q => bd.sel.has(q.id)) : null, el = $('bdSz');
+  const p = bd.sel.size === 1 && !bdv.guides && bd.act?.k !== 'band' ? bd.items.find(q => bd.sel.has(q.id) && bdIsImg(q)) : null, el = $('bdSz');
   el.classList.toggle('hide', !p);
   if (!p) return;
   const s = p.pw + ' × ' + p.ph;
@@ -35,13 +36,14 @@ async function bdAddPaths(paths, at) {
   if (r.error || !r.pics) { say('err', t('bd.noImgTitle'), r.error || ''); return; }
   if (gen !== bdf.gen) return;   // пока картинки копировались, открыли другую доску
   if (r.bad.length) say('warn', t('bd.badTitle'), nameList(r.bad, n => n).join(', '));
-  if (!r.pics.length) return;
+  if (!r.pics.length || !bdRoom(r.pics.length)) return;
   bdActCancel();
   const was = bd.items.length, [x, y] = bdWorld(at ? at.px : bdv.W / 2, at ? at.py : bdv.H / 2);
   const list = bdPlace(r.pics, x, y, !at);
   const b = bdBox(list), [x1, y1] = bdWorld(bdv.W, bdv.H);
   if (!was) bdFit();
-  else if (b.x0 < bdv.x || b.y0 < bdv.y || b.x1 > x1 || b.y1 > y1) bdFit(at ? bd.items : list);   // новые не видны целиком
+  else if (!at) bdReveal(list);
+  else if (b.x0 < bdv.x || b.y0 < bdv.y || b.x1 > x1 || b.y1 > y1) bdFit();   // новые не видны целиком
 }
 const bdPick = () => dialog(async () => {
   const r = await api('pick-images');
@@ -50,9 +52,19 @@ const bdPick = () => dialog(async () => {
 });
 // из Проводника (drop.js): окно программы даёт пути, браузер — только сами файлы, их кладём во временную папку
 const bdDropAt = e => { const [px, py] = bdXY(e); return {board: true, px, py}; };
+// из браузера может прийти AVIF или картинка без расширения: такую страница сама переводит в PNG
+async function bdAsPic(f) {
+  if (BD_IMG.test(f.name) || !/^image\//.test(f.type)) return f;
+  try {
+    const m = await createImageBitmap(f), c = new OffscreenCanvas(m.width, m.height);
+    c.getContext('2d').drawImage(m, 0, 0); m.close();
+    return new File([await c.convertToBlob({type: 'image/png'})], f.name.replace(/\.\w+$/, '') + '.png');
+  } catch (er) { return f; }
+}
 async function bdDropFiles(entries, at) {
   const paths = [];
-  for (const f of await collect(entries)) {
+  for (const raw of await collect(entries)) {
+    const f = await bdAsPic(raw);
     if (!BD_IMG.test(f.name)) continue;
     try {
       const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), {method: 'POST', headers: {'X-Token': TOKEN}, body: f}), j = await r.json();
@@ -60,6 +72,7 @@ async function bdDropFiles(entries, at) {
     } catch (er) { say('err', t('bd.badTitle'), f.name); }
   }
   await bdAddPaths(paths, at);
+  if (paths.length) api('discard', {paths});   // на доске уже своя копия
 }
 
 let bdInited = false;
@@ -81,6 +94,7 @@ $('bdTools').addEventListener('click', e => { const b = e.target.closest('[data-
 $('bdImg').onclick = $('bdPick').onclick = () => bdPick();
 $('bdUndo').onclick = bdUndo;
 $('bdRedo').onclick = bdRedo;
+$('bdTidy').onclick = bdTidy;
 $('bdFit').onclick = () => bdFit();
 $('bdPct').onclick = () => bdZoomTo(1);
 $('bdOut').onclick = () => bdZoomTo(bdv.z / 1.25);

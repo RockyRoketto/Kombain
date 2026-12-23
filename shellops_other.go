@@ -18,6 +18,7 @@ func revealFile(path string) {}
 
 func copyImage(pngData []byte, dib []byte) error { return errT("dlg.onlyWindows") }
 func copyText(text string) error                 { return errT("dlg.onlyWindows") }
+func clipSeq() uint32                            { return 0 }
 
 func documentsDir() string {
 	home, _ := os.UserHomeDir()

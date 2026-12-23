@@ -43,6 +43,9 @@ const TOURS = {
   board: [
     {id: 'bd.add', sel: '#bdImg', kind: 'new'},
     {id: 'bd.name', sel: '#bdName', kind: 'new'},
+    {id: 'bd.copy', sel: '#bdName', kind: 'base'},
+    {id: 'bd.tidy', sel: '#bdTidy', kind: 'new'},
+    {id: 'bd.magnet', sel: '#bdCanvas', kind: 'base'},
     {id: 'bd.tools', sel: '#bdTools', kind: 'base'},
     {id: 'bd.zoom', sel: '#bdZoom', kind: 'base'},
     {id: 'bd.undo', sel: ['#bdUndo', '#bdRedo'], kind: 'base'},
@@ -468,12 +471,13 @@ const TIPS = [
   {id: 'mt.split', tab: 'mont', sel: '#mtVSplit'},
   {id: 'cl.mesh', tab: 'color', sel: '#meshMap'},
   {id: 'cl.undo', tab: 'color', sel: '#clLib'},
+  {id: 'bd.more', tab: 'board', sel: '#bdTools'},
   {id: 'gn.paste', tab: 'gen', sel: '#gnRefsSec'},
   {id: 'gn.split', tab: 'gen', sel: '#gnVSplit'},
   {id: 'bm.zoom', tab: 'util', sel: '#bmZoomL'},
   {id: 'pdf.lens', tab: 'util', sel: '#pdfPvLensB'},
 ];
-const TIP_TABS = ['mont', 'color', 'gen', 'util'];
+const TIP_TABS = ['mont', 'color', 'board', 'gen', 'util'];
 const tipKey = id => 'tip.' + id;   // тексты tip.<id> проверяет TestTourTips
 const nb = {show: new Set(), layer: null, badges: new Map(), tip: null, tipId: '', tipTab: null, tipWait: 0, hover: null, hoverT: 0, raf: 0};
 // вкладка шапки, на которой живёт тур
