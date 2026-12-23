@@ -341,12 +341,11 @@ func bgWorkerMain(args []string) {
 }
 
 func bgFile(in, out string, infer func([]float32, []int64) ([]float32, []int64, error)) error {
-	f, err := os.Open(in)
+	data, err := os.ReadFile(in)
 	if err != nil {
 		return err
 	}
-	im, _, err := image.Decode(f)
-	f.Close()
+	im, err := decodeOriented(data)
 	if err != nil {
 		return err
 	}
@@ -640,6 +639,7 @@ func genDeriveAs(src, name string, data []byte, mod func(*GenMeta)) (string, err
 func (s *Server) bgRoutes(mux *http.ServeMux) {
 	// «Убрать фон» у картинки галереи: новая картинка с прозрачностью ложится рядом
 	mux.HandleFunc("/api/gen-bg", s.api(func(w http.ResponseWriter, r *http.Request) {
+		defer s.work()()
 		var body struct {
 			Path string `json:"path"`
 		}
@@ -693,6 +693,7 @@ func bgFileOK(p string) bool {
 func (s *Server) bgFileRoutes(mux *http.ServeMux) {
 	// «Убрать фон» в «Утилитах»: любая картинка с диска, результат — PNG рядом с оригиналом
 	mux.HandleFunc("/api/bg-file", s.api(func(w http.ResponseWriter, r *http.Request) {
+		defer s.work()()
 		var body struct {
 			Path   string `json:"path"`
 			OutDir string `json:"outDir"`

@@ -377,8 +377,13 @@ func runUninstall() {
 	} else {
 		ln.Close()
 	}
-	if msgBox(tr("inst.uninstallAsk", tr("app.name")),
-		mbYesNo|mbIconQuestion|mbDefButton2) != idYes {
+	// выбор папки ИИ записан в dataDir, поэтому читаем его до удаления
+	ai, gallery := aiRoot(), genGalleryRoot()
+	ask := tr("inst.uninstallAsk", tr("app.name"))
+	if !pathWithin(ai, dataDir()) && dirExists(ai) {
+		ask += "\n\n" + tr("inst.uninstallAiKept", ai)
+	}
+	if msgBox(ask, mbYesNo|mbIconQuestion|mbDefButton2) != idYes {
 		return
 	}
 
@@ -391,16 +396,20 @@ func runUninstall() {
 	}
 	registry.DeleteKey(registry.CURRENT_USER, uninstallKey)
 	deleteProjectType(classesKey)
-	os.RemoveAll(dataDir()) // ffmpeg, настройки, данные окна
-
 	dir := installDir()
-	inside := strings.HasPrefix(strings.ToLower(selfExe()), strings.ToLower(dir+string(os.PathSeparator)))
-	if !inside {
-		os.RemoveAll(dir)
+	kept := uninstallFiles(dataDir(), dir, gallery) // запущенный exe Windows стереть не даст
+	done := tr("inst.uninstallDone")
+	if kept != "" {
+		done += "\n\n" + tr("inst.uninstallPics", kept)
 	}
-	msgBox(tr("inst.uninstallDone"), mbOK|mbIconInfo)
-	if !inside {
+	msgBox(done, mbOK|mbIconInfo)
+	if !pathWithin(selfExe(), dir) {
 		return
+	}
+	// галерею, выбранную внутри папки программы, rmdir /s задеть не должен: тогда только exe и пустую папку
+	remove := `rmdir /s /q "` + dir + `"`
+	if kept != "" && pathWithin(kept, dir) {
+		remove = `del /q "` + selfExe() + `" & rmdir "` + dir + `"`
 	}
 	// сам себя exe удалить не может: просим cmd подождать пару секунд и стереть папку
 	cmd := exec.Command("cmd.exe")
@@ -408,7 +417,7 @@ func runUninstall() {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: createNoWindow,
-		CmdLine:       `cmd.exe /d /c ping 127.0.0.1 -n 3 >nul & rmdir /s /q "` + dir + `"`,
+		CmdLine:       `cmd.exe /d /c ping 127.0.0.1 -n 3 >nul & ` + remove,
 	}
 	cmd.Start()
 }

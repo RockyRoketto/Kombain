@@ -20,6 +20,11 @@ func testJPEG(t *testing.T, path string, w, h, orient int) {
 	for i := range img.Pix {
 		img.Pix[i] = byte(i * 7)
 	}
+	writeOrientedJPEG(t, path, img, orient)
+}
+
+// writeOrientedJPEG: то же для готовой картинки
+func writeOrientedJPEG(t *testing.T, path string, img image.Image, orient int) {
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 80}); err != nil {
 		t.Fatal(err)

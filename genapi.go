@@ -14,12 +14,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 var (
 	genOnce   sync.Once
 	genQ      *genQueue
+	genLive   atomic.Pointer[genQueue] // та же очередь для тех, кто не должен её создавать (busy)
 	genEng    *sdServer
 	genCancel context.CancelFunc
 )
@@ -36,6 +38,7 @@ func genQueueGet() *genQueue {
 		genQ = newGenQueue(genEng, resolve, genSaveFor(genSave(aiGalleryDir), qrTmpSave), aiGPU)
 		ctx, cancel := context.WithCancel(context.Background())
 		genCancel = cancel
+		genLive.Store(genQ)
 		go genQ.Run(ctx)
 	})
 	return genQ

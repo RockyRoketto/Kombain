@@ -146,6 +146,13 @@ func (q *genQueue) Cancel(id int) {
 	}
 }
 
+// busy: есть задача, которая ждёт или рисуется
+func (q *genQueue) busy() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return slices.ContainsFunc(q.tasks, func(t *GenTask) bool { return !t.finished() })
+}
+
 // Clear убирает из списка законченные задачи
 func (q *genQueue) Clear() {
 	q.mu.Lock()

@@ -154,7 +154,7 @@ func upImage(ctx context.Context, data []byte, f int, style string) ([]byte, err
 	if f != 2 && f != 4 {
 		return nil, fmt.Errorf("factor %d", f)
 	}
-	im, _, err := image.Decode(bytes.NewReader(data))
+	im, err := decodeOriented(data)
 	if err != nil {
 		return nil, errT("err.noFile")
 	}
@@ -274,6 +274,7 @@ func (s *Server) upRoutes(mux *http.ServeMux) {
 	// «Увеличить» в «Утилитах»: любая картинка с диска, результат — PNG рядом с оригиналом.
 	// Обрыв запроса («Стоп») останавливает sd-cli.
 	mux.HandleFunc("/api/up-file", s.api(func(w http.ResponseWriter, r *http.Request) {
+		defer s.work()()
 		var body struct {
 			Path   string `json:"path"`
 			Factor int    `json:"factor"`
@@ -311,6 +312,7 @@ func (s *Server) upRoutes(mux *http.ServeMux) {
 
 	// «Увеличить ×2 / ×4» у картинки галереи
 	mux.HandleFunc("/api/gen-up", s.api(func(w http.ResponseWriter, r *http.Request) {
+		defer s.work()()
 		var body struct {
 			Path   string `json:"path"`
 			Factor int    `json:"factor"`

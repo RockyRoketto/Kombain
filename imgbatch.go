@@ -211,6 +211,7 @@ func runImgFile(ctx context.Context, ffm, in string, o imgOpts) (string, error) 
 
 func (s *Server) imgBatchRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/img-file", s.api(func(w http.ResponseWriter, r *http.Request) {
+		defer s.work()()
 		var body struct {
 			Path string  `json:"path"`
 			Opts imgOpts `json:"opts"`

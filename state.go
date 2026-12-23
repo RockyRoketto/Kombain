@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -54,6 +55,8 @@ type Server struct {
 	// номер пачки: страница узнаёт о конце пачки по нему, даже если вся пачка уложилась между двумя опросами
 	batchSeq int
 	cancel   context.CancelFunc
+
+	jobs atomic.Int32 // задачи вне пачки, пока идут (busy.go)
 
 	ownsDrop bool // папка drop наша: занят постоянный порт, другого живого экземпляра нет
 

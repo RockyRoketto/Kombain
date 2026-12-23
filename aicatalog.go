@@ -347,18 +347,25 @@ func aiPlan(c Catalog, in Installed, id string) ([]CatModel, error) {
 	return out, add(id)
 }
 
-// aiPlanSize: сколько придётся скачать. Файл, который уже лежит у другой модели, второй раз не качается.
-func aiPlanSize(plan []CatModel, in Installed) int64 {
-	var total int64
-	seen := map[string]bool{}
+// aiPlanFiles: файлы плана, которых нет ни у одной установленной модели, каждый по разу (ключ — путь в models)
+func aiPlanFiles(plan []CatModel, in Installed) map[string]CatFile {
+	out := map[string]CatFile{}
 	for _, m := range plan {
 		for _, f := range m.Files {
-			p := f.Cat + "/" + f.Name
-			if !seen[p] && in.usedBy(p, "") == 0 {
-				total += f.Size
+			if p := f.Cat + "/" + f.diskName(); in.usedBy(p, "") == 0 {
+				out[p] = f
 			}
-			seen[p] = true
 		}
+	}
+	return out
+}
+
+// aiPlanSize: объём файлов, которые ставит план. Общий с уже установленной моделью в него не входит; уже лежащий
+// на диске после оборванной установки входит и засчитывается в прогресс как скачанный.
+func aiPlanSize(plan []CatModel, in Installed) int64 {
+	var total int64
+	for _, f := range aiPlanFiles(plan, in) {
+		total += f.Size
 	}
 	return total
 }
@@ -371,18 +378,19 @@ func aiPartLeft(f CatFile, dst string) int64 {
 	return 0
 }
 
-// aiPlanNeed: сколько места на диске ещё понадобится под модели плана: размер минус уже докачанное
+// aiPlanNeed: сколько места на диске ещё понадобится под модели плана: размер минус уже скачанное и докачанное.
+// Спрашивается раз в секунду, поэтому готовый файл узнаётся по размеру, без суммы.
 func aiPlanNeed(plan []CatModel, in Installed) int64 {
 	var total int64
-	seen := map[string]bool{}
-	for _, m := range plan {
-		for _, f := range m.Files {
-			p := f.Cat + "/" + f.Name
-			if !seen[p] && in.usedBy(p, "") == 0 {
-				total += f.Size - aiPartLeft(f, filepath.Join(aiModelsDir(), filepath.FromSlash(p)))
-			}
-			seen[p] = true
+	for p, f := range aiPlanFiles(plan, in) {
+		if f.Convert != "" && fileExists(filepath.Join(aiModelsDir(), filepath.FromSlash(p))) {
+			continue
 		}
+		src := filepath.Join(aiModelsDir(), f.Cat, f.Name)
+		if st, err := os.Stat(src); err == nil && st.Size() == f.Size {
+			continue
+		}
+		total += f.Size - aiPartLeft(f, src)
 	}
 	return total
 }
@@ -409,22 +417,31 @@ func aiInstallModel(ctx context.Context, c Catalog, id string, progress func(don
 		return err
 	}
 	total := aiPlanSize(plan, in)
+	count := aiPlanFiles(plan, in) // что ещё не засчитано в done
 	var done int64
+	// fetch качает файл, если на диске ещё нет целого (прошлую установку поставили на паузу или она оборвалась)
+	fetch := func(rel string, f CatFile, dst string) error {
+		have, err := aiHaveFile(ctx, rel, f, dst)
+		if err != nil || have {
+			return err
+		}
+		base := done
+		return aiFetch(ctx, f, dst, func(d int64) { progress(base+d, total) })
+	}
 	for _, m := range plan {
 		inst := InstModel{ID: m.ID, Kind: m.Kind, Arch: m.Arch, Source: "catalog", Defaults: m.Defaults, Added: time.Now()}
 		for _, f := range m.Files {
 			rel := f.Cat + "/" + f.Name
 			dst := filepath.Join(aiModelsDir(), filepath.FromSlash(rel))
+			key := f.Cat + "/" + f.diskName()
+			got := InstFile{Path: rel, Role: f.Role, Size: f.Size, SHA256: f.SHA256}
 			if f.Convert != "" {
-				crel := f.Cat + "/" + f.diskName()
-				cdst := filepath.Join(aiModelsDir(), filepath.FromSlash(crel))
+				cdst := filepath.Join(aiModelsDir(), filepath.FromSlash(key))
 				// готовый перевод пишется атомарно, поэтому если он есть, то целый (прошлая установка оборвалась после него)
 				if !fileExists(cdst) {
-					base := done
-					if err := aiFetch(ctx, f, dst, func(d int64) { progress(base+d, total) }); err != nil {
+					if err := fetch(rel, f, dst); err != nil {
 						return err
 					}
-					done += f.Size
 					if err := aiConvert(dst, cdst, f.Convert); err != nil {
 						return err
 					}
@@ -434,17 +451,16 @@ func aiInstallModel(ctx context.Context, c Catalog, id string, progress func(don
 				if err != nil {
 					return err
 				}
-				inst.Files = append(inst.Files, InstFile{Path: crel, Role: f.Role, Size: st.Size()})
-				continue
+				got = InstFile{Path: key, Role: f.Role, Size: st.Size()}
+			} else if err := fetch(rel, f, dst); err != nil {
+				return err
 			}
-			if !aiHaveFile(rel, f, dst) {
-				base := done
-				if err := aiFetch(ctx, f, dst, func(d int64) { progress(base+d, total) }); err != nil {
-					return err
-				}
-				done += f.Size
+			if c, ok := count[key]; ok {
+				delete(count, key)
+				done += c.Size
+				progress(done, total)
 			}
-			inst.Files = append(inst.Files, InstFile{Path: rel, Role: f.Role, Size: f.Size, SHA256: f.SHA256})
+			inst.Files = append(inst.Files, got)
 		}
 		// модель записывается целиком, когда все её файлы на месте: недокачанная не считается установленной
 		if err := aiUpdateInstalled(func(in *Installed) error {
@@ -476,21 +492,51 @@ func aiConvert(src, dst, how string) error {
 	return writeFileAtomic(dst, out)
 }
 
-// aiHaveFile: файл уже скачан для другой модели с той же суммой и размер на диске совпадает
-func aiHaveFile(rel string, f CatFile, dst string) bool {
+// aiHaveFile: на диске уже лежит целый файл f. Записанному у установленной модели верим, остальное сверяем по сумме
+// (гигабайты, поэтому только при установке и с отменой через ctx). Испорченный ничей файл убирается сразу.
+func aiHaveFile(ctx context.Context, rel string, f CatFile, dst string) (bool, error) {
 	st, err := os.Stat(dst)
 	if err != nil || st.Size() != f.Size {
-		return false
+		return false, nil
 	}
 	in := aiLoadInstalled()
 	for _, m := range in.Models {
 		for _, x := range m.Files {
 			if x.Path == rel && x.SHA256 == f.SHA256 {
-				return true
+				return true, nil
 			}
 		}
 	}
-	return false
+	file, err := os.Open(dst)
+	if err != nil {
+		return false, err
+	}
+	h := sha256.New()
+	_, err = io.CopyBuffer(h, ctxReader{ctx, file}, make([]byte, 1<<20))
+	file.Close()
+	if err != nil {
+		return false, err
+	}
+	if hex.EncodeToString(h.Sum(nil)) == f.SHA256 {
+		return true, nil
+	}
+	if in.usedBy(rel, "") == 0 {
+		os.Remove(dst)
+	}
+	return false, nil
+}
+
+// ctxReader прерывает долгое чтение по отмене
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
 }
 
 // aiRemoveModel удаляет модель и те её файлы, которые больше никому не нужны

@@ -58,7 +58,7 @@ func genRefPath(id string) string {
 
 // genRefSave: картинка любого обычного формата → PNG в папке референсов (длинная сторона не больше genRefSide)
 func genRefSave(b []byte) (string, int, int, error) {
-	img, _, err := image.Decode(bytes.NewReader(b))
+	img, err := decodeOriented(b)
 	if err != nil {
 		return "", 0, 0, errT("gn.ref.bad")
 	}
@@ -67,6 +67,10 @@ func genRefSave(b []byte) (string, int, int, error) {
 	}
 	img = genRefFit(img, genRefSide)
 	sum := sha256.Sum256(b)
+	// у повёрнутых по EXIF свой id: PNG, сохранённый раньше боком, не подставится (его уберёт genRefPrune)
+	if o := jpegOrientation(b); o != 1 {
+		sum = sha256.Sum256(append(sum[:], byte(o)))
+	}
 	id := hex.EncodeToString(sum[:8])
 	p := genRefPath(id)
 	if !fileExists(p) {

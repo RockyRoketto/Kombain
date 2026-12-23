@@ -192,6 +192,9 @@
 | `whatsnew.go` | окно «Что нового»: `changelogSince` (разбор вшитых `CHANGELOG.md` и `CHANGELOG.en.md`), `whatsNewSince`, `initNews`, `newsSeen` |
 | `tours.go` | обучающие туры: учёт показанных шагов `TourState` в настройках (`Settings.Tours`), `initTours` (новая установка — `Fresh`), слияние с другой копией `mergeTours`, маршрут `/api/tours`; счётчик запусков бейджа «Новое» на id шага `Beacons` (раз за запуск, `beaconRun`; `TestToursBeaconLaunches`) |
 | `install_windows.go` | `doInstall`, `createShortcut`, `addSendTo`, `writeUninstallEntry`, `replaceSelf`, `restartSelf`, `afterUpdate`, `runUninstall` |
+| `uninstall.go` | что стирать при удалении, галерея остаётся: `uninstallFiles`, `removeExcept`, `pathWithin` |
+| `busy.go` | «программа занята» (обновление и закрытие окна): `Server.busy`, `Server.work` для задач вне пачки |
+| `exiforient.go` | декодирование с EXIF-поворотом: `decodeOriented` (увеличение, «Убрать фон», референсы) |
 | `ui_windows.go` | `runUI`, `wndProc`, `activateRunning` и `receivePaths` (второй запуск), `applyWindowTheme` (заголовок и фон окна), `onWebMessage` (перетаскивание), `showDialog`, `pickFiles`, `pickFolder`, `pickSound`, `comCall` |
 | `winplace.go` | размер и положение окна между запусками: `winPlace`, `loadWinPlace`, `saveWinPlace`, `fit`; вызовы Windows: `saveWindowPlace`, `showMainWindow` в `ui_windows.go` |
 | `install_other.go`, `ui_other.go`, `hide_*.go` | заглушки не для Windows и запуск процессов без окна |

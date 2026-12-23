@@ -132,8 +132,8 @@ function appBanner(s) {
   if (notes) setNotes($('appNotes'), lang === 'en' && u.notesEn ? u.notesEn : u.notes);
 }
 $('appGo').onclick = async () => {
-  const r = await api('app-update');
-  if (r.error) say('err', t('app.updateTitle'), r.error);
+  const r = await appUpdate();
+  if (r && r.error) say('err', t('app.updateTitle'), r.error);
 };
 // закрыть можно, только пока программа спрашивает: скачивание и перезапуск идут до конца
 const appDismiss = () => { if (appMode !== 'upd' && appMode !== 'err') return; appDismissed = (snap.appUpd || {}).latest || ''; appBanner(snap); };
@@ -143,6 +143,7 @@ $('appWin').addEventListener('click', e => { if (e.target === $('appWin')) appDi
 $('appSkip').onclick = async () => { await api('app-skip'); appDismiss(); };
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  if (askDone) return; // Esc достаётся вопросу поверх окна
   if (!$('newsWin').classList.contains('hide')) { e.stopPropagation(); newsClose(); }
   else if (!$('appWin').classList.contains('hide')) { e.stopPropagation(); appDismiss(); }
 }, true);

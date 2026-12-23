@@ -226,9 +226,7 @@ func wndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	case wmClose:
 		running := false
 		if srv != nil {
-			srv.mu.Lock()
-			running = srv.running
-			srv.mu.Unlock()
+			running = srv.busy()
 			if running {
 				r, _, _ := pMessageBoxW.Call(hwnd,
 					uintptr(unsafe.Pointer(u16(tr("ui.closeAsk")))),

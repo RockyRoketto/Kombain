@@ -311,3 +311,57 @@ func TestSafetensorsGuess(t *testing.T) {
 		t.Error("junk accepted")
 	}
 }
+
+// Повторная установка после обрыва: целый файл не качается заново, испорченный того же размера — качается.
+func TestInstallModelResume(t *testing.T) {
+	aiTestEnv(t)
+	first, second := []byte("first-file"), []byte("second-file")
+	files := map[string][]byte{"/1": first}
+	ts, hits := catServer(t, files)
+	lic := CatText{RU: "да", EN: "yes"}
+	c := Catalog{Version: 1, Models: []CatModel{{ID: "a", Kind: "image", Arch: "flux", Name: lic, License: lic, Files: []CatFile{
+		{Name: "a.gguf", Cat: "diffusion_models", Role: "diffusion", URL: ts.URL + "/1", Size: int64(len(first)), SHA256: testSum(first)},
+		{Name: "v.safetensors", Cat: "vae", Role: "vae", URL: ts.URL + "/2", Size: int64(len(second)), SHA256: testSum(second)}}}}}
+	install := func() (last, total int64, err error) {
+		err = aiInstallModel(context.Background(), c, "a", func(d, tot int64) { last, total = d, tot })
+		return
+	}
+	if _, _, err := install(); err == nil {
+		t.Fatal("second file is missing on the server, want an error")
+	}
+	plan, _ := aiPlan(c, aiLoadInstalled(), "a")
+	if need := aiPlanNeed(plan, aiLoadInstalled()); need != int64(len(second)) {
+		t.Errorf("need %d, want %d", need, len(second))
+	}
+	files["/2"] = second
+	last, total, err := install()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last != total || total != int64(len(first)+len(second)) || hits.Load() != 2 {
+		t.Errorf("progress %d of %d, %d downloads", last, total, hits.Load())
+	}
+
+	// файл на месте и того же размера, но сумма не та
+	bad := filepath.Join(aiModelsDir(), "diffusion_models", "a.gguf")
+	if err := aiRemoveModel("a"); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(bad, []byte("FIRST-FILE"), 0o644)
+	if _, _, err := install(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(bad); string(b) != string(first) {
+		t.Errorf("bad file kept: %q", b)
+	}
+
+	// отмена во время сверки суммы
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	f := c.Models[0].Files[0]
+	aiRemoveModel("a")
+	os.WriteFile(bad, first, 0o644)
+	if _, err := aiHaveFile(ctx, f.Cat+"/"+f.Name, f, bad); err == nil || !fileExists(bad) {
+		t.Errorf("cancelled check: %v", err)
+	}
+}

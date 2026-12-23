@@ -249,6 +249,7 @@ func (s *Server) bmkRoutes(mux *http.ServeMux) {
 
 	// «Убрать фон» у картинки для баннеров: тело — PNG из окна, ответ — PNG с прозрачностью (на диск ничего не пишется)
 	mux.HandleFunc("/api/bmk-cut", s.api(func(w http.ResponseWriter, r *http.Request) {
+		defer s.work()()
 		fail := func(msg string, need bool) {
 			writeJSON(w, map[string]any{"error": msg, "needModel": need})
 		}

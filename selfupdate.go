@@ -193,6 +193,7 @@ func (s *Server) recheckUpdates() {
 
 // updateApp качает новый exe и ставит его на место текущего, потом перезапускает программу
 func (s *Server) updateApp() error {
+	busy := s.busy() // до s.mu: busy берёт свои замки
 	s.mu.Lock()
 	u := &s.appUpd
 	switch {
@@ -205,7 +206,7 @@ func (s *Server) updateApp() error {
 	case !u.Update || u.url == "":
 		s.mu.Unlock()
 		return errT("upd.noUpdate")
-	case s.running:
+	case busy || s.running:
 		s.mu.Unlock()
 		return errT("err.waitConvert")
 	}
@@ -215,11 +216,12 @@ func (s *Server) updateApp() error {
 
 	go func() {
 		path, err := s.fetchApp(url, size, sum)
+		// пока качалось, могли начать новую работу: перезапуск её оборвал бы
+		if err == nil && s.busy() {
+			err = errT("err.waitConvert")
+		}
 		if err == nil {
 			s.mu.Lock()
-			if s.running { // вдруг успели запустить конвертацию, пока качалось
-				err = errT("err.waitConvert")
-			}
 			// «без установки» нажимали на этой версии — не спрашиваем снова на новой
 			st := s.settings
 			if st.SetupDeclined == appVersion {
@@ -227,10 +229,8 @@ func (s *Server) updateApp() error {
 				s.settings = st
 			}
 			s.mu.Unlock()
-			if err == nil {
-				saveSettings(st)
-				err = replaceSelf(path)
-			}
+			saveSettings(st)
+			err = replaceSelf(path)
 		}
 		if err != nil {
 			os.Remove(filepath.Join(cacheDir(), "update", "Konvertor.exe"))

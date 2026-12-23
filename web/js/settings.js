@@ -309,8 +309,8 @@ function aboutRender(s) {
   $('abSince').textContent = since ? t('about.since', {date: since.toLocaleDateString(lang)}) : t('about.noStats');
 }
 $('abAppGo').onclick = async () => {
-  const r = await api('app-update');
-  if (r.error) say('err', t('app.updateTitle'), r.error);
+  const r = await appUpdate();
+  if (r && r.error) say('err', t('app.updateTitle'), r.error);
   pollSoon();
 };
 $('abFFGo').onclick = async () => {

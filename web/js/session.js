@@ -33,17 +33,28 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && askDone) { e.stopPropagation(); askDone('cancel'); }
 }, true);
 
-// Окно просит закрыться. running: про идущую конвертацию уже спросили и получили согласие.
+// Несохранённый проект монтажа перед закрытием или перезапуском. false — передумали или сохранить не вышло.
+async function mtAskSave() {
+  if (!tkDirty()) return true;
+  const a = await askBox(t('close.saveTitle'), t('close.saveText'), [
+    {id: 'cancel', text: t('close.cancel')},
+    {id: 'drop', text: t('close.drop')},
+    {id: 'save', text: t('close.save'), primary: true},
+  ]);
+  return a === 'drop' || (a === 'save' && await mtProjectSave(false));
+}
+// Обновление перезапускает программу, поэтому сначала про проект. Ответ api или null, если передумали.
+async function appUpdate() {
+  if (askDone || !await mtAskSave()) return null;
+  return api('app-update');
+}
+
+// Окно просит закрыться. running: про идущую работу уже спросили и получили согласие.
 window.__konvClose = async running => {
   api('close-ack');
   if (askDone) return;
   if (tkDirty()) {
-    const a = await askBox(t('close.saveTitle'), t('close.saveText'), [
-      {id: 'cancel', text: t('close.cancel')},
-      {id: 'drop', text: t('close.drop')},
-      {id: 'save', text: t('close.save'), primary: true},
-    ]);
-    if (a === 'cancel' || (a === 'save' && !await mtProjectSave(false))) return;
+    if (!await mtAskSave()) return;
   } else if (!running && (files.length || plFiles.length || bFiles.length)) {
     const a = await askBox(t('close.title'), t('close.text'), [
       {id: 'cancel', text: t('close.cancel')},
