@@ -19,16 +19,20 @@ const bdv = {
   wk: null, wbusy: false, inbox: [], tileWait: false,
   col: {}, dots: null,
   guides: null,                        // что показывает магнит (boardsnap.js)
+  aim: 0,                              // к чему прилипнет стрелка (boardarrow.js)
 };
 const bdRank = l => l || 1e9;
 const bdSize = b => b.width * b.height * 4;
 const bdUrl = (path, l) => location.origin + '/board-img?t=' + TOKEN + '&l=' + l + '&p=' + encodeURIComponent(path);
 
-// ----- картинки в памяти: одна на файл, сколько бы раз он ни лежал на доске -----
+// ----- картинки в памяти: одна на файл, сколько бы раз он ни лежал на доске; чёрно-белая — отдельно -----
 // im: размер копии → ImageBitmap, tl: 'x,y' → плитка, ld: что грузится, bad: что прочитать не вышло
+const bdKey = p => p.bw ? p.path + '|bw' : p.path;
+const bdTwin = c => bdv.pics.get(c.bw ? c.path : c.path + '|bw');   // та же картинка в другом цвете
 function bdPic(p) {
-  let c = bdv.pics.get(p.path);
-  if (!c) bdv.pics.set(p.path, c = {path: p.path, pw: p.pw, ph: p.ph, im: new Map(), tl: new Map(), ld: null, bad: new Set(), used: 0, alpha: false});
+  const key = bdKey(p);
+  let c = bdv.pics.get(key);
+  if (!c) bdv.pics.set(key, c = {key, path: p.path, bw: !!p.bw, pw: p.pw, ph: p.ph, im: new Map(), tl: new Map(), ld: null, bad: new Set(), used: 0, alpha: false});
   return c;
 }
 function bdFree(map, key, b) { bdv.bytes -= bdSize(b); b.close(); map.delete(key); }
@@ -37,14 +41,22 @@ function bdPicDrop(c, keepSmall) {
   for (const [k, m] of c.tl) bdFree(c.tl, k, m.b);
 }
 function bdPicsSync() {
-  const imgs = bd.items.filter(bdIsImg), on = new Set(imgs.map(p => p.path));
-  for (const [path, c] of bdv.pics) if (!on.has(path)) { bdPicDrop(c); bdv.pics.delete(path); }
+  const imgs = bd.items.filter(bdIsImg), on = new Set(imgs.map(bdKey));
   for (const p of imgs) bdPic(p);
+  for (const [key, c] of bdv.pics) {
+    if (on.has(key)) continue;
+    const q = bdTwin(c);
+    if (c.im.size && q && on.has(q.key) && !q.im.size && !q.bad.size) continue;   // включили или выключили ч/б: пока нового цвета нет, виден прежний
+    bdPicDrop(c); bdv.pics.delete(key);
+  }
 }
-const bdVis = p => p.x + p.w > bdv.x && p.y + p.h > bdv.y && p.x < bdv.x + bdv.W / bdv.z && p.y - (bdIsSec(p) ? BD_PILL.up / bdv.z : 0) < bdv.y + bdv.H / bdv.z;
+function bdVis(p) {
+  const m = bdIsArr(p) ? p.fs * 5 : 0;   // остриё шире самой линии
+  return p.x + p.w + m > bdv.x && p.y + p.h + m > bdv.y && p.x - m < bdv.x + bdv.W / bdv.z && p.y - m - (bdIsSec(p) ? BD_PILL.up / bdv.z : 0) < bdv.y + bdv.H / bdv.z;
+}
 // какая копия нужна предмету при этом масштабе; 0 — оригинал
 function bdWant(p) {
-  const px = Math.max(p.w, p.h) * bdv.z * bdv.D, full = Math.max(p.pw, p.ph);
+  const c = bdCropOf(p), px = Math.max(p.w / c[2], p.h / c[3]) * bdv.z * bdv.D, full = Math.max(p.pw, p.ph);
   for (const l of BD_LV) if (l < full && l >= px * .9) return l;
   return 0;
 }
@@ -54,11 +66,15 @@ function bdBest(c, want) {
   for (const l of c.im.keys()) { if (l >= w) { if (!up || l < up) up = l; } else if (l > dn) dn = l; }
   return c.im.get(up || dn);
 }
-// плитки оригинала, которые видны
+// плитки оригинала, которые видны. Отражённую картинку считаем как до отражения: видимый кусок зеркалим
 function bdTiles(p) {
-  const k = p.pw / p.w, out = [];
-  const x0 = Math.max(0, (bdv.x - p.x) * k), y0 = Math.max(0, (bdv.y - p.y) * k);
-  const x1 = Math.min(p.pw, (bdv.x + bdv.W / bdv.z - p.x) * k), y1 = Math.min(p.ph, (bdv.y + bdv.H / bdv.z - p.y) * k);
+  const F = bdFullOf(p), out = [];
+  const span = (from, len, at, size, flip, f, fl, px) => {   // видимое вдоль одной оси в точках оригинала
+    let a = Math.max(from, at), b = Math.min(from + len, at + size);
+    if (flip) [a, b] = [at * 2 + size - b, at * 2 + size - a];
+    return [Math.max(0, (a - f) * px / fl), Math.min(px, (b - f) * px / fl)];
+  };
+  const [x0, x1] = span(bdv.x, bdv.W / bdv.z, p.x, p.w, p.fx, F.x, F.w, p.pw), [y0, y1] = span(bdv.y, bdv.H / bdv.z, p.y, p.h, p.fy, F.y, F.h, p.ph);
   for (let y = Math.floor(y0 / BD_TS) * BD_TS; y < y1; y += BD_TS)
     for (let x = Math.floor(x0 / BD_TS) * BD_TS; x < x1; x += BD_TS) out.push([x, y, Math.min(BD_TS, p.pw - x), Math.min(BD_TS, p.ph - y)]);
   return out;
@@ -67,8 +83,9 @@ function bdTiles(p) {
 // ----- worker: раскодировать оригинал не на главном потоке и отдать только нужные плитки -----
 const BD_WORKER = `let url = '', big = null, tm;
 const drop = () => { if (big) big.close(); big = null; url = ''; };
+const gray = b => { const c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d'); g.filter = 'grayscale(1)'; g.drawImage(b, 0, 0); b.close(); return c.transferToImageBitmap(); };
 onmessage = async e => {
-  const {path, src, tiles} = e.data;
+  const {key, bw, src, tiles} = e.data;
   clearTimeout(tm);
   let bad = false;
   try {
@@ -79,10 +96,10 @@ onmessage = async e => {
       big = await createImageBitmap(await r.blob());
       url = src;
     }
-    for (const [x, y, w, h] of tiles) { const b = await createImageBitmap(big, x, y, w, h); postMessage({path, x, y, b}, [b]); }
+    for (const [x, y, w, h] of tiles) { let b = await createImageBitmap(big, x, y, w, h); if (bw) b = gray(b); postMessage({key, x, y, b}, [b]); }
   } catch (er) { bad = true; }
   tm = setTimeout(drop, 2000);   // большой оригинал не держать дольше 2 с
-  postMessage({path, done: true, bad});
+  postMessage({key, done: true, bad});
 };`;
 function bdAskTiles(c, tiles) {
   if (!bdv.wk) {
@@ -91,14 +108,14 @@ function bdAskTiles(c, tiles) {
     URL.revokeObjectURL(src);
     bdv.wk.onmessage = e => {
       const m = e.data;
-      if (m.done) { bdv.wbusy = false; bdv.busy--; if (m.bad) bdv.pics.get(m.path)?.bad.add(0); }
+      if (m.done) { bdv.wbusy = false; bdv.busy--; if (m.bad) bdv.pics.get(m.key)?.bad.add(0); }
       else if (tab !== 'board') m.b.close();
       else bdv.inbox.push(m);
       bdWake();
     };
   }
   bdv.wbusy = true; bdv.busy++;
-  bdv.wk.postMessage({path: c.path, src: bdUrl(c.path, 0), tiles});
+  bdv.wk.postMessage({key: c.key, bw: c.bw, src: bdUrl(c.path, 0), tiles});
 }
 // без видеокарты каждая перерисовка дорогая: плитки показываем пачкой, когда пришли все
 const bdSlow = () => bdv.soft || bdv.low > 0;
@@ -108,11 +125,14 @@ async function bdLoad(c, l) {
   try {
     const r = await fetch(bdUrl(c.path, l));
     if (!r.ok) throw 0;
-    const blob = await r.blob(), b = await createImageBitmap(blob);
+    const blob = await r.blob();
+    let b = await createImageBitmap(blob);
     await new Promise(ok => { bdv.ready.push([bdSize(b), ok]); bdWake(); });
-    if (bdv.pics.get(c.path) !== c || c.im.has(l) || tab !== 'board' && l !== BD_LV[0]) { b.close(); return; }   // пока грузили, картинку убрали или ушли с вкладки
+    if (bdv.pics.get(c.key) !== c || c.im.has(l) || tab !== 'board' && l !== BD_LV[0]) { b.close(); return; }   // пока грузили, картинку убрали или ушли с вкладки
+    if (c.bw) b = bdGrayOf(b);
     c.alpha = blob.type === 'image/png';
     c.im.set(l, b); bdv.bytes += bdSize(b); c.used = bdv.frame; bdv.dirty = true;
+    if (bdTwin(c)) bdPicsSync();   // прежний цвет больше не нужен
   } catch (er) {
     c.bad.add(l); bdv.dirty = true;
   } finally { bdv.busy--; c.ld = null; bdWake(); }
@@ -127,7 +147,7 @@ function bdPump() {
   const calm = performance.now() - bdv.moved > BD_SETTLE;
   const mx = bdv.x + bdv.W / 2 / bdv.z, my = bdv.y + bdv.H / 2 / bdv.z;
   for (let n = 0; n < 2 && bdv.inbox.length; n++) {
-    const m = bdv.inbox.shift(), c = bdv.pics.get(m.path), k = m.x + ',' + m.y;
+    const m = bdv.inbox.shift(), c = bdv.pics.get(m.key), k = m.x + ',' + m.y;
     if (!c || c.tl.has(k)) { m.b.close(); continue; }
     c.tl.set(k, m); bdv.bytes += bdSize(m.b);
     if (!bdSlow()) bdv.dirty = true;
@@ -229,10 +249,31 @@ function bdTheme() {
   bdPaint();
 }
 function bdDrawTiles(c, p) {
-  const cx = bdv.cx, k = bdv.z * bdv.D, q = p.w / p.pw, X = v => Math.round((p.x + v * q - bdv.x) * k), Y = v => Math.round((p.y + v * q - bdv.y) * k);
-  cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);   // края плиток по целым точкам: без швов
-  for (const m of c.tl.values()) { const x = X(m.x), y = Y(m.y); cx.drawImage(m.b, x, y, X(m.x + m.b.width) - x, Y(m.y + m.b.height) - y); }
+  const cx = bdv.cx, k = bdv.z * bdv.D, F = bdFullOf(p), [cx0, cy0, cw, ch] = bdCropOf(p), sx = p.fx ? -1 : 1, sy = p.fy ? -1 : 1;
+  const X = v => { const x = F.x + v * F.w / p.pw; return Math.round(((p.fx ? p.x * 2 + p.w - x : x) - bdv.x) * k); };
+  const Y = v => { const y = F.y + v * F.h / p.ph; return Math.round(((p.fy ? p.y * 2 + p.h - y : y) - bdv.y) * k); };
+  const L = cx0 * p.pw, T = cy0 * p.ph, R = L + cw * p.pw, B = T + ch * p.ph;   // видимая часть в точках оригинала
+  cx.save();
+  if (p.op) cx.globalAlpha *= p.op;
+  for (const m of c.tl.values()) {
+    const x0 = Math.max(L, m.x), y0 = Math.max(T, m.y), x1 = Math.min(R, m.x + m.b.width), y1 = Math.min(B, m.y + m.b.height);
+    if (x1 <= x0 || y1 <= y0) continue;
+    cx.setTransform(sx, 0, 0, sy, X(x0), Y(y0));   // края плиток по целым точкам: без швов
+    cx.drawImage(m.b, x0 - m.x, y0 - m.y, x1 - x0, y1 - y0, 0, 0, Math.abs(X(x1) - X(x0)), Math.abs(Y(y1) - Y(y0)));
+  }
   cx.restore();
+}
+function bdDrawImg(cx, p) {
+  const c = bdPic(p), w = bdWant(p), old = c.im.size ? null : bdTwin(c), b = bdBest(c, w) || old && bdBest(old, w), col = bdv.col;
+  c.used = bdv.frame;
+  const tiles = !w && c.tl.size > 0, thin = c.alpha || p.op;
+  const whole = tiles && thin && bdTiles(p).every(q => c.tl.has(q[0] + ',' + q[1]));   // прозрачную дважды не рисуем: станет плотнее
+  if (b && !whole) bdPicTo(cx, b, p);
+  else if (!b) {
+    cx.fillStyle = col.wait; cx.fillRect(p.x, p.y, p.w, p.h);
+    if (c.bad.has(BD_LV[0])) { cx.strokeStyle = col.bad; cx.lineWidth = 1.5 / bdv.z; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x + p.w, p.y + p.h); cx.moveTo(p.x + p.w, p.y); cx.lineTo(p.x, p.y + p.h); cx.stroke(); }
+  }
+  if (tiles && (!thin || whole)) bdDrawTiles(c, p);
 }
 // ----- текст: переносы считаются при шрифте 100, поэтому строки одни и те же при любом масштабе и размере -----
 const BD_LH = 1.35, BD_FONT = '"Segoe UI", sans-serif';   // BD_LH — высота строки в шрифтах
@@ -298,20 +339,20 @@ function bdDraw() {
   cx.imageSmoothingQuality = bdv.res < 1 ? 'low' : 'medium';
   for (const p of bd.items) {
     if (!bdVis(p)) continue;
-    if (!bdIsImg(p)) { bdDrawItem(cx, p, k, bdv.D); continue; }
-    const c = bdPic(p), w = bdWant(p), b = bdBest(c, w);
-    c.used = bdv.frame;
-    const tiles = !w && c.tl.size > 0;
-    const whole = tiles && c.alpha && bdTiles(p).every(q => c.tl.has(q[0] + ',' + q[1]));   // прозрачную дважды не рисуем: края станут толще
-    if (b && !whole) cx.drawImage(b, p.x, p.y, p.w, p.h);
-    else if (!b) {
-      cx.fillStyle = col.wait; cx.fillRect(p.x, p.y, p.w, p.h);
-      if (c.bad.has(BD_LV[0])) { cx.strokeStyle = col.bad; cx.lineWidth = 1.5 / bdv.z; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x + p.w, p.y + p.h); cx.moveTo(p.x + p.w, p.y); cx.lineTo(p.x, p.y + p.h); cx.stroke(); }
-    }
-    if (tiles && (!c.alpha || whole)) bdDrawTiles(c, p);
+    if (bdIsImg(p)) bdDrawImg(cx, p); else bdDrawItem(cx, p, k, bdv.D);
   }
-  cx.strokeStyle = col.sel; cx.lineWidth = 2 / bdv.z;
-  for (const p of bd.items) if (bd.sel.has(p.id) && bdVis(p)) cx.strokeRect(p.x - 1 / bdv.z, p.y - 1 / bdv.z, p.w + 2 / bdv.z, p.h + 2 / bdv.z);
+  if (bd.crop) { bdDrawCrop(); bdSizeTag(); bdBarPlace(); return; }
+  cx.strokeStyle = col.sel;
+  for (const p of bd.items) {
+    const aim = p.id === bdv.aim;
+    if (!aim && !bd.sel.has(p.id) || !bdVis(p)) continue;
+    cx.setLineDash(p.lock && !aim ? [6 / bdv.z, 4 / bdv.z] : []);   // закреплённое — пунктиром
+    cx.lineWidth = (aim ? 4 : 2) / bdv.z;
+    if (bdIsArr(p)) { bdArrLine(cx, p); cx.stroke(); } else cx.strokeRect(p.x - 1 / bdv.z, p.y - 1 / bdv.z, p.w + 2 / bdv.z, p.h + 2 / bdv.z);
+  }
+  cx.setLineDash([]);
+  const one = bdArrOne();
+  if (one) bdDrawEnds(one);
   const g = bdGrips();
   if (g) {   // общая рамка и углы, за которые меняют размер
     if (bd.sel.size > 1) { cx.lineWidth = 1 / bdv.z; cx.strokeRect(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0); }
@@ -322,7 +363,7 @@ function bdDraw() {
   if (bdv.guides) bdDrawGuides(bdv.guides);
   bdSizeTag(); bdBarPlace(); bdEditPlace();
 }
-function bdPaint() { bdv.dirty = true; bdWake(); }
+function bdPaint() { bdLinks(); bdv.dirty = true; bdWake(); }
 function bdWake() { if (!bdv.raf && tab === 'board') { bdv.last = 0; bdv.raf = requestAnimationFrame(bdLoop); } }
 function bdLoop(at) {
   bdv.raf = 0;

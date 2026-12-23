@@ -5,11 +5,20 @@ const BD_ICO = {
   wrap: '<path d="M4 8V5h6v3M4 8h16v11H4z"/>',
   dup: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 5.500A1.500 1.500 0 0 0 14 4H6.500A2.500 2.500 0 0 0 4 6.500V14a1.500 1.500 0 0 0 1.500 1.500"/>',
   del: '<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7"/>',
+  crop: '<path d="M7 3v14h14M3 7h14v14"/>',
+  flipH: '<path d="M12 3.500v17M9 7v10H3.500zM15 7v10h5.500z"/>',
+  flipV: '<path d="M3.500 12h17M7 9h10V3.500zM7 15h10v5.500z"/>',
+  gray: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  op: '<path d="M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z"/><path d="M6.500 14h11"/>',
+  group: '<rect x="7" y="7" width="6" height="6" rx="1.200"/><rect x="11" y="11" width="6" height="6" rx="1.200"/><path d="M3.500 6.500v-3h3M17.500 3.500h3v3M20.500 17.500v3h-3M6.500 20.500h-3v-3"/>',
+  ungroup: '<rect x="3.500" y="3.500" width="8" height="8" rx="1.500"/><rect x="13.500" y="13.500" width="7" height="7" rx="1.500"/><path d="M15.500 5.500h3v3M8.500 18.500h-3v-3" stroke-dasharray="2 2.500"/>',
+  lock: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/>',
+  unlock: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 6.700-1.400"/>',
   more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
 };
 const BD_SIZES = [10, 12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200, 256, 320, 400, 512];
-const bdLettered = () => bdPicked().filter(p => p.kind === 'text' || p.kind === 'note');
-const bdTinted = () => bdPicked().filter(p => !bdIsImg(p));
+const bdLettered = () => bdFreePicked().filter(p => p.kind === 'text' || p.kind === 'note');
+const bdTinted = () => bdFreePicked().filter(p => !bdIsImg(p));
 const bdSame = l => l.length && l.every(v => v === l[0]) ? l[0] : null;
 const bdSwatch = (key, ink) => `<i class="bd-sw${ink ? '' : ' sq'}" style="background:${bdCol(key, ink)}"></i>`;
 
@@ -18,14 +27,21 @@ let bdBarWas = '', bdBarW = 0, bdBarH = 0;
 function bdBarFill() {
   const el = $('bdBar'), list = bdPicked(), tint = bdTinted(), text = bdLettered();
   const col = tint.length ? bdSame(tint.map(bdColKey)) : null, fs = text.length ? bdSame(text.map(p => Math.round(p.fs))) : null;
-  const btn = (k, title, in_) => `<button type="button" data-do="${k}" title="${esc(title)}" aria-label="${esc(title)}">${in_ || `<svg viewBox="0 0 24 24">${BD_ICO[k]}</svg>`}</button>`;
-  const parts = [
+  const pics = bdPics(), locked = bdAllLocked();
+  const btn = (k, title, in_, on) => `<button type="button" data-do="${k}"${on ? ' class="on"' : ''} title="${esc(title)}" aria-label="${esc(title)}">${in_ || `<svg viewBox="0 0 24 24">${BD_ICO[k]}</svg>`}</button>`;
+  const parts = bd.crop ? [btn('uncrop', t('bd.uncropT'), esc(t('bd.uncrop'))), btn('cropok', t('bd.cropOkT'), esc(t('bd.cropOk')), true)]
+  : locked ? [btn('lock', t('bd.unlock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.lock}</svg><span>${esc(t('bd.unlock'))}</span>`), btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('more', t('bd.more'))]
+  : [
+    (pics.length === 1 && list.length === 1 ? btn('crop', t('bd.crop') + ' (Enter)', '', !!pics[0].crop) : '')
+      + (pics.length ? btn('flipH', t('bd.flipH') + ' (Shift+H)') + btn('flipV', t('bd.flipV') + ' (Shift+V)')
+      + btn('gray', t('bd.gray'), '', pics.every(p => p.bw)) + btn('op', t('bd.op'), '', pics.some(p => p.op)) : ''),
     (tint.length ? btn('color', t('bd.colT'), col === null ? '<i class="bd-sw mix"></i>' : bdSwatch(col, !tint.some(bdIsNote))) : '')
       + (text.length ? btn('less', t('bd.less'), '<b class="bd-a1">A</b>') + `<span class="bd-fs">${fs ?? '…'}</span>` + btn('bigger', t('bd.bigger'), '<b class="bd-a2">A</b>') : ''),
     (list.length === 1 && bdIsImg(list[0]) ? btn('look', t('bd.look')) : '')
       + (bd.sel.size > 1 || list.some(bdIsSec) && bdTidyList().length > 1 ? btn('tidy', t('bd.tidy')) : '')
-      + (bd.sel.size > 1 ? btn('wrap', t('bd.wrap')) : ''),
-    btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)') + btn('more', t('bd.more')),
+      + (bd.sel.size > 1 ? btn('wrap', t('bd.wrap')) : '')
+      + (bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : ''),
+    btn('lock', t('bd.lock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.unlock}</svg>`) + btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)') + btn('more', t('bd.more')),
   ];
   const s = parts.filter(Boolean).join('<hr>');
   if (s === bdBarWas) return;
@@ -50,7 +66,7 @@ function bdBarPlace() {
       el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
     }
   }
-  if (out) { el.classList.add('hide'); if (bdPalAt === 'bar') bdPalette(null); }
+  if (out) { el.classList.add('hide'); if (bdPalAt === 'bar') bdPalette(null); if (bdOpOn()) bdOpShow(false); }
 }
 
 // ----- цвет: одна палитра у плашки и у нижней панели -----
@@ -62,9 +78,12 @@ function bdPalette(at) {
   $('bdColor').setAttribute('aria-expanded', at === 'tools');
   if (!at) return;
   const tint = bdTinted(), ink = tint.length > 0 && !tint.some(bdIsNote), now = tint.length ? bdSame(tint.map(bdColKey)) : bd.col;
-  const keys = [...(tint.length && tint.every(p => p.kind === 'text') ? [''] : []), ...Object.keys(BD_COLS)];
+  const keys = [...(tint.length && tint.every(p => !BD_DEF[p.kind]) ? [''] : []), ...Object.keys(BD_COLS)];
   el.innerHTML = keys.map(k => { const n = esc(t(`bd.col.${k || 'none'}`)); return `<button type="button" data-col="${k}" class="${k === now ? 'on' : ''}" title="${n}" aria-label="${n}">${bdSwatch(k, ink)}</button>`; }).join('');
-  const r = (at === 'bar' ? $('bdBar').querySelector('[data-do=color]') : $('bdColor')).getBoundingClientRect();
+  bdPopAt(el, (at === 'bar' ? $('bdBar').querySelector('[data-do=color]') : $('bdColor')).getBoundingClientRect());
+}
+// плашка el у кнопки r: сверху, если влезает между шапкой и кнопкой, иначе снизу
+function bdPopAt(el, r) {
   const hero = document.querySelector('.hero'), min = (hero ? hero.getBoundingClientRect().bottom : 0) + 8;
   el.style.maxHeight = '';
   const w = el.offsetWidth, h = el.offsetHeight, above = r.top - 10 - min, below = innerHeight - r.bottom - 10 - 8;
@@ -104,13 +123,16 @@ function bdSetSize(up) {
 
 const BD_DO = {
   color: () => bdPalette(bdPalAt === 'bar' ? null : 'bar'), less: () => bdSetSize(false), bigger: () => bdSetSize(true),
+  crop: () => bdCropStart(), uncrop: () => bdCropWhole(), cropok: () => bdEditEnd(),
+  flipH: () => bdFlip('fx'), flipV: () => bdFlip('fy'), gray: () => bdGray(), op: () => bdOpShow(!bdOpOn()),
+  group: () => bdGroup(), ungroup: () => bdUngroup(), lock: () => bdLock(),
   look: () => bdLook(bdPicked()[0]), tidy: () => bdTidy(), wrap: () => bdWrap(), dup: () => bdDup(), del: () => bdDelete(),
   more: b => { const r = b.getBoundingClientRect(); bdCtx(r.left, r.bottom + 6, bdPicked()[0]); },
 };
 $('bdBar').addEventListener('click', e => {
   const b = e.target.closest('[data-do]');
   if (!b) return;
-  if (!/^(color|less|bigger)$/.test(b.dataset.do)) bdEditEnd();
+  if (!/^(color|less|bigger|uncrop)$/.test(b.dataset.do)) bdEditEnd();
   if (bd.sel.size) BD_DO[b.dataset.do](b);
 });
 $('bdPal').addEventListener('click', e => { const b = e.target.closest('[data-col]'); if (b) { bdSetCol(b.dataset.col); bdPalette(null); } });

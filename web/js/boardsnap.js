@@ -6,7 +6,7 @@ const BD_EPS = .01;     // «совпало» на поле
 const BD_AX = [['x0', 'x1', 'y0', 'y1'], ['y0', 'y1', 'x0', 'x1']];
 const bdRect = p => ({x0: p.x, y0: p.y, x1: p.x + p.w, y1: p.y + p.h, sec: bdIsSec(p)});
 const bdEq = (a, b) => Math.abs(a - b) < BD_EPS;
-const bdSnapTo = () => bd.items.filter(p => !bd.sel.has(p.id) && !bd.act?.from?.has(p.id) && bdVis(p)).map(bdRect);   // содержимое раздела едет с ним
+const bdSnapTo = () => bd.items.filter(p => !bdIsArr(p) && !bd.sel.has(p.id) && !bd.act?.from?.has(p.id) && bdVis(p)).map(bdRect);   // содержимое раздела едет с ним
 const bdMarks = (q, s, e) => [q[s], (q[s] + q[e]) / 2, q[e]];
 
 // ряд, в котором стоит b: соседи L и R и промежутки между остальными. Промежуток, где сейчас сам b, не считается.

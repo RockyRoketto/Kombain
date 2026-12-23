@@ -87,6 +87,8 @@ An endless canvas where you gather references, screenshots and ideas in one plac
 
 - Drop pictures and whole folders from Explorer, or a picture straight from the browser, and paste screenshots or text with Ctrl+V.
 - Sticky notes, text and sections in eight colors that look the same in the dark and light themes. A section moves and copies together with everything inside it.
+- Arrows stick to items and follow them. Items can be grouped, and a backdrop can be locked in place.
+- Crop, flip, black and white and opacity right on the board. The picture file stays untouched, so edits can be removed at any time.
 - Snapping like in Figma: items stick to the edges and centres of neighbours and sections, and to even gaps. "Tidy up" lines everything up in even rows.
 - A bar above the selection: color, text size, duplicate, delete. Resize by the corners, layer order, undo and redo. Double-click to view a picture large.
 - Copy items from board to board in full quality, even if the first board has already been deleted.

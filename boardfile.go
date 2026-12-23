@@ -33,7 +33,7 @@ import (
 const (
 	boardExt      = ".kboard"
 	boardApp      = "kombain-board"
-	boardVersion  = 3 // 2 — появился текст, 3 — стикеры и разделы; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardVersion  = 4 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
 	boardMaxJSON  = 16 << 20
 	boardMaxDir   = 4 << 20 // оглавление ZIP
 	boardMaxItems = 5000
@@ -61,7 +61,7 @@ var (
 	errBoardBig = errors.New("board: too big")
 )
 
-// boardItem: предмет доски: картинка (img), текст (text), стикер (note) или раздел (sec, в Text название). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
+// boardItem: предмет доски: картинка (img), текст (text), стикер (note), раздел (sec, в Text название) или стрелка (arr, boardarrow.js). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
 type boardItem struct {
 	ID   int     `json:"id"`
 	Kind string  `json:"kind"`
@@ -76,6 +76,25 @@ type boardItem struct {
 	Text string  `json:"text,omitempty"`
 	FS   float64 `json:"fs,omitempty"`  // высота шрифта
 	Col  string  `json:"col,omitempty"` // цвет из boardCols; пусто — обычный
+
+	// правки картинки, сам файл не меняется: видимая часть (x, y, ширина, высота в долях оригинала), ч/б, непрозрачность (0 — полная)
+	Crop [4]float64 `json:"crop,omitzero"`
+	BW   bool       `json:"bw,omitempty"`
+	Op   float64    `json:"op,omitempty"`
+	// картинка отражена; у стрелки — начало справа и снизу
+	FX bool `json:"fx,omitempty"`
+	FY bool `json:"fy,omitempty"`
+	// к каким предметам прилипли начало и конец стрелки
+	From int `json:"from,omitempty"`
+	To   int `json:"to,omitempty"`
+
+	Grp  int  `json:"grp,omitempty"`  // номер группы
+	Lock bool `json:"lock,omitempty"` // закреплён
+}
+
+func boardCropOK(c [4]float64) bool {
+	const e = 1e-6
+	return c[0] >= 0 && c[1] >= 0 && c[2] >= .0001 && c[3] >= .0001 && c[0]+c[2] <= 1+e && c[1]+c[3] <= 1+e
 }
 
 // boardItemOK: вид известен, числа и текст в пределах
@@ -88,6 +107,8 @@ func boardItemOK(it boardItem) bool {
 		return true
 	case "text", "note": // стикер бывает и пустой
 		return boardNum(it.FS) && it.FS >= .01 && (it.Kind == "note" || strings.TrimSpace(it.Text) != "") && utf8.RuneCountInString(it.Text) <= boardMaxText
+	case "arr": // FS — толщина
+		return boardNum(it.FS) && it.FS >= .01
 	case "sec":
 		return utf8.RuneCountInString(it.Text) <= boardMaxTitle
 	}
@@ -96,13 +117,31 @@ func boardItemOK(it boardItem) bool {
 
 // boardItemTrim убирает поля, которых у этого вида не бывает
 func boardItemTrim(it boardItem) boardItem {
+	if it.Grp < 0 || it.Grp > 1e9 {
+		it.Grp = 0
+	}
+	if it.Kind != "arr" {
+		it.From, it.To = 0, 0
+	}
 	if it.Kind == "img" {
 		it.Text, it.FS, it.Col = "", 0, ""
+		if !boardCropOK(it.Crop) {
+			it.Crop = [4]float64{}
+		}
+		if it.Op < .05 || it.Op >= 1 {
+			it.Op = 0
+		}
 		return it
 	}
 	it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
-	if it.Kind == "sec" {
-		it.FS = 0
+	it.Crop, it.BW, it.Op = [4]float64{}, false, 0
+	switch it.Kind {
+	case "sec":
+		it.FS, it.FX, it.FY = 0, false, false
+	case "arr":
+		it.Text = ""
+	default:
+		it.FX, it.FY = false, false
 	}
 	if !slices.Contains(boardCols, it.Col) {
 		it.Col = "" // незнакомый цвет — не повод терять предмет
@@ -444,11 +483,29 @@ func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 			out[i].ID, ids[next] = next, true
 		}
 	}
+	boardLinks(out)
 	d.Items = out
 	if v := d.View; v != nil && !(boardNum(v.X) && boardNum(v.Y) && v.Z >= .02 && v.Z <= 8) {
 		d.View = nil
 	}
 	return lost
+}
+
+// boardLinks отцепляет стрелки от того, чего на доске нет, от других стрелок и от одного предмета с двух концов
+func boardLinks(items boardItems) {
+	ok := map[int]bool{0: true}
+	for _, it := range items {
+		ok[it.ID] = it.Kind != "arr"
+	}
+	for i := range items {
+		it := &items[i]
+		if !ok[it.From] {
+			it.From = 0
+		}
+		if !ok[it.To] || it.To == it.From {
+			it.To = 0
+		}
+	}
 }
 
 // readBoard открывает доску: картинки в board-src, предметы с путями к ним

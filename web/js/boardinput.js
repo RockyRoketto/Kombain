@@ -1,25 +1,28 @@
 // ---------- вкладка «Доска»: мышь и клавиши ----------
 // bd.act: {k: 'pan'} — двигаем поле, 'move' — предметы, 'size' — тянем за угол, 'band' — рамка выбора,
-// 'new' — ставим стикер, текст или рисуем раздел
+// 'new' — ставим стикер, текст или рисуем раздел, 'end' — тянем стрелку за конец, 'crop' — обрезаем картинку
 let bdSpace = false;
 const bdCv = bdv.cv;
 const bdXY = e => { const r = bdCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const bdWorld = (px, py) => [bdv.x + px / bdv.z, bdv.y + py / bdv.z];
-const bdHit = (x, y) => bd.items.findLast(p => x >= p.x && y >= p.y && x <= p.x + p.w && y <= p.y + p.h || bdIsSec(p) && bdOnPill(p, x, y));
+const bdInRect = (p, x, y) => x >= p.x && y >= p.y && x <= p.x + p.w && y <= p.y + p.h;
+const bdHit = (x, y) => bd.items.findLast(p => bdIsArr(p) ? bdArrHit(p, x, y) : bdInRect(p, x, y) || bdIsSec(p) && bdOnPill(p, x, y));
 // рамка с углами вокруг выбранного; нет её, пока предмет на экране слишком мелкий
 function bdGrips() {
-  if (!bd.sel.size || bd.tool !== 'select' || bd.act && bd.act.k !== 'size' && bd.act.k !== 'pan') return null;
-  const b = bdBox(bd.items.filter(p => bd.sel.has(p.id)));
+  if (!bd.sel.size || bd.crop || bd.tool !== 'select' || bd.act && bd.act.k !== 'size' && bd.act.k !== 'pan') return null;
+  const list = bdFreePicked();
+  if (!list.length || list.length === 1 && bdIsArr(list[0])) return null;
+  const b = bdBox(list);
   return Math.max(b.x1 - b.x0, b.y1 - b.y0) * bdv.z < 20 ? null : b;
 }
 const bdCorners = b => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
 // один выбранный стикер, текст или раздел: его тянут и за стороны
-const bdLone = () => { const p = bd.sel.size === 1 && bd.items.find(q => bd.sel.has(q.id)); return p && !bdIsImg(p) ? p : null; };
-// угол под курсором: 0…3 по кругу от левого верхнего; сторона: 4…7 — верх, право, низ, лево; -1 — мимо
+const bdLone = () => { const p = bdOne(); return p && !bdIsImg(p) && !bdIsArr(p) && !p.lock ? p : null; };
+// угол под курсором: 0…3 по кругу от левого верхнего; сторона: 4…7 — верх, право, низ, лево; -1 — мимо. При обрезке — углы и стороны её рамки
 function bdGripAt(px, py) {
-  const g = bdSpace ? null : bdGrips();
+  const g = bdSpace ? null : bd.crop ? bdRect(bd.crop.p) : bdGrips();
   if (!g) return -1;
-  const n = bdCorners(g).findIndex(([x, y]) => Math.abs((x - bdv.x) * bdv.z - px) < 8 && Math.abs((y - bdv.y) * bdv.z - py) < 8), p = n < 0 && bdLone();
+  const n = bdCorners(g).findIndex(([x, y]) => Math.abs((x - bdv.x) * bdv.z - px) < 8 && Math.abs((y - bdv.y) * bdv.z - py) < 8), p = n < 0 && (bd.crop?.p || bdLone());
   if (!p) return n;
   const x0 = (g.x0 - bdv.x) * bdv.z, y0 = (g.y0 - bdv.y) * bdv.z, x1 = (g.x1 - bdv.x) * bdv.z, y1 = (g.y1 - bdv.y) * bdv.z, on = (a, b) => Math.abs(a - b) < 5;
   if (py > y0 && py < y1 && x1 - x0 > 24) { if (on(px, x1)) return 5; if (on(px, x0)) return 7; }
@@ -27,8 +30,8 @@ function bdGripAt(px, py) {
   return -1;
 }
 const bdGripCursor = n => { bdCv.style.cursor = n < 0 ? '' : ['nwse', 'nesw', 'nwse', 'nesw', 'ns', 'ew', 'ns', 'ew'][n] + '-resize'; };
-// предметы до начала движения: id → прежнее место. Разделы берут с собой содержимое
-const bdFrom = (list = bdWhole()) => new Map(list.map(p => [p.id, {...p}]));
+// предметы до начала движения: id → прежнее место. Разделы берут с собой содержимое, закреплённое стоит
+const bdFrom = (list = bdLoose()) => new Map(list.map(p => [p.id, {...p}]));
 function bdCursor() {
   if (bd.act?.k !== 'size') bdCv.style.cursor = '';
   bdCv.classList.toggle('hand', bdSpace || bd.tool === 'hand');
@@ -49,10 +52,14 @@ bdCv.addEventListener('pointerdown', e => {
   const [px, py] = bdXY(e), [x, y] = bdWorld(px, py);
   bdCv.setPointerCapture(e.pointerId);
   if (e.button === 1 || bdSpace || bd.tool === 'hand') { bd.act = {k: 'pan', px, py}; bdCursor(); return; }
+  if (bd.crop) { bdCropDown(px, py, x, y); return; }
+  if (bd.tool === 'arr') { bdArrDown(x, y, px, py, e.ctrlKey || e.metaKey); return; }
   if (bd.tool !== 'select') { bd.act = {k: 'new', x, y, px, py, on: false}; return; }
+  const end = bdEndAt(px, py);
+  if (end >= 0) { const p = bdArrOne(); bd.act = {k: 'end', p, i: end, far: bdEnds(p)[1 - end], px, py, on: false, snap: bdSnap()}; return; }
   const n = bdGripAt(px, py), one = n >= 0 && bdLone();
   if (one && (n > 3 || one.kind !== 'text')) {   // свободный размер; текст за угол растёт вместе с буквами, как картинка
-    const sx = [-1, 1, 1, -1, 0, 1, 0, -1][n], sy = [-1, -1, 1, 1, -1, 0, 1, 0][n], b = bdRect(one);
+    const sx = BD_SX[n], sy = BD_SY[n], b = bdRect(one);
     bd.act = {k: 'size', free: one, px, py, on: false, snap: bdSnap(), from: bdFrom([one]), sx, sy, b, ox: x - (sx < 0 ? b.x0 : b.x1), oy: y - (sy < 0 ? b.y0 : b.y1)};
     bdGripCursor(n);
     return;
@@ -66,7 +73,7 @@ bdCv.addEventListener('pointerdown', e => {
     return;
   }
   let p = bdHit(x, y), tap = 0;
-  if (p && bdIsSec(p) && !bd.sel.has(p.id) && !bdSecGrab(p, x, y)) { tap = p.id; p = null; }   // внутри раздела рамка выбирает предметы, щелчок — сам раздел
+  if (p && (p.lock || bdIsSec(p) && !bd.sel.has(p.id) && !bdSecGrab(p, x, y))) { tap = p.id; p = null; }   // внутри раздела и по закреплённому рамка выбирает предметы, щелчок — сам предмет
   if (!p) {
     const was = e.shiftKey ? [...bd.sel] : [];
     if (!e.shiftKey) bdSelect([]);
@@ -80,19 +87,25 @@ bdCv.addEventListener('pointerdown', e => {
 // перенос: Alt оставляет прежние на месте и двигает копии, Ctrl отключает магнит
 function bdMoveTo(a, x, y, free) {
   if (!a.from) {
-    let list = bdWhole();
-    if (a.alt && bdRoom(list.length)) bdPut(list = list.map(p => ({...p})));
-    a.from = bdFrom(list); a.box = bdBox(bdPicked());
+    let list = bdLoose();
+    if (a.alt && bdRoom(list.length)) bdPut(list = list.map(p => ({...p}))); else bdUnlink(list);
+    const solid = bdFreePicked().filter(p => !bdIsArr(p));
+    a.from = bdFrom(list); a.box = solid.length ? bdBox(solid) : null;   // стрелки сами ни к чему не магнитятся
   }
   let dx = x - a.x, dy = y - a.y;
   const at = () => ({x0: a.box.x0 + dx, y0: a.box.y0 + dy, x1: a.box.x1 + dx, y1: a.box.y1 + dy});
   bdv.guides = null;
-  if (!free) {
+  if (!free && a.box) {
     const list = bdSnapTo(), [sx, sy] = bdSnapMove(at(), list);
     dx += sx; dy += sy;
     bdv.guides = bdGuides(at(), list);
   }
-  for (const p of bd.items) { const f = a.from.get(p.id); if (f) { p.x = f.x + dx; p.y = f.y + dy; } }
+  for (const p of bd.items) {
+    const f = a.from.get(p.id);
+    if (!f) continue;
+    if (bdIsArr(p)) Object.assign(p, {w: f.w, h: f.h, fx: f.fx, fy: f.fy});   // прилипший конец мог её повернуть
+    p.x = f.x + dx; p.y = f.y + dy;
+  }
 }
 // размер за угол: пропорции всегда сохраняются, противоположный угол стоит на месте
 function bdSizeTo(a, x, y, free) {
@@ -109,6 +122,7 @@ function bdSizeTo(a, x, y, free) {
     if (!f) continue;
     p.x = a.ax + (f.x - a.ax) * k; p.y = a.ay + (f.y - a.ay) * k; p.w = f.w * k; p.h = f.h * k;
     if (f.fs) p.fs = f.fs * k;
+    if (bdIsArr(p)) { p.fx = f.fx; p.fy = f.fy; }
   }
 }
 // размер стикера и раздела: стороны сами по себе, противоположная стоит на месте. Содержимое раздела не меняется
@@ -126,9 +140,10 @@ function bdFreeTo(a, x, y, free) {
 bdCv.addEventListener('pointermove', e => {
   const a = bd.act, [px, py] = bdXY(e), [x, y] = bdWorld(px, py);
   if (!a) {
+    if (bd.tool === 'arr') { bdAim(bdSpace || e.ctrlKey || e.metaKey ? 0 : bdLinkAt(x, y)?.id || 0); return; }
     const n = bdGripAt(px, py);
     bdGripCursor(n);
-    if (n < 0 && bd.tool === 'select' && !bdSpace && bd.items.some(p => bdIsSec(p) && bdOnPill(p, x, y))) bdCv.style.cursor = 'move';
+    if (n < 0 && !bdSpace && (bd.crop ? bdInRect(bd.crop.p, x, y) : bd.tool === 'select' && (bdEndAt(px, py) >= 0 || bd.items.some(p => bdIsSec(p) && !p.lock && bdOnPill(p, x, y))))) bdCv.style.cursor = 'move';
     return;
   }
   if (a.k === 'pan') {
@@ -142,18 +157,18 @@ bdCv.addEventListener('pointermove', e => {
   bdv.mot = performance.now();
   if (a.k === 'new') { if (bd.tool === 'sec') bdBand([(a.x - bdv.x) * bdv.z, (a.y - bdv.y) * bdv.z], [px, py]); }
   else if (a.k !== 'band') {
-    (a.k === 'move' ? bdMoveTo : a.free ? bdFreeTo : bdSizeTo)(a, x, y, e.ctrlKey || e.metaKey);
+    ({move: bdMoveTo, end: bdEndTo, crop: bdCropTo}[a.k] || (a.free ? bdFreeTo : bdSizeTo))(a, x, y, e.ctrlKey || e.metaKey, e.shiftKey);
     bdPaint();
   } else {
     const b = {x0: Math.min(x, a.x), y0: Math.min(y, a.y), x1: Math.max(x, a.x), y1: Math.max(y, a.y)};
-    bdSelect([...a.was, ...bd.items.filter(p => bdIsSec(p) ? p.x >= b.x0 && p.y >= b.y0 && p.x + p.w <= b.x1 && p.y + p.h <= b.y1 : bdCross(p, b)).map(p => p.id)]);   // раздел — только целиком
+    bdSelect([...a.was, ...bd.items.filter(p => p.lock ? false : bdIsArr(p) ? bdArrCross(p, b) : bdIsSec(p) ? p.x >= b.x0 && p.y >= b.y0 && p.x + p.w <= b.x1 && p.y + p.h <= b.y1 : bdCross(p, b)).map(p => p.id)]);   // раздел — только целиком
     bdBand([(a.x - bdv.x) * bdv.z, (a.y - bdv.y) * bdv.z], [px, py]);
   }
 });
 bdCv.addEventListener('pointerup', e => {
   const a = bd.act;
   if (!a) return;
-  bd.act = null; bdv.guides = null;
+  bd.act = null; bdv.guides = null; bdv.aim = 0;
   bdBand(null); bdCursor();
   if (a.k === 'new') {
     const [x, y] = bdWorld(...bdXY(e)), w = Math.abs(x - a.x), h = Math.abs(y - a.y), drawn = bd.tool === 'sec' && a.on && Math.min(w, h) * bdv.z > 16;
@@ -161,12 +176,14 @@ bdCv.addEventListener('pointerup', e => {
     return;
   }
   if (a.k === 'band') {
-    if (!a.on && a.tap) bdSelect(a.was.includes(a.tap) ? a.was.filter(id => id !== a.tap) : [...a.was, a.tap]);
+    if (!a.on && a.tap) bdSelect(a.was.includes(a.tap) ? bdWithout(a.was, a.tap) : [...a.was, a.tap]);
     bdPanels();
   }
+  if (a.k === 'end' && a.on) { bdMark(a.snap); if (a.born) bdTool('select'); else bdPanels(); }
   if (a.k === 'move' || a.k === 'size') {
     if (a.on) { bdMark(a.snap); bdSort(); bdPanels(); }
-    else if (a.had) bdSelect(e.shiftKey ? [...bd.sel].filter(id => id !== a.id) : [a.id]);   // щелчок по уже выбранной
+    else if (e.ctrlKey || e.metaKey) bdSelect([a.id], true);   // один предмет в группе
+    else if (a.had) bdSelect(e.shiftKey ? bdWithout(bd.sel, a.id) : [a.id]);   // щелчок по уже выбранной
   }
   bdPaint();
 });
@@ -175,14 +192,14 @@ function bdActCancel() {
   bdEditEnd();
   const a = bd.act;
   if (!a) return;
-  bd.act = null; bdv.guides = null;
+  bd.act = null; bdv.guides = null; bdv.aim = 0;
   bdBand(null); bdCursor();
-  if ((a.k === 'move' || a.k === 'size') && a.on) bdRestore(a.snap);
+  if (/^(move|size|end)$/.test(a.k) && a.on) bdRestore(a.snap);
   else if (a.k === 'band') bdSelect(a.was);
 }
 bdCv.addEventListener('pointercancel', bdActCancel);
 bdCv.addEventListener('dblclick', e => {
-  if (e.button || e.shiftKey || bdSpace || bd.act || bd.tool !== 'select') return;
+  if (e.button || e.shiftKey || bdSpace || bd.act || bd.crop || bd.tool !== 'select') return;
   const [x, y] = bdWorld(...bdXY(e)), p = bdHit(x, y);
   if (!p) return;
   if (bdIsImg(p)) bdLook(p); else if (!bdIsSec(p) || y <= p.y) bdEdit(p);
@@ -195,23 +212,29 @@ for (const el of [bdCv, bdTa]) el.addEventListener('wheel', e => {
   bdZoomTo(bdv.z * Math.exp(-d * (e.ctrlKey && Math.abs(d) < 50 ? .01 : .0015)), px, py);   // щипок на тачпаде шлёт мелкие шаги с Ctrl
 }, {passive: false});
 
-function bdTool(k) { bd.tool = k; bdCursor(); bdPanels(); }
+function bdTool(k) { if (bd.crop) bdCropEnd(); bd.tool = k; bdAim(0); bdCursor(); bdPanels(); bdPaint(); }
 const BD_KEYS = {
   KeyV: () => bdTool('select'), KeyH: () => bdTool('hand'), KeyI: () => bdPick(),
-  KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyF: () => bdTool('sec'),
-  Enter: () => { const p = bdLone(); if (p && !bd.act) bdEdit(p); },
+  KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'),
+  Enter: () => { const p = bdLone(); if (bd.act) return; if (p) bdEdit(p); else bdCropStart(); },
   Delete: bdDelete, Backspace: bdDelete,
   BracketRight: () => bdOrder(true), BracketLeft: () => bdOrder(false),
 };
 const BD_CTRL = {   // Ctrl+V приходит событием paste (boardedit.js)
-  KeyC: () => bdCopy(), KeyX: () => bdCopy(true), KeyD: bdDup,
+  KeyC: () => bdCopy(), KeyX: () => bdCopy(true), KeyD: bdDup, KeyG: bdGroup,
   BracketRight: () => bdOrder(true, true), BracketLeft: () => bdOrder(false, true),
 };
+const BD_CTRL_SHIFT = {KeyG: bdUngroup, KeyL: bdLock}, BD_SHIFT = {KeyH: () => bdFlip('fx'), KeyV: () => bdFlip('fy')};
 const BD_ARROWS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
 document.addEventListener('keydown', e => {
   if (tab !== 'board' || document.querySelector('.modal:not(.hide)') || tkTyping(e.target) || e.altKey) return;
   const ctrl = e.ctrlKey || e.metaKey, menu = !$('bdMenu').classList.contains('hide');
   let fn;
+  if (bd.crop && !/^(Control|Shift|Meta)$/.test(e.key) && e.code !== 'Space') {   // Esc и Ctrl+Z — вернуть, Enter — готово, другие клавиши заканчивают обрезку и делают своё
+    const back = e.key === 'Escape' || ctrl && e.code === 'KeyZ';
+    bdCropEnd(back);
+    if (back || e.key === 'Enter') { e.preventDefault(); return; }
+  }
   if (ctrl && e.code === 'KeyO') fn = BD_MENU.open;
   else if (e.key === 'Escape' && (menu || bdHomeOn() && bdf.open)) fn = () => menu ? bdMenu(false) : bdHome(false);
   else if (bdHomeOn() || menu || bdf.moving) return;   // на экране досок и в меню клавиши поля не работают
@@ -220,16 +243,17 @@ document.addEventListener('keydown', e => {
   else if (ctrl && e.code === 'KeyY') fn = bdRedo;
   else if (ctrl && e.code === 'KeyA') fn = () => { if (!bd.act) bdSelect(bd.items.map(p => p.id)); };
   else if (ctrl && !e.shiftKey && BD_CTRL[e.code] && (bd.sel.size || e.code === 'KeyD')) fn = BD_CTRL[e.code];
+  else if (ctrl && e.shiftKey && BD_CTRL_SHIFT[e.code]) fn = BD_CTRL_SHIFT[e.code];
   else if (ctrl) return;
   else if (BD_ARROWS[e.code] && bd.sel.size) fn = () => bdNudge(...BD_ARROWS[e.code].map(v => v * (e.shiftKey ? 10 : 1)));
   else if (e.code === 'Space') fn = () => { bdSpace = true; bdCursor(); };
   else if (e.shiftKey && e.code === 'Digit1') fn = () => bdFit();
   else if (e.key === 'Escape' && !bd.act && bd.tool !== 'select') fn = () => bdTool('select');
   else if (e.key === 'Escape' && (bd.act || bd.sel.size)) fn = () => bd.act ? bdActCancel() : bdSelect([]);
-  else if (!e.shiftKey) fn = BD_KEYS[e.code];
+  else fn = (e.shiftKey ? BD_SHIFT : BD_KEYS)[e.code];
   if (!fn) return;
   e.preventDefault();
-  if (e.repeat && (ctrl && /^Key[SOCXD]$/.test(e.code) || /^(KeyI|Space|Enter)$/.test(e.code))) return;
+  if (e.repeat && (ctrl && /^Key[SOCXDGL]$/.test(e.code) || e.shiftKey && BD_SHIFT[e.code] || /^(KeyI|Space|Enter)$/.test(e.code))) return;
   fn();
 });
 document.addEventListener('keyup', e => { if (e.code === 'Space' && bdSpace) { bdSpace = false; bdCursor(); } });

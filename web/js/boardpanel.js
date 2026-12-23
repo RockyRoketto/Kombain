@@ -13,12 +13,12 @@ function bdPanels() {
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
 }
 function bdZoomText() { $('bdPct').textContent = Math.round(bdv.z * 100) + '%'; }
-// размер файла под единственной выбранной картинкой
+// размер в точках файла под единственной выбранной картинкой, с обрезкой
 function bdSizeTag() {
   const p = bd.sel.size === 1 && !bdv.guides && bd.act?.k !== 'band' ? bd.items.find(q => bd.sel.has(q.id) && bdIsImg(q)) : null, el = $('bdSz');
   el.classList.toggle('hide', !p);
   if (!p) return;
-  const s = p.pw + ' × ' + p.ph;
+  const c = bdCropOf(p), s = Math.round(p.pw * c[2]) + ' × ' + Math.round(p.ph * c[3]);
   if (el.textContent !== s) el.textContent = s;
   el.style.transform = `translate(${(p.x + p.w / 2 - bdv.x) * bdv.z}px,${(p.y + p.h - bdv.y) * bdv.z + 9}px) translateX(-50%)`;
 }

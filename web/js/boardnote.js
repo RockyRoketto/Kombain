@@ -13,7 +13,7 @@ const BD_COLS = {   // фон стикера; буквы и рамка разд�
   gray: ['#cfccc6', '#85838a'],
 };
 const BD_INK = '#2b2720';   // буквы на стикере и табличке: фон у них светлый
-const BD_DEF = {note: 'sand', sec: 'gray', text: ''};   // обычный цвет вида
+const BD_DEF = {note: 'sand', sec: 'gray', text: '', arr: ''};   // обычный цвет вида
 bd.col = 'sand';   // цвет новых стикеров
 bd.edit = null;    // правка текста на месте, см. bdEdit
 const bdIsSec = p => p.kind === 'sec', bdIsNote = p => p.kind === 'note';
@@ -33,7 +33,7 @@ function bdTextFit(p, auto, min = p.h) {
 const bdTextClean = s => s.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[\0-\x08\x0b-\x1f]/g, '').replace(/\s+$/, '');
 
 // ----- рисование. k — точек холста в единице поля, px — точек холста в точке экрана (0 — без названий разделов) -----
-function bdDrawItem(g, p, k, px) { bdIsSec(p) ? bdDrawSec(g, p, k, px) : bdDrawText(g, p, k); }
+function bdDrawItem(g, p, k, px) { bdIsSec(p) ? bdDrawSec(g, p, k, px) : bdIsArr(p) ? bdDrawArr(g, p, k) : bdDrawText(g, p, k); }
 function bdDrawNote(g, p, k) {
   const r = p.fs * .25;
   if (p.h * k > 24) {   // тень обычным прямоугольником: размытая на слабой машине дорогая
@@ -115,11 +115,12 @@ function bdSecGrab(p, x, y) {
 }
 
 // ----- новый стикер, текст, раздел -----
+const bdBig = () => 2 ** Math.max(0, Math.floor(-Math.log2(bdv.z)));   // поле отдалено: новый предмет крупнее, иначе его не разглядеть
 // at — середина {x, y} или нарисованный мышью прямоугольник {x, y, w, h}
 function bdMake(kind, at) {
   bdTool('select');
   if (!bdRoom(1)) return;
-  const k = 2 ** Math.max(0, Math.floor(-Math.log2(bdv.z)));   // поле отдалено: новый предмет крупнее, иначе его не разглядеть
+  const k = bdBig();
   const [w, h] = {note: [240, 180], text: [20, 20 * BD_LH], sec: [800, 500]}[kind].map(v => v * k);
   const p = {kind, text: kind === 'sec' ? t('bd.secName') : '', col: kind === 'note' && bd.col !== BD_DEF.note ? bd.col : '', x: at.x, y: at.y - h / 2, w, h};
   if (kind !== 'sec') p.fs = 20 * k;
@@ -144,8 +145,8 @@ function bdWrap() {
 const bdTa = $('bdEdit');
 function bdEdit(p, fresh) {
   bdEditEnd();
-  if (bd.act || bdIsImg(p)) return;
-  bdSelect([p.id]);
+  if (bd.act || p.lock || bdIsImg(p) || bdIsArr(p)) return;
+  bdSelect([p.id], true);
   const auto = !bdIsSec(p) && !bdIsNote(p) && (fresh || bdLines(p).length === p.text.split('\n').length && Math.abs(p.w - bdAutoW(p)) < p.fs * .06) ? Math.max(p.fs * 24, p.w) : 0;
   bd.edit = {p, was: p.text || '', w: p.w, h: p.h, auto, top: fresh ? bd.undo.at(-1) : null, fresh};
   bdTa.className = 'bd-edit' + (bdIsSec(p) ? ' sec' : '');
@@ -185,6 +186,7 @@ bdTa.addEventListener('input', () => {
   bdEditPlace(); bdPanels(); bdPaint();
 });
 function bdEditEnd() {
+  if (bd.crop) bdCropEnd();
   const E = bd.edit;
   if (!E) return;
   bd.edit = null;

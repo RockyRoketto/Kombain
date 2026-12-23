@@ -126,7 +126,7 @@ func TestBoardOldVersions(t *testing.T) {
 	pic := boardTestPNG(t, 8, 8)
 	name := "img/" + strings.Repeat("ab", 16) + ".png"
 	img := `{"id":2,"kind":"img","img":"` + name + `","x":0,"y":0,"w":10,"h":10}`
-	for v, items := range map[int]string{1: img, 2: img + "," + text} {
+	for v, items := range map[int]string{1: img, 2: img + "," + text, 3: img + "," + text + `,{"id":3,"kind":"note","x":0,"y":0,"w":30,"h":20,"fs":20}`} {
 		js := fmt.Sprintf(`{"app":"kombain-board","v":%d,"items":[%s]}`, v, items)
 		d, lost, err := readBoard(boardTestZip(t, boardEntry{"board.json", zip.Deflate, []byte(js)}, boardEntry{name, zip.Store, pic}))
 		if err != nil || lost != 0 || len(d.Items) != v {
@@ -175,5 +175,65 @@ func TestBoardClip(t *testing.T) {
 	}
 	if _, err := boardClipData(d.Items, []byte("не PNG")); err == nil {
 		t.Error("вместо снимка принят мусор")
+	}
+}
+
+// Стрелки, правки картинок, группы и закрепление переживают запись, открытие и буфер доски.
+func TestBoardArrowsAndEdits(t *testing.T) {
+	dir := boardTestHome(t)
+	p, d := filepath.Join(dir, "a.kboard"), boardTestDoc(t)
+	src, _ := os.ReadFile(d.Items[0].Path)
+	pic := &d.Items[0] // ID 7
+	pic.Crop, pic.BW, pic.Op, pic.FX, pic.FY, pic.Grp, pic.Lock = [4]float64{.25, 0, .5, 1}, true, .4, true, true, 2, true
+	d.Items[1].Grp = 2
+	d.Items = append(d.Items,
+		boardItem{ID: 20, Kind: "arr", X: 1, Y: 2, W: 300, H: .01, FS: 3, Col: "rose", FX: true, From: 7, To: 3},
+		boardItem{ID: 21, Kind: "arr", X: 1, Y: 2, W: 30, H: 40, FS: 3, FY: true, Lock: true},
+	)
+	if _, err := writeBoard(p, d, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, lost, err := readBoard(p)
+	if err != nil || lost != 0 || len(got.Items) != len(d.Items) {
+		t.Fatalf("предметов %d, потеряно %d, %v", len(got.Items), lost, err)
+	}
+	check := func(where string, items boardItems) {
+		t.Helper()
+		for i, w := range d.Items {
+			g := items[i]
+			g.PW, g.PH = w.PW, w.PH
+			if g != w {
+				t.Errorf("%s: %+v, нужно %+v", where, g, w)
+			}
+		}
+	}
+	check("файл", got.Items)
+	if _, ok := boardClipSet(got.Items); !ok {
+		t.Fatal("не скопировалось")
+	}
+	if items, _, own := boardClipGet(); own {
+		check("буфер", items)
+	}
+	if now, _ := os.ReadFile(d.Items[0].Path); !bytes.Equal(now, src) {
+		t.Error("файл картинки изменился")
+	}
+
+	// чужой файл: лишнее отбрасывается, предмет остаётся
+	c := boardDoc{Items: boardItems{
+		{ID: 1, Kind: "note", W: 1, H: 1, FS: 1, FX: true, BW: true, Op: .5, Crop: [4]float64{0, 0, .5, .5}, From: 2, Grp: -5},
+		{ID: 2, Kind: "arr", W: 1, H: 1, FS: 1, From: 99, To: 3, Text: "x"},
+		{ID: 3, Kind: "arr", W: 1, H: 1, FS: 1, From: 1, To: 1},
+	}}
+	if boardClean(&c, nil) != 0 || c.Items[0] != (boardItem{ID: 1, Kind: "note", W: 1, H: 1, FS: 1}) ||
+		c.Items[1] != (boardItem{ID: 2, Kind: "arr", W: 1, H: 1, FS: 1}) || c.Items[2].From != 1 || c.Items[2].To != 0 {
+		t.Errorf("%+v", c.Items)
+	}
+	for _, crop := range [][4]float64{{-.1, 0, 1, 1}, {0, 0, 0, 1}, {.6, 0, .5, 1}, {0, 0, 1e9, 1}} {
+		if it := boardItemTrim(boardItem{Kind: "img", Crop: crop, Op: 7}); it.Crop != [4]float64{} || it.Op != 0 {
+			t.Errorf("обрезка %v: %+v", crop, it)
+		}
+	}
+	if boardItemOK(boardItem{Kind: "arr", W: 1, H: 1}) {
+		t.Error("принята стрелка без толщины")
 	}
 }

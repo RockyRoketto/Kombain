@@ -1,12 +1,12 @@
 // ---------- вкладка «Доска»: модель и отмена ----------
 // Предмет: {id, kind, x, y, w, h (место на поле)}, порядок в bd.items — порядок слоёв. У картинки (kind 'img') ещё path (файл в board-src,
-// см. boardfile.go), pw, ph (её размер). Стикер, текст и раздел — boardnote.js.
-// Файлы доски: boarddraw.js (рисование и подгрузка), boardsnap.js (магнит), boardnote.js (стикеры, текст, разделы), boardinput.js (мышь и клавиши), boardedit.js (слои, копии, буфер),
+// см. boardfile.go), pw, ph (её размер) и правки (boardpic.js). Стикер, текст и раздел — boardnote.js, стрелка — boardarrow.js, grp и lock — boardgroup.js.
+// Файлы доски: boarddraw.js (рисование и подгрузка), boardsnap.js (магнит), boardnote.js (стикеры, текст, разделы), boardpic.js (правки картинки), boardarrow.js (стрелки), boardgroup.js (группы, закрепление), boardinput.js (мышь и клавиши), boardedit.js (слои, копии, буфер),
 // boardbar.js (плашка над выбранным, цвет), boardpanel.js (панели и добавление файлов), boardfile.js (файл доски и список досок).
 const bd = {
   items: [], sel: new Set(),   // sel — id выбранных
   undo: [], redo: [], nextId: 1,
-  tool: 'select',              // 'select', 'hand' или что сейчас ставим: 'note', 'text', 'sec'
+  tool: 'select',              // 'select', 'hand' или что сейчас ставим: 'note', 'text', 'arr', 'sec'
   act: null,                   // что сейчас делает мышь (boardinput.js)
 };
 const BD_UNDO = 100;
@@ -34,10 +34,13 @@ function bdBack(from, to) {
 const bdUndo = () => bdBack(bd.undo, bd.redo), bdRedo = () => bdBack(bd.redo, bd.undo);
 // предметы поменялись: лишние картинки из памяти, кнопки, поле
 function bdChanged() { bdPicsSync(); bdPanels(); bdNameShow(); bdPaint(); }
-function bdSelect(ids) { bd.sel = new Set(ids); bdPanels(); bdPaint(); }
+// группа выбирается целиком; exact — ровно эти
+function bdSelect(ids, exact) { bd.sel = new Set(ids); if (!exact) bd.sel = bdGrown(bd.sel); bdPanels(); bdPaint(); }
 function bdRemove(ids) {
+  if (!bd.items.some(p => ids.has(p.id) && !p.lock)) { say('warn', t('bd.lockedT'), t('bd.lockedD')); return; }
   bdMark();
-  bd.items = bd.items.filter(p => !ids.has(p.id));
+  bd.items = bd.items.filter(p => !ids.has(p.id) || p.lock);
+  bdGrpTidy();
   bd.sel = new Set();
   bdChanged();
 }
@@ -59,10 +62,10 @@ function bdRows(list, wide = Math.sqrt(list.reduce((a, p) => a + (p.w + BD_GAP) 
     cx += p.w + BD_GAP; row = Math.max(row, p.h);
   }
 }
-// левый верхний угол свободного места w × h, ближайшего к тому, чтобы встать серединой в точку (x, y). Раздел вокруг этой точки не мешает: кладём в него
-function bdSpot(w, h, x, y) {
+// левый верхний угол свободного места w × h, ближайшего к тому, чтобы встать серединой в точку (x, y), среди предметов among. Раздел или закреплённая подложка вокруг этой точки не мешают: кладём на них
+function bdSpot(w, h, x, y, among = bd.items) {
   const X = x - w / 2, Y = y - h / 2, G = BD_GAP, far = (a, b) => Math.hypot(a - X, b - Y), xs = [X], ys = [Y];
-  const all = bd.items.filter(p => !(bdIsSec(p) && p.w > w && p.h > h && x > p.x && y > p.y && x < p.x + p.w && y < p.y + p.h));
+  const all = among.filter(p => !bdIsArr(p) && !((bdIsSec(p) || p.lock) && p.w > w && p.h > h && x > p.x && y > p.y && x < p.x + p.w && y < p.y + p.h));
   const near = all.map(p => [far(p.x + (p.w - w) / 2, p.y + (p.h - h) / 2), p]).sort((a, b) => a[0] - b[0]).slice(0, 60);
   for (const [, p] of near) { xs.push(p.x + p.w + G, p.x - G - w); ys.push(p.y + p.h + G, p.y - G - h); }
   const at = xs.flatMap(a => ys.map(b => [a, b])).sort((p, q) => far(...p) - far(...q)), g = G - .01;

@@ -38,8 +38,9 @@ function bdPlan(ms = Math.max(2000, bdf.last + bdf.bytes / 5000 - Date.now())) {
     else bdSave();
   }, ms);
 }
+const BD_FIELDS = ['id', 'kind', 'path', 'x', 'y', 'w', 'h', 'text', 'fs', 'col', 'crop', 'fx', 'fy', 'bw', 'op', 'from', 'to', 'grp', 'lock'];   // boardItem в boardfile.go
 const bdDoc = () => ({
-  items: bd.items.filter(p => p.kind !== 'text' || p.text.trim()).map(({id, kind, path, x, y, w, h, text, fs, col}) => ({id, kind, path, x, y, w, h, text, fs, col})),   // текст, который ещё не начали набирать, не пишем
+  items: bd.items.filter(p => p.kind !== 'text' || p.text.trim()).map(p => Object.fromEntries(BD_FIELDS.map(k => [k, p[k]]))),   // текст, который ещё не начали набирать, не пишем
   view: {x: bdv.x + bdv.W / 2 / bdv.z, y: bdv.y + bdv.H / 2 / bdv.z, z: bdv.z},
 });
 async function bdKeepNow() {
@@ -48,7 +49,7 @@ async function bdKeepNow() {
 }
 const bdKeepDrop = () => { clearTimeout(bdf.keep); bdf.keep = 0; return api('board-keep', {}); };
 
-const bdSmall = p => bdv.pics.get(p.path)?.im.get(BD_LV[0]);
+const bdSmall = p => bdv.pics.get(bdKey(p))?.im.get(BD_LV[0]);
 function bdThumb() {
   bdf.grey = false;
   if (!bd.items.length) return '';
@@ -60,7 +61,7 @@ function bdThumb() {
   for (const p of bd.items) {
     if (!bdIsImg(p)) { bdDrawItem(g, p, k, 0); continue; }
     const m = bdSmall(p);
-    if (m) g.drawImage(m, p.x, p.y, p.w, p.h);
+    if (m) bdPicTo(g, m, p);
     else { bdf.grey = true; g.fillStyle = '#7778'; g.fillRect(p.x, p.y, p.w, p.h); }
   }
   return c.toDataURL('image/jpeg', .8).split(',')[1];
