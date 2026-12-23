@@ -517,7 +517,7 @@ function clOneOf(tool) {
   return cl.pick;
 }
 // палитра на доску картинкой: квадраты с кодами, по пять в ряд
-async function clToBoard(list) {
+async function clPalBlob(list) {
   const cols = Math.min(list.length, 5), W = 200, H = 244, c = new OffscreenCanvas(cols * W, Math.ceil(list.length / cols) * H), g = c.getContext('2d');
   g.font = '600 20px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   list.forEach((col, i) => {
@@ -526,8 +526,9 @@ async function clToBoard(list) {
     g.fillStyle = '#1c1c20'; g.fillRect(x, y + 200, W, 44);
     g.fillStyle = '#e8e8ea'; g.fillText(col.toUpperCase(), x + W / 2, y + 222);
   });
-  bdTake([new File([await c.convertToBlob({type: 'image/png'})], 'palette.png', {type: 'image/png'})]);
+  return c.convertToBlob({type: 'image/png'});
 }
+const clToBoard = async list => bdTake([new File([await clPalBlob(list)], 'palette.png', {type: 'image/png'})]);
 function clSendTo(to) {
   const from = cl.tool, one = clOneOf(from), list = clSetOf(from);
   if (!one) { toast({type: 'warn', title: t('cs.none'), ttl: 2500}); return; }

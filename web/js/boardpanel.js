@@ -34,6 +34,16 @@ async function bdAddPaths(paths, at) {
     if (!await bdNew()) return;
     at = null;
   }
+  if (bdf.example && !bdf.exKeep && !bdHomeOn()) {   // пример не сохраняется: своим картинкам лучше своя доска
+    const a = await askBox(t('bd.exAskT'), t('bd.exAskD'), [
+      {id: 'cancel', text: t('close.cancel')},
+      {id: 'here', text: t('bd.exAskHere')},
+      {id: 'new', text: t('bd.exAskNew'), primary: true},
+    ]);
+    if (a === 'here') bdf.exKeep = true;
+    else if (a !== 'new' || !await bdNew()) return;
+    else at = null;
+  }
   const gen = bdf.gen;
   const r = await api('board-info', {paths: good});
   if (r.error || !r.pics) { say('err', t('bd.noImgTitle'), r.error || ''); return; }

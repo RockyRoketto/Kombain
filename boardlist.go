@@ -355,6 +355,14 @@ func (s *Server) boardFileRoutes(mux *http.ServeMux) {
 		return map[string]any{"path": k.Path, "name": k.Name, "rev": k.Rev, "dirty": k.Dirty, "bytes": fileSize(k.Path), "doc": k.Doc, "lost": lost, "crashed": lastCrashed}
 	})
 
+	post("board-example", func(func(any) bool) any {
+		pics, err := boardExample()
+		if err != nil {
+			return fail(err.Error())
+		}
+		return map[string]any{"pics": pics}
+	})
+
 	mux.HandleFunc("/board-thumb", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if r.Host != s.host || q.Get("t") != s.token {

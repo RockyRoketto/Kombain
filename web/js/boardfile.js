@@ -13,11 +13,13 @@ const bdf = {
   gen: 0,                    // номер открытой доски: ответ, пришедший после перехода, не к ней
   grey: false,               // в миниатюру попали не все картинки
   redone: false,             // и её уже переделывали
+  example: false,            // открыта доска «Пример» (boardexample.js): на диск не пишется
+  exKeep: false,             // и в ней уже решили оставлять свои картинки
   dir: '', list: [],
 };
 const BD_FILE = /\.kboard$/i;
 const bdHomeOn = () => $('boardView').classList.contains('home');
-const bdUnsaved = () => bdf.open && bdf.seq !== bdf.saved && !!(bdf.path || bd.items.length);
+const bdUnsaved = () => bdf.open && !bdf.example && bdf.seq !== bdf.saved && !!(bdf.path || bd.items.length);
 
 // ----- сохранение -----
 // правка доски: зовут bdMark и отмена (board.js)
@@ -53,7 +55,7 @@ function bdKeepSend(body) {
   return bdKeepLast = bdKeepLast.then(() => api('board-keep', body));
 }
 async function bdKeepNow() {
-  if (bdf.open) await bdKeepSend({path: bdf.path, name: bdf.name, rev: bdf.rev, dirty: bdUnsaved(), doc: bdDoc()});
+  if (bdf.open && !bdf.example) await bdKeepSend({path: bdf.path, name: bdf.name, rev: bdf.rev, dirty: bdUnsaved(), doc: bdDoc()});
 }
 const bdKeepDrop = () => bdKeepSend({});
 
@@ -95,9 +97,10 @@ async function bdSaveRun(as) {
   }
   if (!r.path) return false;   // передумали в диалоге
   if (r.fork) toast({type: 'warn', title: t('bd.forkTitle'), text: esc(t('bd.fork', {name: r.name})), ttl: 0});
-  Object.assign(bdf, {path: r.path, name: r.name, rev: r.rev, bytes: r.bytes, saved: seq, last: Date.now(), since: Date.now(), err: ''});
+  Object.assign(bdf, {path: r.path, name: r.name, rev: r.rev, bytes: r.bytes, example: false, saved: seq, last: Date.now(), since: Date.now(), err: ''});
   closeToast('bdsave');
   if (as) toast({type: 'ok', title: t('bd.saved'), text: esc(r.name), ttl: 4000});
+  bdNameShow();
   await bdKeepNow();
   if (bdf.grey && !bdf.redone && tab === 'board') { bdf.grey = false; bdf.redone = true; bdEdited(); }   // один раз: картинки догрузятся, и миниатюра станет полной
   return true;
@@ -128,7 +131,7 @@ function bdShow(d) {
   Object.assign(bd, {items, sel: new Set(), undo: [], redo: [], nextId: items.reduce((a, p) => Math.max(a, p.id + 1), 1)});
   // часть картинок не прочиталась: прежний файл не трогаем, доска сохранится рядом под новым именем
   Object.assign(bdf, {open: true, path: lost ? '' : d?.path || '', name: d?.name || t('bd.newName'), rev: d?.rev || '', bytes: d?.bytes || 0,
-    seq: 0, saved: 0, dropped: -1, since: Date.now(), last: 0, timer: 0, keep: 0, err: '', grey: false, redone: false, gen: bdf.gen + 1});
+    seq: 0, saved: 0, dropped: -1, since: Date.now(), last: 0, timer: 0, keep: 0, err: '', grey: false, redone: false, gen: bdf.gen + 1, example: !!d?.example, exKeep: false});
   bdf.arrived = null;
   bdSort();
   closeToast('bdsave');
@@ -137,7 +140,9 @@ function bdShow(d) {
   if (v) { bdv.z = v.z; bdv.x = v.x - bdv.W / 2 / v.z; bdv.y = v.y - bdv.H / 2 / v.z; bdTouch(); } else bdFit();
   bdChanged(); bdNameShow();
   if (lost) say('warn', t('bd.partTitle'), t('bd.part', {n: tn(lost, 'n.pics')}));
-  if (d && (lost || d.dirty)) bdEdited(); else bdKeepNow();
+  if (bdf.example) bdKeepDrop();   // запись о прошлой доске не должна вернуться после перезагрузки
+  else if (d && (lost || d.dirty)) bdEdited();
+  else bdKeepNow();
 }
 async function bdMove(fn) {
   if (bdf.moving) return false;
@@ -145,7 +150,7 @@ async function bdMove(fn) {
   try { return await fn(); } finally { bdf.moving = false; bdNameShow(); }
 }
 const bdNew = () => bdMove(async () => {
-  if (bdf.open && !bdf.path && !bd.items.length) { bdHome(false); return true; }   // уже новая и пустая
+  if (bdf.open && !bdf.example && !bdf.path && !bd.items.length) { bdHome(false); return true; }   // уже новая и пустая
   if (!await bdLeave()) return false;
   bdShow();
   return true;
@@ -170,9 +175,10 @@ const bdSaveAs = () => dialog(() => bdMove(() => bdSave(true)));
 function bdNameShow() {
   const un = bdUnsaved(), el = $('bdName');
   $('bdNameT').textContent = bdf.moving ? t('bd.opening') : bdf.name;
+  $('bdOwn').classList.toggle('hide', !bdf.example);
   el.classList.toggle('dirty', un);
   el.classList.toggle('err', un && !!bdf.err);
-  el.title = !bdf.open ? '' : bdf.err && un ? t('bd.saveFailed') : un ? t('bd.saving') : bdf.path || t('bd.notYet');
+  el.title = !bdf.open ? '' : bdf.example ? t('bd.exTitle') : bdf.err && un ? t('bd.saveFailed') : un ? t('bd.saving') : bdf.path || t('bd.notYet');
 }
 function bdRename() {
   bdMenu(false);
@@ -215,7 +221,8 @@ function bdWhen(ms) {
 const bdTile = b => `<button type="button" class="bd-tile${b.path === bdf.path ? ' on' : ''}" data-path="${esc(b.path)}" title="${esc(b.path)}">` +
   `<span class="bd-pic"><img src="/board-thumb?t=${TOKEN}&amp;v=${b.mod}&amp;p=${encodeURIComponent(b.path)}" alt="" loading="lazy" onerror="this.remove()"></span><b>${esc(b.name)}</b><small>${esc(bdWhen(b.mod))}</small></button>`;
 function bdListShow() {
-  $('bdTiles').innerHTML = `<button type="button" class="bd-tile bd-plus" data-new><span class="bd-pic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><b>${t('bd.newName')}</b></button>` + bdf.list.map(bdTile).join('');
+  $('bdTiles').innerHTML = `<button type="button" class="bd-tile bd-plus" data-new><span class="bd-pic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><b>${t('bd.newName')}</b></button>` + bdf.list.map(bdTile).join('') +
+    `<button type="button" class="bd-tile bd-plus${bdf.example ? ' on' : ''}" data-do="example"><span class="bd-pic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><b>${t('bd.exName')}</b><small>${t('bd.exTile')}</small></button>`;
   $('bdRecent').innerHTML = bdf.list.filter(b => b.path !== bdf.path).slice(0, 6).map(bdTile).join('');
   $('bdRecentH').classList.toggle('hide', !$('bdRecent').children.length);
   $('bdDir').textContent = $('bdDir').title = bdf.dir;
@@ -259,7 +266,7 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('#bdMenu,#
 window.addEventListener('blur', () => bdMenu(false));
 window.addEventListener('resize', () => bdMenu(false));
 const BD_MENU = {
-  new: bdNew, open: () => dialog(() => bdOpen()), as: bdSaveAs, rename: bdRename, all: bdHomeOpen, back: () => bdHome(false),
+  example: () => bdExample(), new: bdNew, open: () => dialog(() => bdOpen()), as: bdSaveAs, rename: bdRename, all: bdHomeOpen, back: () => bdHome(false),
   dir: () => dialog(async () => {
     const r = await api('board-dir');
     if (r.error) say('err', t('bd.dirFailed'), r.error);
@@ -286,7 +293,12 @@ async function bdStart() {
   }
   await bdListLoad();
   if (bdf.open || bdf.moving) return;
-  if (!bdf.list.length) bdShow(); else bdListShow();
+  if (bdf.list.length) { bdListShow(); return; }
+  // первый раз вместо пустой доски — «Пример»; вернуть его можно из списка досок
+  await tourS.loaded;
+  if (bdf.open || bdf.moving) return;
+  if (!tourSeen('bd.example') && await bdExample()) tourMark(['bd.example']);
+  else if (!bdf.open) bdShow();
 }
 // после сбоя: правки, которые не успели попасть в файл (session.js)
 async function bdRecover(r) {

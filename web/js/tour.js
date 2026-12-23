@@ -1,5 +1,4 @@
-// ---------- обучающие туры по вкладкам ----------
-// Шаг тура: id — уникален и не меняется (текст поправили — тот же id; шаг надо показать заново — новый id,
+// ---------- обучающие туры по вкладкам ----------// Шаг тура: id — уникален и не меняется (текст поправили — тот же id; шаг надо показать заново — новый id,
 // например 'mt.anim.2'; функцию убрали — шаг удалить). sel — селектор или список селекторов: рамка обводит все.
 // kind: 'base' — входит в обычный тур вкладки, 'new' — новинка (у новой установки считается просмотренной).
 // must — шаг не пропускается кнопкой «Пропустить» и показывается, даже когда автопоказ замолчал.
@@ -42,22 +41,20 @@ const TOURS = {
     {id: 'cl.lib', sel: '#clLib', kind: 'base'},
     {id: 'cl.from', sel: '#clTools [data-tool="photo"]', kind: 'new'},
   ],
-  board: [
-    {id: 'bd.add', sel: '#bdImg', kind: 'new'},
-    {id: 'bd.note', sel: ['#bdNote', '#bdText'], kind: 'new'},
-    {id: 'bd.arr', sel: '#bdArr', kind: 'new'},
-    {id: 'bd.sec', sel: '#bdSec', kind: 'new'},
-    {id: 'bd.name', sel: '#bdName', kind: 'new'},
-    {id: 'bd.copy', sel: '#bdName', kind: 'base'},
-    {id: 'bd.tidy', sel: '#bdTidy', kind: 'new'},
-    {id: 'bd.magnet', sel: '#bdCanvas', kind: 'base'},
-    {id: 'bd.pic', sel: '#bdCanvas', kind: 'base'},
-    {id: 'bd.send', sel: '#bdBar [data-do="send"]', kind: 'new'},
-    {id: 'bd.export', sel: '#bdExport', kind: 'new'},
-    {id: 'bd.group', sel: '#bdCanvas', kind: 'base'},
+  board: [   // идёт по доске «Пример» (boardexample.js); на своей доске шаги без элемента пропускаются
+    {id: 'bd.tab', sel: '#tabs [data-t="board"]', kind: 'new'},
+    {id: 'bd.ex', sel: '#bdOwn', kind: 'base'},
     {id: 'bd.tools', sel: '#bdTools', kind: 'base'},
     {id: 'bd.zoom', sel: '#bdZoom', kind: 'base'},
-    {id: 'bd.undo', sel: ['#bdUndo', '#bdRedo'], kind: 'base'},
+    {id: 'bd.add', sel: '#bdImg', kind: 'base'},
+    {id: 'bd.note', sel: ['#bdNote', '#bdText'], kind: 'base'},
+    {id: 'bd.arr', sel: ['#bdArr', '#bdSec'], kind: 'base'},
+    {id: 'bd.pic', sel: '#bdCanvas', kind: 'base'},
+    {id: 'bd.magnet', sel: '#bdCanvas', kind: 'base'},
+    {id: 'bd.tidy', sel: '#bdTidy', kind: 'base'},
+    {id: 'bd.export', sel: '#bdExport', kind: 'base'},
+    {id: 'bd.name', sel: '#bdName', kind: 'base'},
+    {id: 'bd.send', sel: '#bdBar [data-do="send"]', kind: 'new'},   // кнопка есть, только пока выбрана картинка
   ],
   gen: [   // без скачанной модели вместо холста экран установки: шаги холста и ленты покажутся позже
     {id: 'gn.prompt', sel: '#gnPrompt', kind: 'base'},
@@ -425,6 +422,7 @@ async function tourOpen(id, mode) {
     if (!gg.strip.length) await ggStripLoad();
     if (gg.strip.length) ggLb(gg.strip, 0);
   }
+  if (id === 'board' && (!bdf.open || bdHomeOn())) { bdInit(); await bdExample(); }   // тур «Доски» идёт по доске, а не по списку
   clearTimeout(tourS.timer);
   setTimeout(() => {
     clearTimeout(tourS.timer);
@@ -483,6 +481,8 @@ const TIPS = [
   {id: 'cl.mesh', tab: 'color', sel: '#meshMap'},
   {id: 'cl.undo', tab: 'color', sel: '#clLib'},
   {id: 'bd.more', tab: 'board', sel: '#bdTools'},
+  {id: 'bd.keys', tab: 'board', sel: '#bdZoom'},
+  {id: 'bd.file', tab: 'board', sel: '#bdName'},
   {id: 'gn.paste', tab: 'gen', sel: '#gnRefsSec'},
   {id: 'gn.split', tab: 'gen', sel: '#gnVSplit'},
   {id: 'bm.zoom', tab: 'util', sel: '#bmZoomL'},

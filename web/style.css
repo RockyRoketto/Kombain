@@ -2826,6 +2826,9 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 @media (max-height:600px){.bd-fr{display:none}}
 .bd-name{left:14px;top:14px;max-width:min(340px,calc(100% - 370px))}
 @media (max-width:960px){.bd-name{max-width:calc(100% - 290px)}}
+.bd-own{position:absolute;left:0;right:0;top:19px;width:max-content;margin:0 auto;white-space:nowrap}
+@media (max-width:960px){.bd-own{top:66px}}
+.bd-view.home .bd-own{display:none}
 .bd-name>button{min-width:0;gap:7px;color:var(--tx);font-weight:600}
 .bd-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bd-name svg{width:15px;height:15px;flex:none;color:var(--dim)}

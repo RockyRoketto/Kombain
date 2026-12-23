@@ -172,6 +172,7 @@ async function bdTakeRun(srcs) {
   }
   try {
     await bdReady();
+    if (bdf.example && !await bdNew()) throw new Error(t('bd.opening'));   // «Пример» не сохраняется, там это пропало бы
     const gen = bdf.gen, r = await api('board-info', {paths});
     if (r.error || !r.pics) throw new Error(r.error || t('bd.formats'));
     if (r.bad.length) say('warn', t('bd.badTitle'), nameList(r.bad, n => n).join(', '));

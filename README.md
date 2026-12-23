@@ -83,20 +83,16 @@ Gradients, palettes and everything you need to pick and check a color.
 
 ### Board
 
-An endless canvas where you gather references, screenshots and ideas in one place.
+An endless canvas where you gather references, screenshots and ideas in one place. The first visit opens an example board that shows the way around.
 
-- Drop pictures and whole folders from Explorer, or a picture straight from the browser, and paste screenshots or text with Ctrl+V.
-- Sticky notes, text and sections in eight colors that look the same in the dark and light themes. A section moves and copies together with everything inside it.
-- Arrows stick to items and follow them. Items can be grouped, and a backdrop can be locked in place.
-- Crop, flip, black and white and opacity right on the board. The picture file stays untouched, so edits can be removed at any time.
-- Snapping like in Figma: items stick to the edges and centres of neighbours and sections, and to even gaps. "Tidy up" lines everything up in even rows.
-- A bar above the selection: color, text size, duplicate, delete. Resize by the corners, layer order, undo and redo. Double-click to view a picture large.
-- Copy items from board to board in full quality, even if the first board has already been deleted.
-- Hundreds of large photos stay smooth: up close the original loads, and on slower PCs the board lowers its detail while moving.
-- Works with the other tabs: "Send to…" passes pictures on with the board edits applied, and "To board" brings in generated pictures, video frames, palettes, QR codes and finished files.
-- Export the whole board, a section or the selection to PNG or PDF. Pictures are taken from the originals; a very large board is saved smaller, and you are told before saving.
-- A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague and delete the originals.
-- All boards are shown as tiles with previews, one click apart. After a crash, unsaved changes can be restored.
+- Drop pictures and folders from Explorer or straight from the browser, paste screenshots and text with Ctrl+V.
+- Sticky notes, text, arrows and sections; items snap to each other like in Figma, and "Tidy up" lines them up in even rows.
+- Crop, flip, black and white and opacity right on the board: the picture file stays untouched.
+- "Send to…" passes pictures to the other tabs, "To board" brings in generated pictures, video frames, palettes and QR codes. The board or any part of it exports to PNG or PDF.
+- A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague. Copy items from board to board in full quality.
+- Hundreds of large photos stay smooth, also on slower PCs.
+
+<img src="docs/screens/en/board.jpg" width="100%" alt="Board: the example board with references, sticky notes and the actions above a selected picture">
 
 ### Utilities
 
