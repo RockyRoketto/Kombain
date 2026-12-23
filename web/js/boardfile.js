@@ -9,6 +9,7 @@ const bdf = {
   timer: 0, keep: 0, job: null, err: '',
   dropped: -1,               // номер правки, которую решили не сохранять
   moving: false,             // идёт переход на другую доску
+  arrived: null,             // что положили «На доску» с другой вкладки: показать при заходе (boardlink.js)
   gen: 0,                    // номер открытой доски: ответ, пришедший после перехода, не к ней
   grey: false,               // в миниатюру попали не все картинки
   redone: false,             // и её уже переделывали
@@ -121,6 +122,7 @@ function bdShow(d) {
   // часть картинок не прочиталась: прежний файл не трогаем, доска сохранится рядом под новым именем
   Object.assign(bdf, {open: true, path: lost ? '' : d?.path || '', name: d?.name || t('bd.newName'), rev: d?.rev || '', bytes: d?.bytes || 0,
     seq: 0, saved: 0, dropped: -1, since: Date.now(), last: 0, timer: 0, keep: 0, err: '', grey: false, redone: false, gen: bdf.gen + 1});
+  bdf.arrived = null;
   bdSort();
   closeToast('bdsave');
   bdHome(false);

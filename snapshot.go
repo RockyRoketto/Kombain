@@ -101,7 +101,7 @@ func snapPublish(tmp, dst string) (string, error) {
 }
 
 // saveMontFrame сохраняет кадр монтажа в момент at: все слои в полном разрешении, собранные тем же движком, что и результат.
-func saveMontFrame(ffm string, p Project, at float64) (string, error) {
+func saveMontFrame(ffm string, p Project, at float64, to ...string) (string, error) {
 	p.In, p.Out = max(at, 0), max(at, 0)+1e-6 // tlRange сам расширит до одного кадра
 	if p.Subs != nil && p.Subs.Mode == subsModeTrk {
 		p.Subs = nil // дорожка не часть кадра
@@ -119,6 +119,12 @@ func saveMontFrame(ffm string, p Project, at float64) (string, error) {
 	if isTemp(lead) {
 		dir = defaultOut()
 		os.MkdirAll(dir, 0o755)
+	}
+	if len(to) > 0 && to[0] != "" { // кадр для доски
+		dir = to[0]
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", err
+		}
 	}
 	tmp := filepath.Join(dir, fmt.Sprintf(".frame-%d.tmp", time.Now().UnixNano()))
 	defer os.Remove(tmp)
@@ -144,7 +150,7 @@ func saveMontFrame(ffm string, p Project, at float64) (string, error) {
 
 // saveFrame сохраняет рядом с оригиналом кадр, который плеер показывает в момент at. Время в имени файла то же, что в плеере.
 // Копия для просмотра (proxy) всегда начинается с нуля, а оригинал плеер показывает по его собственным меткам времени.
-func saveFrame(ffm, src string, at float64, proxy bool) (string, error) {
+func saveFrame(ffm, src string, at float64, proxy bool, to ...string) (string, error) {
 	if !fileExists(src) {
 		return "", errors.New(tr("media.notFound"))
 	}
@@ -158,6 +164,12 @@ func saveFrame(ffm, src string, at float64, proxy bool) (string, error) {
 	if isTemp(src) { // перетащенный файл: его папка временная
 		dir = defaultOut()
 		os.MkdirAll(dir, 0o755)
+	}
+	if len(to) > 0 && to[0] != "" { // кадр для доски
+		dir = to[0]
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", err
+		}
 	}
 	at = max(at, 0)
 	seek := at

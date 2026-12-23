@@ -26,12 +26,14 @@ const TOURS = {
     {id: 'mt.keys', sel: '#tkKeysBtn', kind: 'base'},
     {id: 'mt.project', sel: ['#mtOpenProject', '#mtSaveProject'], kind: 'base'},
     {id: 'mt.send', sel: '#mtSend', kind: 'base'},
+    {id: 'mt.board', sel: '#mtBoard', kind: 'new'},
   ],
   play: [   // без файла видны только первые два шага, остальные покажутся, когда файл откроют
     {id: 'pl.drop', sel: '#plDrop', kind: 'base'},
     {id: 'pl.queue', sel: '.pl-side', kind: 'base'},
     {id: 'pl.ctl', sel: '#plCtl', kind: 'base'},
     {id: 'pl.send', sel: ['#plToConv', '#plToMont', '#plTrim'], kind: 'base'},
+    {id: 'pl.board', sel: '#plBoard', kind: 'new'},
   ],
   color: [
     {id: 'cl.tools', sel: '#clTools', kind: 'base'},
@@ -50,6 +52,7 @@ const TOURS = {
     {id: 'bd.tidy', sel: '#bdTidy', kind: 'new'},
     {id: 'bd.magnet', sel: '#bdCanvas', kind: 'base'},
     {id: 'bd.pic', sel: '#bdCanvas', kind: 'base'},
+    {id: 'bd.send', sel: '#bdBar [data-do="send"]', kind: 'new'},
     {id: 'bd.group', sel: '#bdCanvas', kind: 'base'},
     {id: 'bd.tools', sel: '#bdTools', kind: 'base'},
     {id: 'bd.zoom', sel: '#bdZoom', kind: 'base'},
@@ -76,6 +79,7 @@ const TOURS = {
     {id: 'gv.save', sel: '#gnLbSave', kind: 'base'},
     {id: 'gv.send', sel: '#gnLbSend', kind: 'base'},
     {id: 'gv.qr', sel: '#gnLbSend [data-to="qr"]', kind: 'new'},
+    {id: 'gv.board', sel: '#gnLbSend [data-to="board"]', kind: 'new'},
   ],
   util: [   // общий для всех инструментов «Утилит»: рамка на видимом элементе выбранного инструмента
     {id: 'ut.tools', sel: '#utTools', kind: 'base'},
@@ -85,6 +89,7 @@ const TOURS = {
     {id: 'ut.fix', sel: '#bgEdit', kind: 'base'},
     {id: 'ut.qr', sel: '#utTools [data-tool="qr"]', kind: 'new'},
     {id: 'ut.qrMode', sel: '#qrMode', kind: 'new'},   // тут, а не в туре qr: у тура инструмента не больше 4 шагов
+    {id: 'ut.qrBoard', sel: '#qrToBoard', kind: 'new'},
   ],
   // туры инструментов «Утилит» (UT_TOUR): идут сразу после непросмотренного общего тура util, одной лентой
   fav: [

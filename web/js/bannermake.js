@@ -792,6 +792,7 @@ async function bmRun() {
   if (!q.match.trim()) { say('warn', t('start.whereTitle'), t('bm.noMatch')); $('bmMatch').focus(); return; }
   bmBusy = true; bmAbort = new AbortController();
   Object.keys(bmSt).forEach(k => delete bmSt[k]);
+  bmOuts = []; $('bmToBoard').classList.add('hide');
   bmRender();
   const b = await api('bmk-begin', q);
   if (b.error) { bmBusy = false; bmAbort = null; bmRender(); say('warn', t('bm.failTitle'), esc(b.error)); return; }
@@ -809,19 +810,23 @@ async function bmRun() {
     else {
       const big = (r.jpgBig ? ' · ' + t('bm.jpgBig') : '') + (r.webpBig ? ' · ' + t('bm.webpBig') : '');
       bmSt[sl.name] = {st: 'ok', msg: `PNG ${fmtSize(r.png)}` + (r.jpg ? ` · JPG ${fmtSize(r.jpg)} · WebP ${fmtSize(r.webp)}` : '') + big};
+      if (r.path) bmOuts.push(r.path);
       done++;
     }
     bmRender();
   }
   bmBusy = false; bmAbort = null; bmRender(); bmCheck();
+  $('bmToBoard').classList.toggle('hide', !bmOuts.length);
   const open = async () => { const r = await api('open-dir', {path: b.dir}); if (r.error) say('warn', t('folder.title'), r.error); };
   const first = bmSlots.map(s => bmSt[s.name]).find(s => s && s.st === 'error');
   toast({id: 'done', type: fail ? 'err' : stopped ? 'warn' : 'ok',
     title: stopped ? t('done.stopped') : t('bm.doneTitle', {n: done}),
     text: esc(b.dir) + (first ? '<br>' + esc(first.msg) : ''),
-    actions: done ? [{t: t('btn.openFolder'), primary: true, keep: true, fn: open}] : [],
+    actions: done ? [{t: t('bd.toBoard'), keep: true, fn: () => bdTake(bmOuts)}, {t: t('btn.openFolder'), primary: true, keep: true, fn: open}] : [],
     ttl: fail ? 0 : 15000});
 }
+let bmOuts = [];   // готовые PNG последней сборки: для «На доску»
+$('bmToBoard').onclick = () => bdTake(bmOuts);
 $('bmStart').onclick = bmRun;
 $('bmStop').onclick = () => { if (bmAbort) bmAbort.abort(); };
 

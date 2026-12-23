@@ -160,6 +160,7 @@ func (s *Server) routes() *http.ServeMux {
 		var body struct {
 			Project Project `json:"project"`
 			At      float64 `json:"at"`
+			Board   bool    `json:"board"` // кадр сразу на доску: в её папку
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		s.mu.Lock()
@@ -169,12 +170,12 @@ func (s *Server) routes() *http.ServeMux {
 			writeJSON(w, map[string]any{"error": tr("snap.noFrame")})
 			return
 		}
-		p, err := saveMontFrame(ffm, body.Project, body.At)
+		p, err := saveMontFrame(ffm, body.Project, body.At, boardOutIf(body.Board))
 		if err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, map[string]any{"name": filepath.Base(p), "dir": filepath.Dir(p)})
+		writeJSON(w, map[string]any{"name": filepath.Base(p), "dir": filepath.Dir(p), "path": p})
 	}))
 
 	mux.HandleFunc("/api/snapshot", s.api(func(w http.ResponseWriter, r *http.Request) {
@@ -182,6 +183,7 @@ func (s *Server) routes() *http.ServeMux {
 			Path  string  `json:"path"`
 			At    float64 `json:"at"`
 			Proxy bool    `json:"proxy"`
+			Board bool    `json:"board"`
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		s.mu.Lock()
@@ -191,12 +193,12 @@ func (s *Server) routes() *http.ServeMux {
 			writeJSON(w, map[string]any{"error": tr("snap.noFrame")})
 			return
 		}
-		p, err := saveFrame(ffm, body.Path, body.At, body.Proxy)
+		p, err := saveFrame(ffm, body.Path, body.At, body.Proxy, boardOutIf(body.Board))
 		if err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, map[string]any{"name": filepath.Base(p), "dir": filepath.Dir(p)})
+		writeJSON(w, map[string]any{"name": filepath.Base(p), "dir": filepath.Dir(p), "path": p})
 	}))
 
 	mux.HandleFunc("/api/state", s.api(func(w http.ResponseWriter, r *http.Request) {

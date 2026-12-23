@@ -77,18 +77,21 @@ async function bdDropFiles(entries, at) {
   if (paths.length) api('discard', {paths});   // на доске уже своя копия
 }
 
-let bdInited = false;
+let bdInited = false, bdStarted = false;
+// всё, что нужно доске до первого показа: её зовут и «На доску» с других вкладок (boardlink.js)
+function bdInit() {
+  if (bdInited) return;
+  bdInited = true;
+  if (bdv.soft = bdSoftCheck()) bdv.low = 2;
+  api('board-info', {paths: []}).then(r => { if (r.mem) bdv.limit = r.mem * 1048576; });
+  bdTheme();
+}
 function bdTabChanged() {
   if (tab !== 'board') { if (bdInited) { bdActCancel(); bdSpace = false; bdMenu(false); bdRest(); bdSave(); } return; }
-  if (!bdInited) {
-    bdInited = true;
-    if (bdv.soft = bdSoftCheck()) bdv.low = 2;
-    api('board-info', {paths: []}).then(r => { if (r.mem) bdv.limit = r.mem * 1048576; });
-    bdTheme();
-    if (!bdf.open) bdStart();
-  }
+  bdInit();
+  if (!bdStarted) { bdStarted = true; if (!bdf.open) bdStart(); }
   if (bdf.grey) { bdf.grey = false; bdEdited(); }   // ушли раньше, чем загрузились картинки: миниатюра доделается сейчас
-  bdResize(); bdPanels(); bdCursor(); bdZoomText(); bdPaint();
+  bdResize(); bdPanels(); bdCursor(); bdZoomText(); bdPaint(); bdShowArrived();
 }
 
 $('boardView').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });   // фокус не уходит на кнопку: пробел остаётся за полем

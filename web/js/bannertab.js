@@ -119,6 +119,7 @@ function bRender() {
         (snap.ffmpeg ? `<div class="badge th" data-bprev="${esc(it.path)}" title="${t('list.preview')}"><img src="${thumbUrl(it.path, .1, 160) + (s && s.dstSize ? '&v=' + s.dstSize : '')}" alt="" loading="lazy" onerror="this.remove()"><span class="ex">png</span></div>`
                      : '<div class="badge">png</div>') +
         `<div class="meta"><div class="n">${esc(it.name)}</div><div class="sub">${sub}</div></div>` +
+        (cls === 'ok' ? `<button class="cmpb" data-bd="${esc(it.path)}">${t('bd.toBoard')}</button>` : '') +
         `<div class="pill">${status}</div>` + (snap.running ? '' : `<button class="x" data-bx="${esc(it.path)}" title="${t('list.remove')}">✕</button>`) + '</div>';
     }).join('');
   if (html + list === bLast) return;   // не перерисовываем без нужды — иначе мигают превью
@@ -173,7 +174,8 @@ async function bDone(s) {
     list: er.map(f => `<b style="display:inline;font-size:12.5px;color:var(--tx-em)">${esc(f.name)}</b> — ${esc(f.hint || f.msg)}`)
       .concat(miss.length ? [t('b.notAmong', {names: miss.map(esc).join(', ')})] : [])
       .concat(wrong.length ? [t('b.sizeList', {names: wrong.join(', ')})] : []),
-    actions: made ? [{t: t('b.openJpeg'), primary: true, keep: true, fn: open(out.jpg)},
+    actions: made ? [{t: t('bd.toBoard'), fn: () => bdTake(bFiles.filter(f => bres[f.path]?.status === 'ok').map(f => f.path))},
+                     {t: t('b.openJpeg'), primary: true, keep: true, fn: open(out.jpg)},
                      {t: t('b.openWebp'), keep: true, fn: open(out.webp)}] : [],
     ttl: er.length ? 0 : 15000});
 }

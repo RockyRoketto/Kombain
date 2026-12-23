@@ -67,14 +67,15 @@ function trackFrame(v) {
 }
 const frameTime = v => !v.paused && !v.seeking && shownFrame.has(v) ? shownFrame.get(v) : v.currentTime;
 // Сохранить кадр из исходного файла рядом с ним (snapshot.go)
-async function saveShot(btn, v, path) {
+async function saveShot(btn, v, path, board) {
   btn.disabled = true;
-  const r = await api('snapshot', {path, at: frameTime(v), proxy: v.src.includes('proxy=1')});
+  const r = await api('snapshot', {path, at: frameTime(v), proxy: v.src.includes('proxy=1'), board});
   btn.disabled = false;
-  shotDone(r);
+  shotDone(r, board);
 }
-function shotDone(r) {
+function shotDone(r, board) {
   if (r.error) { say('err', t('snap.failed'), r.error); return; }
+  if (board) { bdTake([r.path]); return; }
   toast({id: 'snap', type: 'ok', title: t('snap.saved'), text: esc(r.name), ttl: 12000,
     actions: [{t: t('btn.openFolder'), primary: true, fn: async () => { const o = await api('open-dir', {path: r.dir}); if (o.error) say('warn', t('folder.title'), o.error); }}]});
 }
@@ -190,6 +191,7 @@ function makePlayer(p, o = {}) {
     stage.classList.toggle('audio', !isVideo);
     ctl.classList.remove('hide');
     el('Shot').classList.toggle('hide', !isVideo);
+    el('Board')?.classList.toggle('hide', !isVideo);
     el('Dur').textContent = fmtDur(mi.dur);
     seek.setAttribute('aria-valuemax', Math.round(mi.dur));
     drawTime(at || 0);
@@ -233,6 +235,7 @@ function makePlayer(p, o = {}) {
     el('Loop').classList.toggle('on', v.loop);
   };
   el('Shot').onclick = () => { if (s.it) saveShot(el('Shot'), v, s.it.path); };
+  if (el('Board')) el('Board').onclick = () => { if (s.it) saveShot(el('Board'), v, s.it.path, true); };
   v.addEventListener('play', () => { stage.classList.add('playing'); el('Play').classList.add('playing'); tick(); });
   v.addEventListener('pause', () => { stage.classList.remove('playing'); el('Play').classList.remove('playing'); });
   v.addEventListener('timeupdate', () => { if (s.it && !s.scrub) drawTime(v.currentTime); });

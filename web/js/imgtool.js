@@ -24,6 +24,7 @@ function imRender() {
     return `<div class="f sel ${it.st === 'run' ? 'running' : it.st}" title="${esc(it.path)}">` +
       (snap.ffmpeg ? `<div class="badge th"><img src="${thumbUrl(it.path, .1, 160)}" alt="" loading="lazy" onerror="this.remove()"><span class="ex">${esc(ext)}</span></div>` : `<div class="badge">${esc(ext)}</div>`) +
       `<div class="meta"><div class="n">${esc(it.name)}</div><div class="sub">${sub}</div></div>` +
+      (it.st === 'ok' ? `<button class="cmpb" data-bd="${esc(it.out)}">${t('bd.toBoard')}</button>` : '') +
       `<div class="pill">${pill}</div>` + (imBusy ? '' : `<button class="x" data-imx="${esc(it.path)}" title="${t('list.remove')}">✕</button>`) + '</div>';
   }).join('');
   if ($('imList').innerHTML !== list) $('imList').innerHTML = list;
@@ -88,19 +89,20 @@ async function imRun() {
   if (imOutMode === 'folder' && !$('imOutDir').value.trim()) { say('warn', t('start.whereTitle'), t('start.where')); return; }
   imBusy = true; imAbort = new AbortController(); imSaveOpts(); imRender();
   const opts = imOpts();
+  const outs = [];
   let done = 0, fail = 0, last = '', stopped = false;
   for (const it of imPending()) {
     it.st = 'run'; imRender();
     const r = await api('img-file', {path: it.path, opts}, imAbort.signal);
     if (r.aborted) { stopped = true; break; }
     if (r.error) { it.st = 'error'; it.msg = r.error; fail++; }
-    else { it.st = 'ok'; it.out = r.path; done++; last = r.path; }
+    else { it.st = 'ok'; it.out = r.path; done++; last = r.path; outs.push(r.path); }
     imRender();
   }
   imFiles.forEach(f => { if (f.st === 'run') f.st = ''; });
   imBusy = false; imAbort = null; imRender();
   if (stopped) toast({type: 'warn', title: t('upc.stopped'), text: done ? esc(t('imc.done', {n: done})) : '', ttl: 3000});
-  else if (done) toast({type: 'ok', title: t('imc.done', {n: done}), text: fail ? esc(t('imc.fail', {n: fail})) : '', ttl: 4000, actions: last ? [{t: t('bgc.show'), fn: () => api('gen-reveal', {path: last})}] : []});
+  else if (done) toast({type: 'ok', title: t('imc.done', {n: done}), text: fail ? esc(t('imc.fail', {n: fail})) : '', ttl: 8000, actions: last ? [{t: t('bgc.show'), fn: () => api('gen-reveal', {path: last})}, {t: t('bd.toBoard'), fn: () => bdTake(outs)}] : []});
   else if (fail) toast({type: 'warn', title: t('imc.failTitle'), text: esc(imFiles.find(f => f.st === 'error').msg), ttl: 8000});
 }
 pickButtons('imAddFiles', 'imAddFolder', imAdd);

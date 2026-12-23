@@ -23,7 +23,7 @@ function upRender() {
     return `<div class="f sel ${it.st === 'run' ? 'running' : it.st}" title="${esc(it.path)}">` +
       (snap.ffmpeg ? `<div class="badge th"><img src="${thumbUrl(it.path, .1, 160)}" alt="" loading="lazy" onerror="this.remove()"><span class="ex">${esc(ext)}</span></div>` : `<div class="badge">${esc(ext)}</div>`) +
       `<div class="meta"><div class="n">${esc(it.name)}</div><div class="sub">${sub}</div></div>` +
-      (it.st === 'ok' ? `<button class="cmpb" data-upc="${esc(it.path)}">${t('ut.cmp')}</button>` : '') +
+      (it.st === 'ok' ? `<button class="cmpb" data-bd="${esc(it.out)}">${t('bd.toBoard')}</button><button class="cmpb" data-upc="${esc(it.path)}">${t('ut.cmp')}</button>` : '') +
       `<div class="pill">${pill}</div>` + (upBusy ? '' : `<button class="x" data-upx="${esc(it.path)}" title="${t('list.remove')}">✕</button>`) + '</div>';
   }).join('');
   if ($('upList').innerHTML !== list) $('upList').innerHTML = list;
@@ -40,6 +40,7 @@ async function upRun() {
   if (upOutMode === 'folder' && !$('upOutDir').value.trim()) { say('warn', t('start.whereTitle'), t('start.where')); return; }
   const outDir = upOutMode === 'folder' ? $('upOutDir').value.trim() : '';
   upBusy = true; upAbort = new AbortController(); upRender();
+  const outs = [];
   let done = 0, fail = 0, last = '', stopped = false;
   for (const it of upPending()) {
     it.st = 'run'; it.t0 = Date.now(); upRender();
@@ -48,13 +49,13 @@ async function upRun() {
     if (r.error) {
       it.st = 'error'; it.msg = r.error; fail++;
       if (r.needModel) { upNeedModel(r.error); break; }
-    } else { it.st = 'ok'; it.out = r.path; done++; last = r.path; }
+    } else { it.st = 'ok'; it.out = r.path; done++; last = r.path; outs.push(r.path); }
     upRender();
   }
   upFiles.forEach(f => { if (f.st === 'run') f.st = ''; });
   upBusy = false; upAbort = null; upRender();
   if (stopped) toast({type: 'warn', title: t('upc.stopped'), text: done ? esc(t('upc.done', {n: done})) : '', ttl: 3000});
-  else if (done) toast({type: 'ok', title: t('upc.done', {n: done}), text: fail ? esc(t('upc.fail', {n: fail})) : '', ttl: 4000, actions: last ? [{t: t('bgc.show'), fn: () => api('gen-reveal', {path: last})}] : []});
+  else if (done) toast({type: 'ok', title: t('upc.done', {n: done}), text: fail ? esc(t('upc.fail', {n: fail})) : '', ttl: 8000, actions: last ? [{t: t('bgc.show'), fn: () => api('gen-reveal', {path: last})}, {t: t('bd.toBoard'), fn: () => bdTake(outs)}] : []});
   else if (fail) toast({type: 'warn', title: t('gg.upFail'), text: esc(upFiles.find(f => f.st === 'error').msg), ttl: 8000});
 }
 function upNeedModel(msg) {

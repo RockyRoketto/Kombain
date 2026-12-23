@@ -182,7 +182,7 @@ func bmkOne(ctx context.Context, ffm, dir, name string, img image.Image) (map[st
 	if err := writeFileAtomic(pngPath, buf.Bytes()); err != nil {
 		return nil, err
 	}
-	res := map[string]any{"ok": true}
+	res := map[string]any{"ok": true, "path": pngPath}
 	if fileSize(pngPath) > bannerLimit {
 		if _, err := shrinkPNG(ctx, ffm, pngPath); err != nil {
 			return nil, fmt.Errorf("%s: %w", tr("banner.shrinkFailed"), err)

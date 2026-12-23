@@ -255,6 +255,7 @@ function bdCtx(cx, cy, p) {
     '-']),
     ...(bdLone() ? [{label: t(secs ? 'bd.rename' : 'bd.edit'), key: 'Enter', run: () => bdEdit(p)}] : []),
     ...(bdIsImg(p) ? [{label: t('bd.look'), key: t('bd.dbl'), run: () => bdLook(p)}] : []),
+    ...(bdSendList().length ? [{label: t('bd.send'), run: () => bdSendMenu({left: cx, right: cx, top: cy, bottom: cy})}] : []),
     ...(bdIsImg(p) && bd.sel.size === 1 && !p.lock ? [{label: t('bd.crop'), key: 'Enter', run: () => bdCropStart()}] : []),
     ...(pics.length ? [
     {label: t('bd.flipH'), key: 'Shift+H', run: () => bdFlip('fx')},

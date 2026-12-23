@@ -609,6 +609,8 @@ function qrButtons() {
   $('qrSave').disabled = qr.busy ? false : batch ? !n || noPic : !ready;
   $('qrCopy').disabled = qr.busy || !ready;
   $('qrCopy').classList.toggle('hide', batch);
+  $('qrToBoard').disabled = $('qrCopy').disabled;
+  $('qrToBoard').classList.toggle('hide', batch);
   $('qrSave').textContent = qr.busy ? t('qr.stop') : batch ? t('qr.saveAll', {n}) : t('qr.save');
   $('qrDirRow').classList.toggle('hide', !batch);
 }
@@ -891,20 +893,29 @@ async function qrSaveAll() {
     actions: done ? [{t: t('btn.openFolder'), primary: true, keep: true, fn: async () => { const x = await api('open-dir', {path: dir}); if (x.error) say('warn', t('folder.title'), x.error); }}] : []});
 }
 $('qrSave').addEventListener('click', () => { if (qr.busy) { qr.stop = true; return; } if (qrBatchOn()) qrSaveAll(); else qrSaveOne(); });
-$('qrCopy').addEventListener('click', async () => {
+// картинка кода, как она есть сейчас: для буфера и для доски
+async function qrPngCanvas() {
   let cv;
   if (qr.mode === 'ai') {
-    const v = qrAiCur(); if (!v) return;
+    const v = qrAiCur(); if (!v) return null;
     cv = await qrAiCanvas(v, Math.min(qr.size, 2048), false);
   } else {
-    if (!qr.m) return;
+    if (!qr.m) return null;
     const S = qrSceneOf(qr.m), im = qrLogoOn() ? await qrImgReady(qr.logo) : null;
     if (S.pic && S.pic.src) await qrImgReady(S.pic.src);
     cv = qrCanvas(S, Math.min(qr.size, 2048), im, false);
   }
+  return cv;
+}
+$('qrCopy').addEventListener('click', async () => {
+  const cv = await qrPngCanvas();
   if (!cv) return;
   const r = await api('qr-copy', {png: await qrB64(await qrBlob(cv, 'png'))});
   if (r.error) say('err', t('qr.copyErr'), r.error);
   else toast({type: 'ok', title: t('qr.copied'), ttl: 2000});
+});
+$('qrToBoard').addEventListener('click', async () => {
+  const cv = await qrPngCanvas();
+  if (cv) bdTake([new File([await qrBlob(cv, 'png')], 'qr.png', {type: 'image/png'})]);
 });
 // запуск — в конце qrpic.js (там виды «Картинка» и «Нейросеть», их константы нужны уже первому показу)

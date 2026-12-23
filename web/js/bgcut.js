@@ -25,7 +25,7 @@ function bgRender() {
     return `<div class="f sel ${it.st === 'run' ? 'running' : it.st}${bgFixItem() === it && bgFiles.length > 1 ? ' picked' : ''}" data-bgp="${esc(it.path)}" title="${esc(it.path)}">` +
       (snap.ffmpeg ? `<div class="badge th"><img src="${thumbUrl(it.path, .1, 160)}" alt="" loading="lazy" onerror="this.remove()"><span class="ex">${esc(ext)}</span></div>` : `<div class="badge">${esc(ext)}</div>`) +
       `<div class="meta"><div class="n">${esc(it.name)}</div><div class="sub">${sub}</div></div>` +
-      (it.st === 'ok' ? `<button class="cmpb" data-bgc="${esc(it.path)}">${t('ut.cmp')}</button><button class="cmpb ce-go" data-bgf="${esc(it.path)}" title="${esc(t('ce.btn') + ': ' + t('ce.btnS'))}" aria-label="${esc(t('ce.btn'))}">${CE_ICON}<span>${t('ce.btn')}</span></button>` : '') +
+      (it.st === 'ok' ? `<button class="cmpb" data-bd="${esc(it.out)}">${t('bd.toBoard')}</button><button class="cmpb" data-bgc="${esc(it.path)}">${t('ut.cmp')}</button><button class="cmpb ce-go" data-bgf="${esc(it.path)}" title="${esc(t('ce.btn') + ': ' + t('ce.btnS'))}" aria-label="${esc(t('ce.btn'))}">${CE_ICON}<span>${t('ce.btn')}</span></button>` : '') +
       `<div class="pill">${pill}</div>` + (bgBusy ? '' : `<button class="x" data-bgx="${esc(it.path)}" title="${t('list.remove')}">✕</button>`) + '</div>';
   }).join('');
   if ($('bgList').innerHTML !== list) { $('bgList').innerHTML = list; nextGlowSync(); }
@@ -43,6 +43,7 @@ async function bgRun() {
   if (bgOutMode === 'folder' && !$('bgOutDir').value.trim()) { say('warn', t('start.whereTitle'), t('start.where')); return; }
   const outDir = bgOutMode === 'folder' ? $('bgOutDir').value.trim() : '';
   bgBusy = true; bgAbort = new AbortController(); bgRender();
+  const outs = [];
   let done = 0, fail = 0, last = '', stopped = false;
   for (const it of bgPending()) {
     it.st = 'run'; it.t0 = Date.now(); bgRender();
@@ -51,13 +52,13 @@ async function bgRun() {
     if (r.error) {
       it.st = 'error'; it.msg = r.error; fail++;
       if (r.needModel) { bgNeedModel(r.error); break; }
-    } else { it.st = 'ok'; it.out = r.path; done++; last = r.path; }
+    } else { it.st = 'ok'; it.out = r.path; done++; last = r.path; outs.push(r.path); }
     bgRender();
   }
   bgFiles.forEach(f => { if (f.st === 'run') f.st = ''; });
   bgBusy = false; bgAbort = null; bgRender();
   if (stopped) toast({type: 'warn', title: t('upc.stopped'), text: done ? esc(t('bgc.done', {n: done})) : '', ttl: 3000});
-  else if (done) toast({type: 'ok', title: t('bgc.done', {n: done}), text: fail ? esc(t('bgc.fail', {n: fail})) : '', ttl: 4000, actions: last ? [{t: t('bgc.show'), fn: () => api('gen-reveal', {path: last})}] : []});
+  else if (done) toast({type: 'ok', title: t('bgc.done', {n: done}), text: fail ? esc(t('bgc.fail', {n: fail})) : '', ttl: 8000, actions: last ? [{t: t('bgc.show'), fn: () => api('gen-reveal', {path: last})}, {t: t('bd.toBoard'), fn: () => bdTake(outs)}] : []});
   // следующий шаг — «Доработать» у первой готовой строки
   const first = bgFiles.find(f => f.st === 'ok');
   if (done && first) nextGlow(`#bgList [data-bgf="${CSS.escape(first.path)}"]`);

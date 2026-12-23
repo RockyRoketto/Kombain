@@ -209,6 +209,7 @@ __CSS__
           <span class="ctl-t" id="plDur">0:00</span>
           <button class="ctl-b" id="plLoop" data-i18n-title="player.loop" data-i18n-aria="player.loop"><svg viewBox="0 0 24 24" class="line"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
           <button class="ctl-b" id="plShot" data-i18n-title="player.shot" data-i18n-aria="player.shot"><svg viewBox="0 0 24 24" class="line"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+          <button class="ctl-b" id="plBoard" data-i18n-title="bd.frame" data-i18n-aria="bd.frame"><svg viewBox="0 0 24 24" class="line"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 9v6M9 12h6"/></svg></button>
           <button class="ctl-b" id="plMute" data-i18n-title="player.mute" data-i18n-aria="player.mute"><svg viewBox="0 0 24 24" class="line"><path class="solid" d="M4 9v6h4l5 5V4L8 9H4z"/><path class="i-on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="i-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
           <input type="range" class="vol" id="plVol" data-origin=".8" min="0" max="1" step="0.01" data-i18n-aria="player.volume">
         </div>
@@ -295,6 +296,7 @@ __CSS__
         <button class="ctl-b" id="mtLoop" data-i18n-title="player.loop" data-i18n-aria="player.loop"><svg viewBox="0 0 24 24" class="line"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
         <span class="mt-gap"></span>
         <button class="ctl-b" id="mtShot" data-i18n-title="player.shot" data-i18n-aria="player.shot"><svg viewBox="0 0 24 24" class="line"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+        <button class="ctl-b" id="mtBoard" data-i18n-title="bd.frame" data-i18n-aria="bd.frame"><svg viewBox="0 0 24 24" class="line"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 9v6M9 12h6"/></svg></button>
         <button class="ctl-b" id="mtMute" data-i18n-title="player.mute" data-i18n-aria="player.mute"><svg viewBox="0 0 24 24" class="line"><path class="solid" d="M4 9v6h4l5 5V4L8 9H4z"/><path class="i-on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="i-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
         <input type="range" class="vol" id="mtVol" data-origin=".8" min="0" max="1" step="0.01" data-i18n-aria="player.volume">
         <span class="ctl-t" id="mtDur">0:00:00</span>
@@ -1365,6 +1367,7 @@ __CSS__
             </div>
             <div id="bmPathLine"></div>
             <div class="bm-pmsg hide" id="bmPathMsg"></div>
+            <button type="button" class="btn sm hide" id="bmToBoard" data-i18n="bd.toBoard"></button>
           </div>
         </section>
       </div>
@@ -1617,6 +1620,7 @@ __CSS__
           </div>
           <div class="qr-go">
             <button type="button" class="btn" id="qrCopy" data-i18n="qr.copy"></button>
+            <button type="button" class="btn" id="qrToBoard" data-i18n="bd.toBoard"></button>
             <button type="button" class="btn primary" id="qrSave" data-i18n="qr.save"></button>
           </div>
         </section>
@@ -1922,6 +1926,7 @@ __CSS__
     <!-- плашка над выбранным и палитра: boardbar.js -->
     <div class="bd-pan bd-bar hide" id="bdBar" role="toolbar"></div>
     <div class="bd-pal hide" id="bdPal"></div>
+    <div class="ctx bd-send hide" id="bdSend" role="menu"></div>
     <div class="bd-pal bd-op hide" id="bdOp"><input type="range" min="10" max="100" step="5" data-i18n-aria="bd.op"><b></b></div>
     <div class="bd-pan bd-zoom" id="bdZoom">
       <button id="bdOut" data-i18n-title="bd.out" data-i18n-aria="bd.out"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
@@ -2586,7 +2591,7 @@ __CSS__
         <section class="gn-lb-sec">
           <h4 class="gn-cap" data-i18n="gg.send"></h4>
           <div class="gn-lb-row" id="gnLbSend">
-            <button type="button" class="btn sm" data-to="conv" data-i18n="tab.conv"></button><button type="button" class="btn sm" data-to="mont" data-i18n="tab.mont"></button><button type="button" class="btn sm" data-to="banner" data-i18n="ut.tBanner"></button><button type="button" class="btn sm" data-to="bmake" data-i18n="ut.tBm"></button><button type="button" class="btn sm" data-to="color" data-i18n="tab.color"></button><button type="button" class="btn sm" data-to="qr" data-i18n="ut.tQr"></button>
+            <button type="button" class="btn sm" data-to="board" data-i18n="bd.toBoard"></button><button type="button" class="btn sm" data-to="conv" data-i18n="tab.conv"></button><button type="button" class="btn sm" data-to="mont" data-i18n="tab.mont"></button><button type="button" class="btn sm" data-to="banner" data-i18n="ut.tBanner"></button><button type="button" class="btn sm" data-to="bmake" data-i18n="ut.tBm"></button><button type="button" class="btn sm" data-to="color" data-i18n="tab.color"></button><button type="button" class="btn sm" data-to="qr" data-i18n="ut.tQr"></button>
           </div>
         </section>
       </div>

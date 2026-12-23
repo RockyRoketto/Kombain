@@ -439,6 +439,7 @@ async function ggCopyText(text) {
 async function ggSend(to) {
   const x = ggCur(); if (!x) return;
   const f = {path: x.path, size: x.size || 0};
+  if (to === 'board') { bdTake([x.path]); return; }   // окно картинки остаётся: на доску часто кладут несколько
   ggLbClose();
   if (to === 'color' || to === 'bmake' || to === 'qr') {   // «Сборка баннеров» сама предложит убрать фон, если он есть; «QR-коды» — вид «Картинка»
     try {

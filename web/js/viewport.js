@@ -523,7 +523,7 @@ function mvShow() {
   kfPoseAll(x);   // слои с ключами в позу этого момента (keyframes.js)
   mvStage.classList.toggle('canplay', all.length > 0);
   $('mtCtl').classList.toggle('off', !all.length);
-  $('mtShot').disabled = !all.length;
+  $('mtShot').disabled = $('mtBoard').disabled = !all.length;
   mvCv.classList.remove('hide');
   mvSizeCanvas();
   mvPrep();
@@ -747,14 +747,15 @@ $('mtEnd').onclick = () => { if (mv.file) { mtV.pause(); videoSeek(mtV, mtV.dura
 $('mtPrev').onclick = () => mvStep(-1 / (mv.file ? mv.file.fps || 30 : tkFps()));
 $('mtNext').onclick = () => mvStep(1 / (mv.file ? mv.file.fps || 30 : tkFps()));
 $('mtLoop').onclick = () => { mv.loop = !mv.loop; mtV.loop = mv.loop; $('mtLoop').classList.toggle('on', mv.loop); };
-$('mtShot').onclick = async () => {
-  if (mv.file) { if (mv.fileReady) saveShot($('mtShot'), mtV, mv.file.path); return; }
-  const btn = $('mtShot');
+const mtShotRun = async (btn, board) => {
+  if (mv.file) { if (mv.fileReady) saveShot(btn, mtV, mv.file.path, board); return; }
   btn.disabled = true;
-  const r = await api('snapshot-montage', {project: mtProject().project, at: Math.min(tkAt, Math.max(tkTotal() - 1 / tkFps(), 0))});
+  const r = await api('snapshot-montage', {project: mtProject().project, at: Math.min(tkAt, Math.max(tkTotal() - 1 / tkFps(), 0)), board});
   btn.disabled = false;
-  shotDone(r);
+  shotDone(r, board);
 };
+$('mtShot').onclick = () => mtShotRun($('mtShot'));
+$('mtBoard').onclick = () => mtShotRun($('mtBoard'), true);
 
 // ---------- рамка выбранного слоя ----------
 // какой слой можно тянуть прямо сейчас: один выбранный, видимый, на паузе
@@ -1012,7 +1013,7 @@ function mvFileShow(it) {
   mvCv.classList.add('hide');
   $('mvTagName').textContent = it.name;
   $('mvTag').classList.remove('hide');
-  $('mtShot').disabled = true;
+  $('mtShot').disabled = $('mtBoard').disabled = true;
   const me = it;
   if (it.kind === 'p') {
     mvStage.classList.remove('canplay');
@@ -1023,7 +1024,7 @@ function mvFileShow(it) {
     $('mvSeek').classList.remove('hide');
     mvPicture(it.kind === 'a' ? thumbUrl(it.path, 0, 1280) : '');
     mv.fileStop = attachMedia(mtV, it.path, it.kind !== 'a', {
-      ready() { if (mv.file !== me) return; mv.fileReady = true; mvNote(''); mtV.classList.toggle('hide', it.kind === 'a'); $('mtShot').disabled = it.kind === 'a'; mvFileDraw(); },
+      ready() { if (mv.file !== me) return; mv.fileReady = true; mvNote(''); mtV.classList.toggle('hide', it.kind === 'a'); $('mtShot').disabled = $('mtBoard').disabled = it.kind === 'a'; mvFileDraw(); },
       wait(pct) { if (mv.file === me) mvNote(t('pv.preparing', {pct: Math.round(pct)})); },
       fail(text) { if (mv.file === me) mvNote(text); },
     });

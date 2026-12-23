@@ -15,6 +15,7 @@ const BD_ICO = {
   lock: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/>',
   unlock: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 6.700-1.400"/>',
   more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
+  send: '<path d="M14 5h5v5M19 5l-8 8M18 14v4.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 4 18.500v-11A1.500 1.500 0 0 1 5.500 6H10"/>',
 };
 const BD_SIZES = [10, 12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200, 256, 320, 400, 512];
 const bdLettered = () => bdFreePicked().filter(p => p.kind === 'text' || p.kind === 'note');
@@ -29,8 +30,9 @@ function bdBarFill() {
   const col = tint.length ? bdSame(tint.map(bdColKey)) : null, fs = text.length ? bdSame(text.map(p => Math.round(p.fs))) : null;
   const pics = bdPics(), locked = bdAllLocked();
   const btn = (k, title, in_, on) => `<button type="button" data-do="${k}"${on ? ' class="on"' : ''} title="${esc(title)}" aria-label="${esc(title)}">${in_ || `<svg viewBox="0 0 24 24">${BD_ICO[k]}</svg>`}</button>`;
+  const send = list.some(bdIsImg) || bdWhole().some(bdIsImg) ? btn('send', t('bd.sendT'), `<svg viewBox="0 0 24 24">${BD_ICO.send}</svg><span>${esc(t('bd.send'))}</span>`) : '';
   const parts = bd.crop ? [btn('uncrop', t('bd.uncropT'), esc(t('bd.uncrop'))), btn('cropok', t('bd.cropOkT'), esc(t('bd.cropOk')), true)]
-  : locked ? [btn('lock', t('bd.unlock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.lock}</svg><span>${esc(t('bd.unlock'))}</span>`), btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('more', t('bd.more'))]
+  : locked ? [btn('lock', t('bd.unlock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.lock}</svg><span>${esc(t('bd.unlock'))}</span>`), send, btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('more', t('bd.more'))]
   : [
     (pics.length === 1 && list.length === 1 ? btn('crop', t('bd.crop') + ' (Enter)', '', !!pics[0].crop) : '')
       + (pics.length ? btn('flipH', t('bd.flipH') + ' (Shift+H)') + btn('flipV', t('bd.flipV') + ' (Shift+V)')
@@ -41,6 +43,7 @@ function bdBarFill() {
       + (bd.sel.size > 1 || list.some(bdIsSec) && bdTidyList().length > 1 ? btn('tidy', t('bd.tidy')) : '')
       + (bd.sel.size > 1 ? btn('wrap', t('bd.wrap')) : '')
       + (bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : ''),
+    send,
     btn('lock', t('bd.lock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.unlock}</svg>`) + btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)') + btn('more', t('bd.more')),
   ];
   const s = parts.filter(Boolean).join('<hr>');
@@ -66,7 +69,7 @@ function bdBarPlace() {
       el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
     }
   }
-  if (out) { el.classList.add('hide'); if (bdPalAt === 'bar') bdPalette(null); if (bdOpOn()) bdOpShow(false); }
+  if (out) { el.classList.add('hide'); if (bdPalAt === 'bar') bdPalette(null); if (bdOpOn()) bdOpShow(false); if (bdSendOn()) bdSendMenu(null); }
 }
 
 // ----- цвет: одна палитра у плашки и у нижней панели -----
@@ -128,6 +131,7 @@ const BD_DO = {
   group: () => bdGroup(), ungroup: () => bdUngroup(), lock: () => bdLock(),
   look: () => bdLook(bdPicked()[0]), tidy: () => bdTidy(), wrap: () => bdWrap(), dup: () => bdDup(), del: () => bdDelete(),
   more: b => { const r = b.getBoundingClientRect(); bdCtx(r.left, r.bottom + 6, bdPicked()[0]); },
+  send: b => bdSendMenu(bdSendOn() ? null : b.getBoundingClientRect()),
 };
 $('bdBar').addEventListener('click', e => {
   const b = e.target.closest('[data-do]');

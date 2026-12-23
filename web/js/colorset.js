@@ -488,7 +488,7 @@ function csRelang() { csColsSig = ''; csReadSig = ''; clSendSig = ''; }
 const CL_SEND = {grad: ['mesh', 'pal', 'shade', 'ctr', 'mix'], pal: ['grad', 'mesh', 'shade', 'ctr', 'mix'], photo: ['pal', 'grad', 'mesh', 'shade', 'ctr', 'mix'],
   shade: ['pal', 'grad', 'mesh', 'ctr', 'mix'], pick: ['grad', 'mesh', 'pal', 'shade', 'ctr', 'mix'], ctr: ['grad', 'pal', 'shade', 'mix'],
   mix: ['grad', 'mesh', 'pal', 'shade', 'ctr'], mesh: ['grad', 'pal', 'shade', 'ctr', 'mix']};
-const CL_TOOL_NAME = {grad: 'cl.tGrad', mesh: 'cl.tMesh', pal: 'cs.tPal', shade: 'cs.tShade', pick: 'cl.tPick', ctr: 'cl.tCtr', mix: 'cl.tMix'};
+const CL_TOOL_NAME = {board: 'bd.toBoard', grad: 'cl.tGrad', mesh: 'cl.tMesh', pal: 'cs.tPal', shade: 'cs.tShade', pick: 'cl.tPick', ctr: 'cl.tCtr', mix: 'cl.tMix'};
 const clOpaque = c => cpHex(cpParse(c), false);
 function clSetOf(tool) {
   if (tool === 'grad') return clSorted(cl.g).map(s => clOpaque(s.c));
@@ -516,9 +516,22 @@ function clOneOf(tool) {
   if (tool === 'mesh') return meshNode().c;   // выбранная точка
   return cl.pick;
 }
+// палитра на доску картинкой: квадраты с кодами, по пять в ряд
+async function clToBoard(list) {
+  const cols = Math.min(list.length, 5), W = 200, H = 244, c = new OffscreenCanvas(cols * W, Math.ceil(list.length / cols) * H), g = c.getContext('2d');
+  g.font = '600 20px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  list.forEach((col, i) => {
+    const x = i % cols * W, y = Math.floor(i / cols) * H;
+    g.fillStyle = col; g.fillRect(x, y, W, 200);
+    g.fillStyle = '#1c1c20'; g.fillRect(x, y + 200, W, 44);
+    g.fillStyle = '#e8e8ea'; g.fillText(col.toUpperCase(), x + W / 2, y + 222);
+  });
+  bdTake([new File([await c.convertToBlob({type: 'image/png'})], 'palette.png', {type: 'image/png'})]);
+}
 function clSendTo(to) {
   const from = cl.tool, one = clOneOf(from), list = clSetOf(from);
   if (!one) { toast({type: 'warn', title: t('cs.none'), ttl: 2500}); return; }
+  if (to === 'board') { clToBoard(list.length ? list : [one]); return; }
   if (to === 'shade') cs.shade.base = one;
   else if (to === 'pick') cl.pick = one;
   else if (to === 'ctr') { cl.ctr.fg = list.length > 1 ? list[0] : one; if (list.length > 1) cl.ctr.bg = list[list.length - 1]; }   // набор: первый цвет — текст, последний — фон
@@ -542,7 +555,7 @@ function clSendDraw() {
   const sig = cl.tool + (cl.tool === 'photo' ? !!csPh : '');
   if (sig === clSendSig) return;
   clSendSig = sig;
-  const to = CL_SEND[cl.tool] || [], off = cl.tool === 'photo' && !csPh;
+  const to = [...CL_SEND[cl.tool] || [], 'board'], off = cl.tool === 'photo' && !csPh;
   document.querySelectorAll('.cl-send').forEach(el => {
     el.innerHTML = `<button type="button" class="btn sm cl-sendb" aria-haspopup="true" aria-expanded="false"${off ? ' disabled' : ''}>${esc(t('cs.send'))} <i class="cl-car"></i></button>`
       + `<div class="cl-sendm hide" role="menu">` + to.map(k => `<button type="button" role="menuitem" data-to="${k}">${esc(t(CL_TOOL_NAME[k]))}</button>`).join('') + `</div>`;
