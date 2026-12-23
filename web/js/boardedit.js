@@ -272,7 +272,7 @@ function bdCtx(cx, cy, p) {
     {label: t('bd.picReset'), off: !pics.some(bdPicEdited), run: bdPicReset},
     '-'] : []),
     ...(bd.sel.size > 1 || secs ? [tidy] : []),
-    ...(bdAlignList().length > 1 ? [{label: t('bd.align'), run: () => bdAlignMenu({left: cx, right: cx, top: cy, bottom: cy})}] : []),
+    ...(bdAlignList().length > 1 ? [{label: t('bd.align'), run: () => bdAlignMenu(true)}] : []),
     ...(bdCanGroup() ? [{label: t('bd.group'), key: 'Ctrl+G', run: bdGroup}] : []),
     ...(bdCanUngroup() ? [{label: t('bd.ungroup'), key: 'Ctrl+Shift+G', run: bdUngroup}] : []),
     lock,

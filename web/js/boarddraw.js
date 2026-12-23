@@ -354,8 +354,8 @@ function bdDraw() {
     if (!bdVis(p)) continue;
     if (bdIsImg(p)) bdDrawImg(cx, p); else bdDrawItem(cx, p, k, bdv.D);
   }
-  if (bd.crop) { bdDrawCrop(); bdSizeTag(); bdBarPlace(); return; }
-  if (bd.tool === 'pick') { $('bdSz').classList.add('hide'); bdBarPlace(); return; }   // пипетка берёт цвет с холста: рамок на нём быть не должно
+  if (bd.crop) { bdDrawCrop(); bdSizeTag(); bdDockSync(); return; }
+  if (bd.tool === 'pick') { $('bdSz').classList.add('hide'); bdDockSync(); return; }   // пипетка берёт цвет с холста: рамок на нём быть не должно
   cx.strokeStyle = col.sel;
   for (const p of bd.items) {
     const aim = p.id === bdv.aim;
@@ -375,7 +375,7 @@ function bdDraw() {
     for (const [x, y] of bdCorners(g)) { cx.beginPath(); cx.roundRect(x - s, y - s, s * 2, s * 2, 2 / bdv.z); cx.fill(); cx.stroke(); }
   }
   if (bdv.guides) bdDrawGuides(bdv.guides);
-  bdSizeTag(); bdBarPlace(); bdEditPlace();
+  bdSizeTag(); bdDockSync(); bdEditPlace();
 }
 function bdPaint() { bdLinks(); bdv.dirty = true; bdWake(); }
 function bdWake() { if (!bdv.raf && tab === 'board') { bdv.last = 0; bdv.raf = requestAnimationFrame(bdLoop); } }

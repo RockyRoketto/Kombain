@@ -1,10 +1,7 @@
-// ---------- вкладка «Доска»: плашка действий над выбранным и выбор цвета ----------
+// ---------- вкладка «Доска»: док внизу (наборы «Добавить» и «Правка»), действия с выбранным и выбор цвета ----------
 const BD_ICO = {
   rotate: '<path d="M19.500 12a7.500 7.500 0 1 1-2.500-5.600M19.500 4v4.500H15"/>',
-  align: '<path d="M4 3.500v17M7.500 6.500h12v4h-12zM7.500 13.500h7v4h-7z"/>',
-  look: '<path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/>',
   tidy: '<rect x="3.5" y="5" width="7" height="6" rx="1.5"/><rect x="13.5" y="5" width="7" height="6" rx="1.5"/><rect x="3.5" y="14" width="10" height="6" rx="1.5"/><rect x="16.5" y="14" width="4" height="6" rx="1.5"/>',
-  wrap: '<path d="M4 8V5h6v3M4 8h16v11H4z"/>',
   dup: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 5.500A1.500 1.500 0 0 0 14 4H6.500A2.500 2.500 0 0 0 4 6.500V14a1.500 1.500 0 0 0 1.500 1.500"/>',
   del: '<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7"/>',
   crop: '<path d="M7 3v14h14M3 7h14v14"/>',
@@ -15,9 +12,6 @@ const BD_ICO = {
   group: '<rect x="7" y="7" width="6" height="6" rx="1.200"/><rect x="11" y="11" width="6" height="6" rx="1.200"/><path d="M3.500 6.500v-3h3M17.500 3.500h3v3M20.500 17.500v3h-3M6.500 20.500h-3v-3"/>',
   ungroup: '<rect x="3.500" y="3.500" width="8" height="8" rx="1.500"/><rect x="13.500" y="13.500" width="7" height="7" rx="1.500"/><path d="M15.500 5.500h3v3M8.500 18.500h-3v-3" stroke-dasharray="2 2.500"/>',
   lock: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/>',
-  unlock: '<rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 6.700-1.400"/>',
-  more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
-  send: '<path d="M14 5h5v5M19 5l-8 8M18 14v4.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 4 18.500v-11A1.500 1.500 0 0 1 5.500 6H10"/>',
 };
 const BD_SIZES = [10, 12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200, 256, 320, 400, 512];
 const bdLettered = () => bdFreePicked().filter(p => p.kind === 'text' || p.kind === 'note');
@@ -25,57 +19,84 @@ const bdTinted = () => bdFreePicked().filter(p => !bdIsImg(p));
 const bdSame = l => l.length && l.every(v => v === l[0]) ? l[0] : null;
 const bdSwatch = (key, ink) => `<i class="bd-sw${ink ? '' : ' sq'}" style="background:${bdCol(key, ink)}"></i>`;
 
-// содержимое плашки; одно и то же второй раз не собираем
-let bdBarWas = '', bdBarW = 0, bdBarH = 0;
+// набор «Правка»: кнопки по тому, что выбрано; одно и то же второй раз не собираем.
+// Остальное (слои, закрепить, «Отправить в…», «Обвести разделом») — в меню правой кнопки
+let bdBarWas = '';
 function bdBarFill() {
   const el = $('bdBar'), list = bdPicked(), tint = bdTinted(), text = bdLettered();
   const col = tint.length ? bdSame(tint.map(bdColKey)) : null, fs = text.length ? bdSame(text.map(p => Math.round(p.fs))) : null;
   const pics = bdPics(), locked = bdAllLocked();
   const btn = (k, title, in_, on) => `<button type="button" data-do="${k}"${on ? ' class="on"' : ''} title="${esc(title)}" aria-label="${esc(title)}">${in_ || `<svg viewBox="0 0 24 24">${BD_ICO[k]}</svg>`}</button>`;
-  const send = list.some(bdIsImg) || bdWhole().some(bdIsImg) ? btn('send', t('bd.sendT'), `<svg viewBox="0 0 24 24">${BD_ICO.send}</svg><span>${esc(t('bd.send'))}</span>`) : '';
   const parts = bd.crop ? [btn('uncrop', t('bd.uncropT'), esc(t('bd.uncrop'))), btn('cropok', t('bd.cropOkT'), esc(t('bd.cropOk')), true)]
-  : locked ? [btn('lock', t('bd.unlock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.lock}</svg><span>${esc(t('bd.unlock'))}</span>`), send, btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('more', t('bd.more'))]
+  : locked ? [btn('lock', t('bd.unlock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.lock}</svg><span>${esc(t('bd.unlock'))}</span>`), btn('dup', t('bd.dup') + ' (Ctrl+D)')]
   : [
     (pics.length === 1 && list.length === 1 ? btn('crop', t('bd.crop') + ' (Enter)', '', !!pics[0].crop) : '')
-      + (pics.length ? btn('rotate', t('bd.rotate') + ' (Shift+R)') + btn('flipH', t('bd.flipH') + ' (Shift+H)') + btn('flipV', t('bd.flipV') + ' (Shift+V)')
+      + (pics.length ? btn('turn', t('bd.turn'), `<svg viewBox="0 0 24 24">${BD_ICO.rotate}</svg>`)
       + btn('gray', t('bd.gray'), '', pics.every(p => p.bw)) + btn('op', t('bd.op'), '', pics.some(p => p.op)) : ''),
     (tint.length ? btn('color', t('bd.colT'), col === null ? '<i class="bd-sw mix"></i>' : bdSwatch(col, !tint.some(bdIsNote))) : '')
       + (text.length ? btn('less', t('bd.less'), '<b class="bd-a1">A</b>') + `<span class="bd-fs">${fs ?? '…'}</span>` + btn('bigger', t('bd.bigger'), '<b class="bd-a2">A</b>') : ''),
-    (list.length === 1 && bdIsImg(list[0]) ? btn('look', t('bd.look')) : '')
-      + (bd.sel.size > 1 || list.some(bdIsSec) && bdTidyList().length > 1 ? btn('tidy', t('bd.tidy')) : '')
-      + (bdAlignList().length > 1 ? btn('align', t('bd.align')) : '')
-      + (bd.sel.size > 1 ? btn('wrap', t('bd.wrap')) : '')
-      + (bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : ''),
-    send,
-    btn('lock', t('bd.lock') + ' (Ctrl+Shift+L)', `<svg viewBox="0 0 24 24">${BD_ICO.unlock}</svg>`) + btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)') + btn('more', t('bd.more')),
+    bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : '',
+    btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)'),
   ];
   const s = parts.filter(Boolean).join('<hr>');
   if (s === bdBarWas) return;
   el.innerHTML = bdBarWas = s;
-  bdBarW = 0;
 }
-// Плашка над выбранным (правила clQPlace в color.js): выше — низ верхних панелей, ниже — панель инструментов, по бокам — края окна.
-// Не влезла ни сверху, ни снизу — ложится на сам предмет у верхнего края.
-function bdBarPlace() {
-  const el = $('bdBar'), show = bd.sel.size && bd.tool === 'select' && (!bd.act || bd.act.k === 'pan') && !bdHomeOn();
-  let out = !show;
-  if (show) {
-    const list = bdPicked(), b = bdBox(list), r = bdv.cv.getBoundingClientRect();
-    const x0 = r.left + (b.x0 - bdv.x) * bdv.z, x1 = r.left + (b.x1 - bdv.x) * bdv.z, y0 = r.top + (b.y0 - bdv.y) * bdv.z, y1 = r.top + (b.y1 - bdv.y) * bdv.z;
-    out = x1 < r.left || x0 > r.right || y1 < r.top || y0 > r.bottom;
-    if (!out) {
-      el.classList.remove('hide');
-      if (!bdBarW) { bdBarW = el.offsetWidth; bdBarH = el.offsetHeight; }
-      const min = r.top + 64, max = r.bottom - 84, up = y0 - (list.some(bdIsSec) ? BD_PILL.up : 0) - 12 - bdBarH, dn = y1 + (list.length === 1 && bdIsImg(list[0]) ? 38 : 12);
-      const y = up >= min ? Math.min(up, max - bdBarH) : dn >= min && dn + bdBarH <= max ? dn : min;
-      const x = Math.max(8, Math.min((x0 + x1 - bdBarW) / 2, innerWidth - bdBarW - 8));
-      el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
-    }
+// Какой набор в доке. Выбрали предмет — «Правка» открывается сама, сняли выбор — возвращается «Добавить».
+// Взяли инструмент из «Добавить» (хоть клавишей) — открывается «Добавить». Пока мышь что-то тянет, набор не меняется.
+const bdk = {at: 'add', sel: false, tool: 'select'};
+const BD_SETS = {add: 'bdAdd', edit: 'bdBar'};
+function bdDock(k) {
+  if (k === 'edit' && !bd.sel.size) return;
+  if (k !== bdk.at) bdPopsOff();
+  bdk.at = k;
+  bdDockShow();
+}
+function bdDockShow() {
+  for (const [k, id] of Object.entries(BD_SETS)) $(id).classList.toggle('hide', k !== bdk.at);
+  document.querySelectorAll('#bdDock [data-dock]').forEach(b => {
+    const on = b.dataset.dock === bdk.at;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+    if (b.dataset.dock === 'edit') b.disabled = !bd.sel.size;
+  });
+}
+function bdDockSync() {
+  if (bd.act && bd.act.k !== 'pan') return;
+  const free = bd.tool === 'select' || bd.tool === 'hand', sel = bd.sel.size > 0 && free;
+  if (sel !== bdk.sel) {
+    bdk.sel = sel;
+    if (sel) bdk.at = 'edit'; else { bdPopsOff(); if (bdk.at === 'edit') bdk.at = 'add'; }
   }
-  if (out) { el.classList.add('hide'); if (bdPalAt === 'bar') bdPalette(null); if (bdOpOn()) bdOpShow(false); if (bdSendOn()) bdSendMenu(null); if (bdAlOn() && !bd.sel.size) bdAlignMenu(null); }
+  if (bd.tool !== bdk.tool) {
+    bdk.tool = bd.tool;
+    if (!free) bdk.at = 'add';
+  }
+  bdDockShow();
+}
+$('bdDock').addEventListener('click', e => { const b = e.target.closest('[data-dock]'); if (b) bdDock(b.dataset.dock); });
+// панельки у кнопок «Правки»
+function bdPopsOff() {
+  if (bdPalAt) bdPalette(null);
+  if (bdOpOn()) bdOpShow(false);
+  if (bdSendOn()) bdSendMenu(null);
+  if (bdTurnOn()) bdTurnShow(false);
 }
 
-// ----- цвет: одна палитра у плашки и у нижней панели -----
+// ----- поворот и отражение: одна кнопка, три действия в панельке; она не закрывается, чтобы повернуть несколько раз -----
+const bdTurnOn = () => !$('bdTurn').classList.contains('hide');
+function bdTurnShow(on) {
+  const el = $('bdTurn'), b = $('bdBar').querySelector('[data-do=turn]');
+  el.classList.toggle('hide', !on || !b);
+  if (!on || !b) return;
+  el.innerHTML = [['rotate', t('bd.rotate') + ' (Shift+R)'], ['flipH', t('bd.flipH') + ' (Shift+H)'], ['flipV', t('bd.flipV') + ' (Shift+V)']].map(([k, name]) => { const n = esc(name); return `<button type="button" data-do="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24">${BD_ICO[k]}</svg></button>`; }).join('');
+  bdPopAt(el, b.getBoundingClientRect());
+}
+$('bdTurn').addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && bd.sel.size) BD_DO[b.dataset.do](b); });
+document.addEventListener('pointerdown', e => { if (bdTurnOn() && !e.target.closest('#bdTurn,[data-do=turn]')) bdTurnShow(false); }, true);
+window.addEventListener('resize', () => bdTurnShow(false));
+
+// ----- цвет: одна палитра у «Правки» и у «Добавить» -----
 let bdPalAt = null;   // 'bar' или 'tools' — у чего открыта
 function bdPalette(at) {
   const el = $('bdPal');
@@ -131,11 +152,9 @@ const BD_DO = {
   color: () => bdPalette(bdPalAt === 'bar' ? null : 'bar'), less: () => bdSetSize(false), bigger: () => bdSetSize(true),
   crop: () => bdCropStart(), uncrop: () => bdCropWhole(), cropok: () => bdEditEnd(),
   flipH: () => bdFlip('fx'), flipV: () => bdFlip('fy'), gray: () => bdGray(), op: () => bdOpShow(!bdOpOn()),
-  rotate: () => bdRotate(), align: b => bdAlignMenu(bdAlOn() ? null : b.getBoundingClientRect()),
+  turn: () => bdTurnShow(!bdTurnOn()), rotate: () => bdRotate(),
   group: () => bdGroup(), ungroup: () => bdUngroup(), lock: () => bdLock(),
-  look: () => bdLook(bdPicked()[0]), tidy: () => bdTidy(), wrap: () => bdWrap(), dup: () => bdDup(), del: () => bdDelete(),
-  more: b => { const r = b.getBoundingClientRect(); bdCtx(r.left, r.bottom + 6, bdPicked()[0]); },
-  send: b => bdSendMenu(bdSendOn() ? null : b.getBoundingClientRect()),
+  dup: () => bdDup(), del: () => bdDelete(),
 };
 $('bdBar').addEventListener('click', e => {
   const b = e.target.closest('[data-do]');

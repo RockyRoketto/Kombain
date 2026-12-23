@@ -7,11 +7,10 @@ function bdPanels() {
   $('bdUndo').disabled = !bd.undo.length;
   $('bdRedo').disabled = !bd.redo.length;
   $('bdFit').disabled = none;
-  $('bdTidy').disabled = bdTidyList().length < 2;
   $('bdExport').disabled = none;
   $('bdColor').innerHTML = bdSwatch(bd.col);
   $('bdFindBtn').disabled = none;
-  bdBarFill();
+  bdBarFill(); bdDockSync(); bdAlignSync();
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
 }
 function bdZoomText() { $('bdPct').textContent = Math.round(bdv.z * 100) + '%'; }
@@ -111,7 +110,6 @@ $('bdTools').addEventListener('click', e => { const b = e.target.closest('[data-
 $('bdImg').onclick = $('bdPick').onclick = () => bdPick();
 $('bdUndo').onclick = bdUndo;
 $('bdRedo').onclick = bdRedo;
-$('bdTidy').onclick = bdTidy;
 $('bdFit').onclick = () => bdFit();
 $('bdPct').onclick = () => bdZoomTo(1);
 $('bdOut').onclick = () => bdZoomTo(bdv.z / 1.25);

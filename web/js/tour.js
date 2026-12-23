@@ -41,24 +41,25 @@ const TOURS = {
     {id: 'cl.lib', sel: '#clLib', kind: 'base'},
     {id: 'cl.from', sel: '#clTools [data-tool="photo"]', kind: 'new'},
   ],
-  board: [   // идёт по доске «Пример» (boardexample.js); на своей доске шаги без элемента пропускаются
+  board: [   // dock — какой набор нижнего дока открыть для шага (bdDock); идёт по доске «Пример» (boardexample.js); на своей доске шаги без элемента пропускаются
     {id: 'bd.tab', sel: '#tabs [data-t="board"]', kind: 'new'},
     {id: 'bd.ex', sel: '#bdOwn', kind: 'base'},
     {id: 'bd.tools', sel: '#bdTools', kind: 'base'},
+    {id: 'bd.dock', sel: '#bdDock', kind: 'new'},
     {id: 'bd.zoom', sel: '#bdZoom', kind: 'base'},
-    {id: 'bd.add', sel: '#bdImg', kind: 'base'},
-    {id: 'bd.note', sel: ['#bdNote', '#bdText'], kind: 'base'},
-    {id: 'bd.arr', sel: ['#bdArr', '#bdSec'], kind: 'base'},
+    {id: 'bd.add', sel: '#bdImg', kind: 'base', dock: 'add'},
+    {id: 'bd.note', sel: ['#bdNote', '#bdText'], kind: 'base', dock: 'add'},
+    {id: 'bd.arr', sel: ['#bdArr', '#bdSec'], kind: 'base', dock: 'add'},
     {id: 'bd.pic', sel: '#bdCanvas', kind: 'base'},
     {id: 'bd.magnet', sel: '#bdCanvas', kind: 'base'},
-    {id: 'bd.tidy', sel: '#bdTidy', kind: 'base'},
+    {id: 'bd.tidy', sel: '#bdAlignBtn', kind: 'base'},
     {id: 'bd.export', sel: '#bdExport', kind: 'base'},
     {id: 'bd.name', sel: '#bdName', kind: 'base'},
-    {id: 'bd.eye', sel: '#bdEye', kind: 'new'},
+    {id: 'bd.eye', sel: '#bdEye', kind: 'new', dock: 'add'},
     {id: 'bd.find', sel: '#bdFindBtn', kind: 'new'},
     {id: 'bd.mono', sel: '#bdMono', kind: 'new'},
-    {id: 'bd.align', sel: '#bdBar [data-do="align"]', kind: 'new'},   // кнопка есть, когда выбрано несколько
-    {id: 'bd.send', sel: '#bdBar [data-do="send"]', kind: 'new'},   // кнопка есть, только пока выбрана картинка
+    {id: 'bd.align', sel: '#bdAlignBtn', kind: 'new'},
+    {id: 'bd.send', sel: '#bdCanvas', kind: 'base'},   // в меню правой кнопки
   ],
   gen: [   // без скачанной модели вместо холста экран установки: шаги холста и ленты покажутся позже
     {id: 'gn.prompt', sel: '#gnPrompt', kind: 'base'},
@@ -181,7 +182,10 @@ function tourVisible(el) {
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
 }
-const tourTargets = step => [].concat(step.sel).flatMap(s => [...document.querySelectorAll(s)]).filter(tourVisible);
+function tourTargets(step) {
+  if (step.dock && tab === 'board') bdDock(step.dock);   // кнопки шага могут лежать в закрытом наборе дока
+  return [].concat(step.sel).flatMap(s => [...document.querySelectorAll(s)]).filter(tourVisible);
+}
 
 function tourBuild() {
   if (tourS.dom) return tourS.dom;
@@ -321,6 +325,7 @@ function tourEnd(how) {
   tourS.open = false;
   tourS.dom.root.classList.add('hide');
   document.body.classList.remove('tour-on');
+  if (tab === 'board' && tourS.steps.some(s => s.dock)) bdDock(bd.sel.size ? 'edit' : 'add');
   // отказ считается каждому туру ленты, в котором ещё есть непросмотренное: у каждого свои 3 возврата
   if (how === 'close' && !tourS.manual) {
     const dc = tourS.st.declined || (tourS.st.declined = {});
@@ -549,8 +554,13 @@ function nbRender() {
       continue;
     }
     if (pending) continue;
-    for (const el of [].concat(s.sel).flatMap(q => [...document.querySelectorAll(q)])) {
-      if (!want.has(el)) want.set(el, {id: s.id});
+    for (let el of [].concat(s.sel).flatMap(q => [...document.querySelectorAll(q)])) {
+      let id = s.id;
+      if (s.dock && !tourVisible(el)) {   // новинка в закрытом наборе дока: бейдж на кнопке набора, пока сам переключатель не новинка
+        el = document.querySelector(`#bdDock [data-dock="${s.dock}"]`); id = '';
+        if (el.disabled || live.some(x => x.id === 'bd.dock')) continue;
+      }
+      if (!want.has(el)) want.set(el, {id});
       if (!hereNew && nbBox(el)) hereNew = true;
     }
   }

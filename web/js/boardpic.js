@@ -185,4 +185,4 @@ function bdDrawCrop() {
   cx.lineWidth = 3.5 * u; cx.strokeStyle = '#fff'; cx.stroke();
 }
 // нажали на другую панель: обрезка закончена. Мышь на поле разбирает bdCropDown
-document.addEventListener('pointerdown', e => { if (bd.crop && e.target !== bdv.cv && !e.target.closest('#bdBar,#bdZoom')) bdEditEnd(); }, true);
+document.addEventListener('pointerdown', e => { if (bd.crop && e.target !== bdv.cv && !e.target.closest('#bdBar,#bdZoom,#bdDock')) bdEditEnd(); }, true);

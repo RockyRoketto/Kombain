@@ -36,19 +36,26 @@ function bdAlign(k) {
   bdSort();
   bdChanged();
 }
+// Панелька у значка справа вверху: восемь способов ровнять (от двух выбранных) и «Разложить» (без выбора — всю доску).
+// Остаётся открытой, пока её не закроют: выбирай другие предметы и ровняй дальше
+let bdAlWant = false, bdAlWas = '';
 const bdAlOn = () => !$('bdAlign').classList.contains('hide');
-// r — у чего открыть (кнопка на плашке или точка меню); null — закрыть
-function bdAlignMenu(r) {
-  const el = $('bdAlign');
-  el.classList.toggle('hide', !r);
-  if (!r) return;
-  const few = bdAlignList().length < 3;
-  el.innerHTML = Object.keys(BD_ALIGN).map(k => { const n = esc(t(`bd.al.${k}`)); return `<button type="button" data-al="${k}"${few && k[0] === 'd' ? ' disabled' : ''} title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24">${BD_ALIGN[k]}</svg></button>`; }).join('');
-  bdPopAt(el, r);
+function bdAlignMenu(on) { bdAlWant = !!on; bdAlignSync(); }
+function bdAlignSync() {
+  const el = $('bdAlign'), b = $('bdAlignBtn'), n = bdAlignList().length, any = bdTidyList().length > 1, on = bdAlWant && bdf.open && !bdHomeOn();
+  b.disabled = !any && !on;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-expanded', on);
+  el.classList.toggle('hide', !on);
+  if (!on) return;
+  const s = Object.keys(BD_ALIGN).map(k => { const name = esc(t(`bd.al.${k}`)); return `<button type="button" data-al="${k}"${n < (k[0] === 'd' ? 3 : 2) ? ' disabled' : ''} title="${name}" aria-label="${name}"><svg viewBox="0 0 24 24">${BD_ALIGN[k]}</svg></button>`; }).join('')
+    + `<button type="button" id="bdTidy"${any ? '' : ' disabled'} title="${esc(t('bd.tidyT'))}"><svg viewBox="0 0 24 24">${BD_ICO.tidy}</svg><span>${esc(t('bd.tidy'))}</span></button>`;
+  if (s !== bdAlWas) el.innerHTML = bdAlWas = s;
+  bdPopAt(el, b.getBoundingClientRect());
 }
-$('bdAlign').addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (b) bdAlign(b.dataset.al); });
-document.addEventListener('pointerdown', e => { if (bdAlOn() && !e.target.closest('#bdAlign,[data-do=align]')) bdAlignMenu(null); }, true);
-window.addEventListener('resize', () => bdAlignMenu(null));
+$('bdAlignBtn').onclick = () => bdAlignMenu(!bdAlOn());
+$('bdAlign').addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.dataset.al ? bdAlign(b.dataset.al) : bdTidy(); });
+window.addEventListener('resize', bdAlignSync);
 
 // ----- пипетка: цвет берётся с холста, то есть как его видно (с прозрачностью и ч/б картинки, но без «ч/б всей доски») -----
 const bdPx = new OffscreenCanvas(1, 1).getContext('2d', {willReadFrequently: true});

@@ -216,4 +216,4 @@ bdTa.addEventListener('keydown', e => {
 bdTa.addEventListener('blur', () => { if (document.hasFocus()) bdEditEnd(); });   // ушли в другую программу — правка остаётся
 bdTa.addEventListener('scroll', () => { bdTa.scrollTop = bdTa.scrollLeft = 0; });
 // нажали мимо поля ввода: правка закончена. Цвет и размер на плашке меняются, не прерывая её
-document.addEventListener('pointerdown', e => { if (bd.edit && e.target !== bdTa && !e.target.closest('#bdBar,#bdPal,.ctx')) bdEditEnd(); }, true);
+document.addEventListener('pointerdown', e => { if (bd.edit && e.target !== bdTa && !e.target.closest('#bdBar,#bdPal,#bdDock,.ctx')) bdEditEnd(); }, true);
