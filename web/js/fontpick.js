@@ -57,12 +57,13 @@ const FP_ROW = 32;
 const fp = {sel: null, rows: [], hl: -1, chars: [], cyr: false, back: null, timer: 0, warm: new Set()};
 const fpEl = $('fontPop'), fpFind = fpEl.querySelector('input'), fpList = fpEl.querySelector('.fp-list'), fpIn = fpList.firstElementChild;
 const fpOn = () => !!fp.sel;
+const fpChars = text => { const c = fontLetters(text); return c.length ? c : [...(lang === 'en' ? 'Rg' : '\u0416\u044f')]; };
+const fpCyrIn = chars => chars.some(c => /\p{Script=Cyrillic}/u.test(c));
 function fpOpen(sel, text) {
   fp.back = document.activeElement;
   fp.sel = sel;
-  fp.chars = fontLetters(text);
-  if (!fp.chars.length) fp.chars = [...(lang === 'en' ? 'Rg' : '\u0416\u044f')];
-  fp.cyr = fp.chars.some(c => /\p{Script=Cyrillic}/u.test(c));
+  fp.chars = fpChars(text);
+  fp.cyr = fpCyrIn(fp.chars);
   fpFind.value = '';
   fpEl.classList.remove('hide');
   bdPopAt(fpEl, sel.getBoundingClientRect());
@@ -79,6 +80,18 @@ function fpClose(back) {
   fp.back = null;
   if (back && el && el !== document.body && el.isConnected) el.focus({preventScroll: true});
   fpEl.classList.add('hide');
+}
+// соседний шрифт по списку, в котором есть все буквы из text; null — дальше таких нет
+async function fontNext(font, step, text) {
+  await fontListed;
+  const chars = fpChars(text), list = fpCyrIn(chars) ? mtFontList.filter(f => fontCyr.has(f)) : mtFontList;
+  let i = list.indexOf(font);
+  if (i < 0) { i = list.findIndex(f => f.localeCompare(font) > 0); if (i < 0) i = list.length; if (step > 0) i--; }   // шрифта в списке нет: место по алфавиту
+  while (list[i += step]) {
+    await fontReady(list[i]);
+    if (!MT_FONT_ICONS.test(list[i]) && !fontMiss(list[i], chars).length) return list[i];
+  }
+  return null;
 }
 function fpFill() {
   const q = fpFind.value.trim().toLowerCase(), list = q ? mtFontList.filter(f => f.toLowerCase().includes(q)) : mtFontList;

@@ -151,10 +151,13 @@ function bdTxtFill(text) {
   bdFontEl.style.fontFamily = font && !MT_FONT_ICONS.test(font) && !fontMiss(font, fontLetters(font)).length ? `"${font}"` : '';
   if (document.activeElement !== bdFsEl || !bdFsEl.dataset.dirty) bdFsEl.value = fs ?? '';
 }
-// меняет буквы выбранного: set(p) правит предмет и говорит, изменилось ли что-то
-function bdSetText(list, set) {
+// меняет буквы выбранного: set(p) правит предмет. roll — крутят колёсико: повороты подряд — одна отмена
+let bdRoll = null;
+function bdSetText(list, set, roll) {
   if (bd.act || !list.length) return;
-  bdMark();
+  const key = roll && roll + [...bd.sel].join(), now = performance.now();
+  if (roll && bdRoll?.key === key && now - bdRoll.at < 1000 && bdRoll.top === bd.undo.at(-1)) bdEdited(); else bdMark();
+  bdRoll = roll ? {key, at: now, top: bd.undo.at(-1)} : null;
   for (const p of list) {
     const E = bd.edit?.p === p ? bd.edit : null, auto = E ? E.auto : bdHugs(p) ? Infinity : 0, fs = p.fs;
     set(p);
@@ -164,16 +167,55 @@ function bdSetText(list, set) {
   }
   bdPanels(); bdPaint();
 }
-async function bdSetFont(font) {
+async function bdSetFont(font, roll) {
   font = font === BD_FONT0 ? '' : font;
   const list = bdLettered();
   await fontReady(font);   // ширина надписи считается уже новым шрифтом
-  bdSetText(list.filter(p => bd.items.includes(p)).filter(p => (p.font || '') !== font), p => { p.font = font; });
+  bdSetText(list.filter(p => bd.items.includes(p)).filter(p => (p.font || '') !== font), p => { p.font = font; }, roll);
 }
 const bdFsFor = (p, v) => Math.max(1, Math.min(bdIsNote(p) ? p.w / 4 : 4000, v));   // в стикер должно влезть хоть несколько букв
-function bdSetSize(v) {
-  bdSetText(bdLettered().filter(p => Math.round(p.fs) !== v && Math.abs(bdFsFor(p, v) - p.fs) > .01), p => { p.fs = bdFsFor(p, v); });
+function bdSetSize(v, roll) {
+  bdSetText(bdLettered().filter(p => Math.round(p.fs) !== v && Math.abs(bdFsFor(p, v) - p.fs) > .01), p => { p.fs = bdFsFor(p, v); }, roll);
 }
+function bdSizeStep(d, roll) {
+  bdFsTake();
+  const text = bdLettered();
+  if (text.length) bdSetSize(Math.max(1, Math.round(Math.max(...text.map(p => p.fs))) + d), roll);
+}
+// колёсико над полем: шрифт — следующий по списку, размер — на 1, с Shift на 10. Шрифты подключаются не мгновенно, повороты ждут очереди
+const bdWh = {n: 0, busy: false};
+async function bdFontRoll(d) {
+  bdWh.n += d;
+  if (bdWh.busy) return;
+  bdWh.busy = true;
+  try {
+    while (bdWh.n) {
+      const step = Math.sign(bdWh.n), text = bdLettered(), sel = bd.sel;
+      bdWh.n -= step;
+      const font = text.length && await fontNext(bdFontEl.value || text[0].font || BD_FONT0, step, text.map(p => p.text).join(''));
+      if (!font || bd.sel !== sel) { bdWh.n = 0; break; }   // список кончился или выбрали другое
+      await bdSetFont(font, 'font');
+    }
+  } finally { bdWh.busy = false; }
+}
+function bdWheel(el, go) {
+  let sum = 0, at = 0;
+  el.addEventListener('wheel', e => {
+    if (e.ctrlKey) return;
+    e.preventDefault();
+    const d = (e.deltaY || e.deltaX) * (e.deltaMode ? 40 : 1);   // с Shift поворот приходит в deltaX
+    if (e.timeStamp - at > 300 || sum * d < 0) sum = 0;
+    at = e.timeStamp;
+    sum += d;
+    if (Math.abs(sum) < 50) return;   // тачпад шлёт мелкие шаги
+    const step = Math.sign(sum);
+    sum = 0;
+    fpClose(); bdSizesShow(false);
+    go(step, e.shiftKey);
+  }, {passive: false});
+}
+bdWheel(bdFontEl, d => bdFontRoll(d));
+bdWheel(bdFsEl.parentNode, (d, big) => bdSizeStep(-d * (big ? 10 : 1), 'fs'));
 // выбрали: фокус обратно в текст, если его правят, иначе клавиши снова у поля
 function bdTxtDone() {
   if (bdTxt.contains(document.activeElement)) document.activeElement.blur();
@@ -195,9 +237,7 @@ bdTxt.addEventListener('keydown', e => {
   const step = e.target === bdFsEl && {ArrowUp: 1, ArrowDown: -1}[e.key];
   if (step) {
     e.preventDefault();
-    bdFsTake();
-    const text = bdLettered();
-    if (text.length) bdSetSize(Math.max(1, Math.round(Math.max(...text.map(p => p.fs))) + step * (e.shiftKey ? 10 : 1)));
+    bdSizeStep(step * (e.shiftKey ? 10 : 1));
     bdFsEl.select();
     return;
   }
