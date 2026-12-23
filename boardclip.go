@@ -33,18 +33,18 @@ func boardOwnPic(it boardItem) (string, error) {
 	return it.Path, nil
 }
 
-// boardClipSet запоминает предметы; n потом нужен boardClipPic
-func boardClipSet(items boardItems) (n int, ok bool) {
+// boardClipSet запоминает предметы; n потом нужен boardClipPic, lost — сколько предметов не прочиталось
+func boardClipSet(items boardItems) (n, lost int) {
 	d := boardDoc{Items: slices.Clone(items)}
-	boardClean(&d, boardOwnPic)
+	lost = boardClean(&d, boardOwnPic)
 	if len(d.Items) == 0 {
-		return 0, false
+		return 0, lost
 	}
 	boardClip.Lock()
 	defer boardClip.Unlock()
 	boardClip.n++
 	boardClip.items, boardClip.seq = d.Items, clipSeq()
-	return boardClip.n, true
+	return boardClip.n, lost
 }
 
 // boardClipGet: что вставить. own — последним копировали на доске, а не в другой программе.
@@ -146,11 +146,11 @@ func boardClipRoutes(post func(string, func(func(any) bool) any), fail func(stri
 		if !dec(&b) {
 			return fail(tr("err.badRequest"))
 		}
-		n, ok := boardClipSet(b.Items)
-		if !ok {
+		n, lost := boardClipSet(b.Items)
+		if n == 0 {
 			return fail(tr("err.badRequest"))
 		}
-		return map[string]any{"n": n}
+		return map[string]any{"n": n, "lost": lost}
 	})
 
 	post("board-copy-pic", func(dec func(any) bool) any {

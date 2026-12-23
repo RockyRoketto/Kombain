@@ -180,8 +180,19 @@ func TestBoardMemAndPrune(t *testing.T) {
 		}
 		os.Chtimes(p, now.Add(-age), now.Add(-age))
 	}
+	// крупная копия старше предела, мелкая чуть моложе: уходят обе, иначе крупная больше не сделалась бы
+	for name, age := range map[string]time.Duration{"half-2048": boardKeepAge + time.Second, "half-256": boardKeepAge - time.Minute} {
+		p := filepath.Join(boardDir(), name)
+		if err := writeFileAtomic(p, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+		os.Chtimes(p, now.Add(-age), now.Add(-age))
+	}
 	boardPrune(now)
 	if fileExists(filepath.Join(boardDir(), "old-256")) || !fileExists(filepath.Join(boardDir(), "new-256")) {
 		t.Error("чистка убрала не то")
+	}
+	if fileExists(filepath.Join(boardDir(), "half-2048")) || fileExists(filepath.Join(boardDir(), "half-256")) {
+		t.Error("от набора копий осталась часть")
 	}
 }

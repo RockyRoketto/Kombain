@@ -254,6 +254,10 @@ func boardPrune(now time.Time) {
 	for _, st := range list {
 		if sum += st.Size(); sum > boardKeepSize || now.Sub(st.ModTime()) > boardKeepAge {
 			os.Remove(filepath.Join(boardDir(), st.Name()))
+			// без крупной копии убираем и мелкую: по ней boardCopy судит, что готовы все, и крупная не появилась бы снова
+			if i := strings.LastIndexByte(st.Name(), '-'); i > 0 {
+				os.Remove(boardCopyPath(filepath.Join(boardDir(), st.Name()[:i]), 256))
+			}
 		}
 	}
 }

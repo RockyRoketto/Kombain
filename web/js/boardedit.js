@@ -134,9 +134,10 @@ function bdCopy(cut) {
   if (bd.act || !bd.sel.size) return;
   const list = bdWhole().map(p => ({...p})), gen = bdf.gen, ids = new Set(list.map(p => p.id));   // раздел копируется с содержимым
   bdCopying = (async () => {
-    const r = await api('board-copy', {items: list});
+    const r = await api('board-copy', {items: list.map(bdPlain)});
     if (!r.n) { say('err', t('bd.copyFailed'), r.error || ''); return; }
-    if (cut && gen === bdf.gen && !bd.act) bdRemove(ids);
+    if (r.lost) say('warn', t('bd.badTitle'), tn(r.lost, 'n.pics'));   // вырезанное не вернулось бы целиком: оставляем на месте
+    else if (cut && gen === bdf.gen && !bd.act) bdRemove(ids);
     bdCopyPic(r.n, list);   // картинку для других программ не ждём: на доску уже можно вставлять
   })();
 }

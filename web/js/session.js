@@ -49,7 +49,7 @@ async function appUpdate() {
   const r = await api('app-update');
   // проект решили не сохранять: после перезапуска его не предлагаем. Любая правка перепишет автосохранение без отметки.
   if (!r.error && tkDirty()) storeSet(TK_SAVE_KEY, JSON.stringify(Object.assign(tkFile(), {path: tkPath, dirty: true, dropped: true})));
-  if (!r.error && bdUnsaved()) bdKeepDrop();   // и доску, если её решили не сохранять
+  if (!r.error && bdUnsaved() && bdf.dropped === bdf.seq) bdKeepDrop();   // и доску, если её решили не сохранять
   return r;
 }
 

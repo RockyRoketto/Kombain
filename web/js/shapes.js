@@ -656,7 +656,7 @@ mvStage.addEventListener('pointermove', e => {
 });
 // Enter — конец открытого пути, Esc — конец или отмена, Backspace — убрать последнюю точку. Раньше хоткеев дорожек.
 document.addEventListener('keydown', e => {
-  if (!mtPenOn || tkTyping(e.target)) return;
+  if (!mtPenOn || tab !== 'mont' || tkTyping(e.target)) return;
   if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape') { mtPenEnd(false); mtPenTool(false); }
   else if ((e.code === 'Backspace' || e.code === 'Delete') && mtPen && mtPen.pts.length) { mtPen.pts.pop(); mtPtsDraw(); }
   else return;

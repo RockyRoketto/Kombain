@@ -133,6 +133,7 @@ type boardSaveReq struct {
 	Name  string   `json:"name"`
 	Rev   string   `json:"rev"` // какой файл открывали
 	As    bool     `json:"as"`  // «Сохранить как»: спросить, куда
+	From  string   `json:"-"`   // прежний файл доски, когда Path уже новый
 	Thumb string   `json:"thumb"`
 	Doc   boardDoc `json:"doc"`
 }
@@ -149,6 +150,9 @@ type boardSaved struct {
 func boardSave(r boardSaveReq, dir string) (boardSaved, error) {
 	var out boardSaved
 	path := r.Path
+	if r.From == "" {
+		r.From = r.Path
+	}
 	boardZipMu.Lock()
 	defer boardZipMu.Unlock()
 	if path == "" {
@@ -173,7 +177,7 @@ func boardSave(r boardSaveReq, dir string) (boardSaved, error) {
 		}
 	}
 	thumb, _ := base64.StdEncoding.DecodeString(r.Thumb)
-	rev, err := writeBoard(path, r.Doc, thumb)
+	rev, err := writeBoard(path, r.Doc, thumb, r.From)
 	if err != nil {
 		return out, err
 	}
@@ -209,7 +213,9 @@ func boardRestore() (k boardKeep, lost int, ok bool) {
 		return k, 0, false
 	}
 	if k.Path != "" && slices.ContainsFunc(k.Doc.Items, func(it boardItem) bool { return it.Kind == "img" && !fileExists(it.Path) }) {
+		boardZipMu.Lock()
 		readBoard(k.Path)
+		boardZipMu.Unlock()
 	}
 	lost = boardClean(&k.Doc, boardOwnPic)
 	return k, lost, true
@@ -292,7 +298,7 @@ func (s *Server) boardFileRoutes(mux *http.ServeMux) {
 			if !isBoardFile(p) { // расширение дописали мы: про такой файл диалог не спрашивал
 				p = boardFree(filepath.Dir(p), filepath.Base(p))
 			}
-			r.Path = p
+			r.From, r.Path = r.Path, p
 		}
 		res, err := boardSave(r, s.boardFolder())
 		if err != nil {

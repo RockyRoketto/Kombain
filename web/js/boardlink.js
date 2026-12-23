@@ -120,7 +120,7 @@ async function bdProcess(kind, list) {
         break;
       }
       last = r.path; done++;
-      if (gen === bdf.gen) await bdPutNear(r.path, p);
+      if (gen === bdf.gen) await bdPutNear(r.path, p, gen);
     }
   } finally {
     bdProcAbort = null;
@@ -130,11 +130,12 @@ async function bdProcess(kind, list) {
   else if (done) toast({type: 'ok', title: t(gen === bdf.gen ? 'bd.procDone' : 'bd.procFiles'), ttl: 6000, actions: [{t: t('bgc.show'), fn: () => api('gen-reveal', {path: last})}]});
 }
 // новая картинка справа от исходной p, того же размера на поле
-async function bdPutNear(path, p) {
+async function bdPutNear(path, p, gen) {
   const r = await api('board-info', {paths: [path]});
   const pic = r.pics && r.pics[0];
-  if (!pic || !bdRoom(1)) return;
+  if (!pic) return;
   while (bd.act || bd.edit || bd.crop) await new Promise(res => setTimeout(res, 200));   // не вклиниваться в то, что сейчас делают мышью
+  if (gen !== bdf.gen || !bdRoom(1)) return;   // пока ждали, открыли другую доску
   const near = bd.items.find(q => q.id === p.id) || p, w = near.w, h = w * pic.h / pic.w;
   const [x, y] = bdSpot(w, h, near.x + near.w + BD_GAP + w / 2, near.y + h / 2);
   const it = {kind: 'img', path: pic.path, pw: pic.w, ph: pic.h, x, y, w, h};
@@ -174,14 +175,15 @@ async function bdTakeRun(srcs) {
     const gen = bdf.gen, r = await api('board-info', {paths});
     if (r.error || !r.pics) throw new Error(r.error || t('bd.formats'));
     if (r.bad.length) say('warn', t('bd.badTitle'), nameList(r.bad, n => n).join(', '));
-    if (!r.pics.length || gen !== bdf.gen || !bdRoom(r.pics.length)) return;
+    if (!r.pics.length) return;
     while (bd.act || bd.edit || bd.crop) await new Promise(res => setTimeout(res, 200));
+    if (gen !== bdf.gen || !bdRoom(r.pics.length)) return;
     const [x, y] = bdWorld(bdv.W / 2, bdv.H / 2);
     const list = bdPlace(r.pics, x, y, true), ids = new Set(list.map(p => p.id));
     bdf.arrived = ids;   // при заходе на доску показать, куда легли
     if (!bdf.path) await bdSave();   // у новой доски имя появляется вместе с файлом
     if (tab === 'board') bdShowArrived();
-    else toast({id: 'bdtake', type: 'ok', title: t('bd.taken', {name: bdf.name}), ttl: 6000, actions: [{t: t('bd.show'), primary: true, fn: () => { setTab('board'); bdHome(false); }}]});
+    else toast({id: 'bdtake', type: 'ok', title: t('bd.taken', {name: bdf.name}), ttl: 6000, actions: [{t: t('bd.show'), primary: true, fn: () => { if (gg.lb) ggLbClose(); setTab('board'); bdHome(false); }}]});   // окно картинки генератора закрыло бы доску
   } finally {
     if (temps.length) api('discard', {paths: temps});   // на доске уже своя копия
   }

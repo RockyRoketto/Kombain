@@ -362,3 +362,71 @@ func TestBoardListAndRestore(t *testing.T) {
 		t.Errorf("восстановление: %v, потеряно %d, предметов %d", ok, lost, len(got.Doc.Items))
 	}
 }
+
+// картинка пропала или испортилась в кэше, пока доска открыта: берётся из файла доски, а не теряется
+func TestBoardLostCache(t *testing.T) {
+	dir := boardTestHome(t)
+	d := boardTestDoc(t)
+	a, err := boardSave(boardSaveReq{Name: "Афиша", Doc: d}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pic := d.Items[0].Path
+	good, _ := os.ReadFile(pic)
+
+	// после отключения питания под верным именем и размером бывают одни нули
+	if err := os.WriteFile(pic, make([]byte, len(good)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, lost, err := readBoard(a.Path)
+	if err != nil || lost != 0 || len(got.Items) != 3 {
+		t.Fatalf("испорченный кэш: потеряно %d, предметов %d, %v", lost, len(got.Items), err)
+	}
+	if now, _ := os.ReadFile(pic); !bytes.Equal(now, good) {
+		t.Error("испорченная картинка осталась в кэше")
+	}
+	os.WriteFile(pic, make([]byte, len(good)), 0o644)
+	if p, err := boardStore(bytes.NewReader(good), filepath.Ext(pic)); err != nil || p != pic {
+		t.Fatal(p, err)
+	}
+	if now, _ := os.ReadFile(pic); !bytes.Equal(now, good) {
+		t.Error("повторное добавление оставило испорченную картинку")
+	}
+
+	// «Сохранить как» и запись рядом с чужой правкой: прежний файл — единственное место, где картинка осталась
+	os.Remove(pic)
+	as, err := boardSave(boardSaveReq{As: true, From: a.Path, Path: filepath.Join(dir, "Другая.kboard"), Doc: d}, dir)
+	if err != nil {
+		t.Fatal("сохранить как:", err)
+	}
+	fork, err := boardSave(boardSaveReq{Path: a.Path, Rev: "чужая", Doc: d}, dir)
+	if err != nil || !fork.Fork {
+		t.Fatal("запись рядом:", fork, err)
+	}
+	for _, p := range []string{as.Path, fork.Path} {
+		os.Remove(pic)
+		if got, lost, err := readBoard(p); err != nil || lost != 0 || len(got.Items) != 3 {
+			t.Errorf("%s: потеряно %d, предметов %d, %v", filepath.Base(p), lost, len(got.Items), err)
+		}
+	}
+}
+
+// доску, которую потом не открыть, записывать нельзя
+func TestBoardTooMuchText(t *testing.T) {
+	dir := boardTestHome(t)
+	p := filepath.Join(dir, "a.kboard")
+	d := boardDoc{}
+	for i := range 900 {
+		d.Items = append(d.Items, boardItem{ID: i + 1, Kind: "text", Text: strings.Repeat("ж", 10000), W: 9, H: 9, FS: 9})
+	}
+	if _, err := writeBoard(p, d, nil); !errors.Is(err, errBoardBig) || fileExists(p) {
+		t.Error("записалась доска, которая не откроется:", err)
+	}
+	d.Items = d.Items[:700]
+	if _, err := writeBoard(p, d, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, lost, err := readBoard(p); err != nil || lost != 0 || len(got.Items) != 700 {
+		t.Error(lost, len(got.Items), err)
+	}
+}

@@ -35,20 +35,27 @@ function bdPlan(ms = Math.max(2000, bdf.last + bdf.bytes / 5000 - Date.now())) {
     bdf.timer = 0;
     if (!bdUnsaved()) return;
     const small = tab === 'board' && Date.now() - bdf.since < 60000 && bd.items.some(p => bdIsImg(p) && !bdSmall(p) && !bdPic(p).bad.has(BD_LV[0]));
-    if (bd.act || small || bd.edit && bd.items.length === 1 && !bd.edit.p.text) bdPlan(700);   // мышь ещё тянет или на новой доске пока только пустое поле ввода; для миниатюры ждём мелкие копии
+    if (bd.act || bd.crop || small || bd.edit && bd.items.length === 1 && !bd.edit.p.text) bdPlan(700);   // мышь ещё тянет, идёт обрезка (её могут отменить) или на новой доске пока только пустое поле ввода; для миниатюры ждём мелкие копии
     else bdSave();
   }, ms);
 }
 const BD_FIELDS = ['id', 'kind', 'path', 'x', 'y', 'w', 'h', 'text', 'fs', 'col', 'crop', 'fx', 'fy', 'bw', 'op', 'from', 'to', 'grp', 'lock'];   // boardItem в boardfile.go
+// предмет для программы. Тоньше сотой программа не берёт (boardItemOK), а полоска в точку высотой, если её уменьшить, тоньше: иначе не записалась бы вся доска
+const bdPlain = p => Object.fromEntries(BD_FIELDS.map(k => [k, /^(w|h|fs)$/.test(k) && p[k] < .01 ? .01 : p[k]]));
 const bdDoc = () => ({
-  items: bd.items.filter(p => p.kind !== 'text' || p.text.trim()).map(p => Object.fromEntries(BD_FIELDS.map(k => [k, p[k]]))),   // текст, который ещё не начали набирать, не пишем
+  items: bd.items.filter(p => p.kind !== 'text' || p.text.trim()).map(bdPlain),   // текст, который ещё не начали набирать, не пишем
   view: {x: bdv.x + bdv.W / 2 / bdv.z, y: bdv.y + bdv.H / 2 / bdv.z, z: bdv.z},
 });
-async function bdKeepNow() {
+// строго по очереди: ранняя запись не должна лечь поверх поздней
+let bdKeepLast = Promise.resolve();
+function bdKeepSend(body) {
   clearTimeout(bdf.keep); bdf.keep = 0;
-  if (bdf.open) await api('board-keep', {path: bdf.path, name: bdf.name, rev: bdf.rev, dirty: bdUnsaved(), doc: bdDoc()});
+  return bdKeepLast = bdKeepLast.then(() => api('board-keep', body));
 }
-const bdKeepDrop = () => { clearTimeout(bdf.keep); bdf.keep = 0; return api('board-keep', {}); };
+async function bdKeepNow() {
+  if (bdf.open) await bdKeepSend({path: bdf.path, name: bdf.name, rev: bdf.rev, dirty: bdUnsaved(), doc: bdDoc()});
+}
+const bdKeepDrop = () => bdKeepSend({});
 
 const bdSmall = p => bdv.pics.get(bdKey(p))?.im.get(BD_LV[0]);
 function bdThumb() {
@@ -182,9 +189,15 @@ async function bdRenameEnd(ok) {
   await bdMove(async () => {
     while (bdf.job) await bdf.job;
     if (bdf.path) {
-      const r = await api('board-rename', {path: bdf.path, name});
-      if (r.error) { say('err', t('bd.renameFailed'), r.error); return; }
-      bdf.path = r.path; bdf.name = r.name;
+      // как запись файла: автосохранение ждёт, иначе доска появилась бы ещё и под прежним именем
+      const ok = await (bdf.job = (async () => {
+        const r = await api('board-rename', {path: bdf.path, name});
+        bdf.job = null;
+        if (r.error) { say('err', t('bd.renameFailed'), r.error); return false; }
+        bdf.path = r.path; bdf.name = r.name;
+        return true;
+      })());
+      if (!ok) return;
     } else bdf.name = name;
     await bdKeepNow();
   });
@@ -282,6 +295,7 @@ async function bdRecover(r) {
     {id: 'cancel', text: t('restore.no')},
     {id: 'restore', text: t('restore.yes'), primary: true},
   ]) !== 'restore') { if (!bdf.open) bdKeepDrop(); return; }
+  if (bdf.open && !await bdLeave()) return;   // пока висел вопрос о монтаже, доску уже могли открыть
   bdf.open = true;   // чтобы заход на вкладку не показал список
   setTab('board');
   bdShow(r);

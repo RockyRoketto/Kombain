@@ -212,7 +212,7 @@ for (const el of [bdCv, bdTa]) el.addEventListener('wheel', e => {
   bdZoomTo(bdv.z * Math.exp(-d * (e.ctrlKey && Math.abs(d) < 50 ? .01 : .0015)), px, py);   // щипок на тачпаде шлёт мелкие шаги с Ctrl
 }, {passive: false});
 
-function bdTool(k) { if (bd.crop) bdCropEnd(); bd.tool = k; bdAim(0); bdCursor(); bdPanels(); bdPaint(); }
+function bdTool(k) { if (bd.crop) bdCropEnd(); if (bd.act?.k === 'new') { bd.act = null; bdBand(null); } bd.tool = k; bdAim(0); bdCursor(); bdPanels(); bdPaint(); }
 const BD_KEYS = {
   KeyV: () => bdTool('select'), KeyH: () => bdTool('hand'), KeyI: () => bdPick(),
   KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'),

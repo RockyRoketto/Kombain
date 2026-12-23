@@ -227,6 +227,15 @@ func boardTouch(p string) {
 	os.Chtimes(p, now, now) // дата означает последнее использование, см. boardSrcPrune
 }
 
+// boardWhole: картинка уже лежит в board-src и читается. Испорченную берём заново, а не считаем готовой
+func boardWhole(p string, size int64) bool {
+	if !fileExists(p) || fileSize(p) != size {
+		return false
+	}
+	_, err := boardInfo(p)
+	return err == nil
+}
+
 // boardStore кладёт картинку в board-src под именем по содержимому
 func boardStore(r io.Reader, ext string) (string, error) {
 	if err := os.MkdirAll(boardSrcDir(), 0o755); err != nil {
@@ -239,6 +248,9 @@ func boardStore(r io.Reader, ext string) (string, error) {
 	defer os.Remove(f.Name())
 	h := sha256.New()
 	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(r, boardMaxImg+1))
+	if err == nil {
+		err = f.Sync() // иначе после отключения питания под верным именем может остаться файл из нулей
+	}
 	if e := f.Close(); err == nil {
 		err = e
 	}
@@ -249,7 +261,7 @@ func boardStore(r io.Reader, ext string) (string, error) {
 		return "", errBoardBig
 	}
 	p := filepath.Join(boardSrcDir(), hex.EncodeToString(h.Sum(nil)[:16])+strings.ToLower(ext))
-	if fileExists(p) && fileSize(p) == n {
+	if boardWhole(p, n) {
 		boardTouch(p)
 		return p, nil
 	}
@@ -417,7 +429,7 @@ func (z *boardZip) image(name string, left *int64) (string, error) {
 		return "", errBoardBig
 	}
 	*left -= int64(n)
-	if p := filepath.Join(boardSrcDir(), base); fileExists(p) && fileSize(p) == int64(n) {
+	if p := filepath.Join(boardSrcDir(), base); boardWhole(p, int64(n)) {
 		boardTouch(p)
 		return p, nil
 	}
@@ -557,8 +569,8 @@ func boardThumbOK(b []byte) error {
 // ---------- запись ----------
 
 // writeBoard пишет доску целиком во временный файл рядом и потом подменяет: сбой на середине не испортит прежний.
-// Возвращает метку записи (Rev).
-func writeBoard(path string, d boardDoc, thumb []byte) (string, error) {
+// Возвращает метку записи (Rev). from — прежний файл этой доски, если пишем в другой: из него берутся картинки, пропавшие из кэша.
+func writeBoard(path string, d boardDoc, thumb []byte, from ...string) (string, error) {
 	var rnd [8]byte
 	rand.Read(rnd[:])
 	d.App, d.V, d.Rev = boardApp, boardVersion, hex.EncodeToString(rnd[:])
@@ -593,13 +605,20 @@ func writeBoard(path string, d boardDoc, thumb []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if len(js) > boardMaxJSON { // такой файл потом не открылся бы
+		return "", errBoardBig
+	}
+	old := path
+	if len(from) > 0 && from[0] != "" {
+		old = from[0]
+	}
 
 	f, err := os.CreateTemp(filepath.Dir(path), "kombain-board-*.tmp")
 	if err != nil {
 		return "", err
 	}
 	defer os.Remove(f.Name())
-	err = boardPack(f, path, js, thumb, use)
+	err = boardPack(f, old, js, thumb, use)
 	if err == nil {
 		err = f.Sync()
 	}

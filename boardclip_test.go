@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,7 +72,7 @@ func TestBoardNotes(t *testing.T) {
 			t.Errorf("%+v, нужно %+v", got.Items[n+i], w)
 		}
 	}
-	if _, ok := boardClipSet(got.Items); !ok {
+	if n, _ := boardClipSet(got.Items); n == 0 {
 		t.Fatal("не скопировалось")
 	}
 	if items, lost, own := boardClipGet(); own && (lost != 0 || len(items) != n+len(add) || items[n] != add[0] || items[n+1] != add[1]) {
@@ -144,7 +145,10 @@ func TestBoardClip(t *testing.T) {
 		t.Fatal(err)
 	}
 	src, _ := os.ReadFile(d.Items[0].Path)
-	if _, ok := boardClipSet(d.Items); !ok {
+	if n, lost := boardClipSet(append(slices.Clone(d.Items), boardItem{ID: 99, Kind: "img", Path: boardSrcDir() + "/нет.png", W: 1, H: 1})); n == 0 || lost != 1 {
+		t.Error("пропавшая картинка в буфере не замечена:", n, lost)
+	}
+	if n, lost := boardClipSet(d.Items); n == 0 || lost != 0 {
 		t.Fatal("не скопировалось")
 	}
 	os.Remove(p) // первую доску удалили, прошло время, прошла чистка
@@ -165,7 +169,7 @@ func TestBoardClip(t *testing.T) {
 		t.Error("чужой буфер приняли за свой")
 	}
 	// чужой файл через копирование не прочитать
-	if _, ok := boardClipSet(boardItems{{Kind: "img", Path: boardWrite(t, "x.png", boardTestPNG(t, 4, 4)), W: 1, H: 1}}); ok {
+	if n, _ := boardClipSet(boardItems{{Kind: "img", Path: boardWrite(t, "x.png", boardTestPNG(t, 4, 4)), W: 1, H: 1}}); n != 0 {
 		t.Error("скопировался файл не из папки досок")
 	}
 
@@ -208,7 +212,7 @@ func TestBoardArrowsAndEdits(t *testing.T) {
 		}
 	}
 	check("файл", got.Items)
-	if _, ok := boardClipSet(got.Items); !ok {
+	if n, _ := boardClipSet(got.Items); n == 0 {
 		t.Fatal("не скопировалось")
 	}
 	if items, _, own := boardClipGet(); own {

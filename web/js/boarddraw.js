@@ -127,7 +127,7 @@ async function bdLoad(c, l) {
     if (!r.ok) throw 0;
     const blob = await r.blob();
     let b = await createImageBitmap(blob);
-    await new Promise(ok => { bdv.ready.push([bdSize(b), ok]); bdWake(); });
+    if (tab === 'board') await new Promise(ok => { bdv.ready.push([bdSize(b), ok]); bdWake(); });   // на другой вкладке кадров нет, ждать нечего
     if (bdv.pics.get(c.key) !== c || c.im.has(l) || tab !== 'board' && l !== BD_LV[0]) { b.close(); return; }   // пока грузили, картинку убрали или ушли с вкладки
     if (c.bw) b = bdGrayOf(b);
     c.alpha = blob.type === 'image/png';
@@ -219,7 +219,9 @@ function bdAdapt(dt) {
 }
 function bdResize() {
   const box = $('boardView');
-  bdv.W = box.clientWidth; bdv.H = box.clientHeight; bdv.D = devicePixelRatio * bdv.res;
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!W !== !bdv.W) { bdv.x += (bdv.W - W) / 2 / bdv.z; bdv.y += (bdv.H - H) / 2 / bdv.z; }   // доску открыли, пока вкладка скрыта и размера нет: середина остаётся серединой
+  bdv.W = W; bdv.H = H; bdv.D = devicePixelRatio * bdv.res;
   const w = Math.max(1, Math.round(bdv.W * bdv.D)), h = Math.max(1, Math.round(bdv.H * bdv.D));
   if (bdv.cv.width !== w || bdv.cv.height !== h) { bdv.cv.width = w; bdv.cv.height = h; }
   bdv.dirty = true;
@@ -290,6 +292,7 @@ function bdLines(p) {
   if (!m) { if (bdTx.lines.size > 500) bdTx.lines.clear(); bdTx.lines.set(p.text, m = new Map()); }
   let out = m.get(wide);
   if (out) return out;
+  if (m.size > 40) m.clear();   // пока текст тянут за край, ширина каждый раз новая
   m.set(wide, out = []);
   const fits = s => bdTextW(s.trimEnd()) <= wide + 2;
   for (const par of p.text.split('\n')) {
@@ -412,7 +415,7 @@ function bdReveal(list) {
 function bdWipe() {
   bdActCancel();
   bdRelease(true);
-  if (bdv.wk) { bdv.wk.terminate(); bdv.wk = null; }
+  if (bdv.wk) { bdv.wk.onmessage = null; bdv.wk.terminate(); bdv.wk = null; }
   if (bdv.wbusy) { bdv.wbusy = false; bdv.busy--; }
   bdv.tileWait = false;
   for (const m of bdv.inbox.splice(0)) m.b.close();
