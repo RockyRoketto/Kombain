@@ -17,9 +17,9 @@
 
 <img src="docs/screens/en/editor-main.jpg" width="100%" alt="The Kombain editor: files, preview with a title, inspector and tracks">
 
-Drop files or a folder into the window, pick a format and press "Convert". When that is not enough, there is a multitrack editor, a player, tools for color and images, and a generator that draws on your own GPU. All of it is a single exe built on ffmpeg, with the interface in English and Russian.
+Drop files or a folder into the window, pick a format and press "Convert". When that is not enough, there is a multitrack editor, a player, tools for color and images, a board for references, and a generator that draws on your own GPU. All of it is a single exe built on ffmpeg, with the interface in English and Russian.
 
-[Getting started](#getting-started) · [Converter](#converter) · [Player](#player) · [Editor](#editor) · [Color](#color) · [Utilities](#utilities) · [Image generator](#image-generator)
+[Getting started](#getting-started) · [Converter](#converter) · [Player](#player) · [Editor](#editor) · [Color](#color) · [Board](#board) · [Utilities](#utilities) · [Image generator](#image-generator)
 
 ## Getting started
 
@@ -80,6 +80,17 @@ Gradients, palettes and everything you need to pick and check a color.
 - Export to PNG, SVG, CSS, JSON and ASE (Photoshop, Illustrator, InDesign).
 
 <img src="docs/screens/en/color.jpg" width="100%" alt="Color: a mesh gradient with its grid of points">
+
+### Board
+
+An endless canvas where you gather references, screenshots and ideas in one place.
+
+- Drop pictures or a whole folder from Explorer, and they line up in even rows.
+- Zoom with the wheel, move around with Space or the middle button.
+- Select with a click or a frame, move, delete, undo and redo.
+- Hundreds of large photos stay smooth: up close the original loads, and on slower PCs the board lowers its detail while moving.
+
+The board is not saved between launches yet.
 
 ### Utilities
 

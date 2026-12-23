@@ -22,7 +22,7 @@ $('pickOut').onclick = () => dialog(async () => {
 // ---------- перетаскивание ----------
 let dragDepth = 0;
 let dropAim = null;   // куда на дорожках бросили: пути файлов приходят от программы позже
-const dropEl = () => $(ce.on ? 'ceStage' : tab === 'color' ? 'csPhView' : tab === 'util' ? 'fvDrop' : tab === 'banner' ? 'bDrop' : tab === 'pdf' ? 'pdfDrop' : tab === 'bgcut' ? 'bgDrop' : tab === 'imgops' ? 'imDrop' : tab === 'upscale' ? 'upDrop' : tab === 'bmake' ? 'bmDrop' : tab === 'qr' ? 'qrStage' : tab === 'play' ? 'plDrop' : tab === 'mont' ? 'mtDrop' : tab === 'gen' ? 'gnStage' : 'drop');
+const dropEl = () => $(ce.on ? 'ceStage' : tab === 'color' ? 'csPhView' : tab === 'util' ? 'fvDrop' : tab === 'banner' ? 'bDrop' : tab === 'pdf' ? 'pdfDrop' : tab === 'bgcut' ? 'bgDrop' : tab === 'imgops' ? 'imDrop' : tab === 'upscale' ? 'upDrop' : tab === 'bmake' ? 'bmDrop' : tab === 'qr' ? 'qrStage' : tab === 'play' ? 'plDrop' : tab === 'mont' ? 'mtDrop' : tab === 'board' ? 'boardView' : tab === 'gen' ? 'gnStage' : 'drop');
 const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; if (ce.on) dropEl().classList.add('over'); else if (tab === 'util') fvDropHover(e); else if (tab === 'color') csDragIn(); else if (tab === 'qr') qrDragOver(e); else dropEl().classList.add('over'); });
 window.addEventListener('dragover', e => {
@@ -62,6 +62,12 @@ window.addEventListener('drop', e => {
     say('warn', t('drop.notSuitableTitle'), t('drop.notSuitable'));
     return;
   }
+  if (tab === 'board') {   // на доску: куда бросили, туда и лягут; пути даёт программа, в браузере файлы копируются
+    const at = bdDropAt(e);
+    if (NATIVE_DROP) { try { window.chrome.webview.postMessageWithAdditionalObjects('konv:drop', e.dataTransfer.files); dropAim = at; return; } catch (err) {} }
+    bdDropFiles(dropEntries(e), at);
+    return;
+  }
   if (snap.running &&tab !== 'play' && tab !== 'mont') return;   // смотреть и монтировать можно и во время конвертации
   if (NATIVE_DROP) {
     try { window.chrome.webview.postMessageWithAdditionalObjects('konv:drop', e.dataTransfer.files); dropAim = aim; return; } catch (err) {}
@@ -74,18 +80,22 @@ window.addEventListener('drop', e => {
     say('warn', t('drop.notSuitableTitle'), t('drop.notSuitable'));
     return;
   }
-  // entries нужно получить синхронно, пока dataTransfer жив
+  collect(dropEntries(e)).then(list => enqueueUpload(list));
+});
+// звать синхронно в обработчике, пока dataTransfer жив
+function dropEntries(e) {
   const entries = [];
   for (const it of e.dataTransfer.items) {
     const en = it.webkitGetAsEntry && it.webkitGetAsEntry();
     if (en) entries.push(en); else if (it.kind === 'file') { const f = it.getAsFile(); if (f) entries.push({plain:f}); }
   }
-  collect(entries).then(list => enqueueUpload(list));
-});
+  return entries;
+}
 window.__konvDrop = (list, raw) => {
   const aim = dropAim;
   dropAim = null;
   if (aim === 'ce') { ceDropPaths(list); return; }
+  if (aim && aim.board) { bdAddPaths(list.map(f => f.path), aim); return; }
   if (tab === 'gen') { gnDropPaths(list); return; }
   if (tab === 'pdf') pdfAddPaths(raw || list.map(f => f.path));   // из папок нужны PDF, а list — только медиафайлы
   else if (tab === 'mont' && aim) mtAddAt(list, aim);

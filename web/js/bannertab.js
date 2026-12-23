@@ -43,11 +43,13 @@ function setTab(t) {
   $('colorView').classList.toggle('hide', tab !== 'color');
   document.body.classList.toggle('cl-on', tab === 'color');   // нижняя панель по ширине рабочего поля (style.css)
   $('genView').classList.toggle('hide', tab !== 'gen');
+  $('boardView').classList.toggle('hide', tab !== 'board');
   if (tab === 'color') clShow();
   mtTabChanged();   // сначала отпускает файл: плеер вкладки «Плеер» заберёт его следующим
   plTabChanged();
   tourCtxChanged();   // обучающий тур вкладки или инструмента (tour.js)
   gnTabChanged();
+  bdTabChanged();
   updateButtons(); bRender(); renderSummary(snap);   // строка внизу сразу под новую вкладку, не ждёт опроса
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.t === 'util' ? utl : b.dataset.t); });

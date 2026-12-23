@@ -40,6 +40,12 @@ const TOURS = {
     {id: 'cl.lib', sel: '#clLib', kind: 'base'},
     {id: 'cl.from', sel: '#clTools [data-tool="photo"]', kind: 'new'},
   ],
+  board: [
+    {id: 'bd.add', sel: '#bdImg', kind: 'new'},
+    {id: 'bd.tools', sel: '#bdTools', kind: 'base'},
+    {id: 'bd.zoom', sel: '#bdZoom', kind: 'base'},
+    {id: 'bd.undo', sel: ['#bdUndo', '#bdRedo'], kind: 'base'},
+  ],
   gen: [   // без скачанной модели вместо холста экран установки: шаги холста и ленты покажутся позже
     {id: 'gn.prompt', sel: '#gnPrompt', kind: 'base'},
     {id: 'gn.style', sel: '#gnPresets', kind: 'base'},
@@ -381,9 +387,9 @@ window.addEventListener('keydown', e => {
 
 // ---------- настройки → «Обучение» и кнопка «Показать новое» в окне «Что нового» ----------
 // список туров: вкладки, под ними (sub) галерея и просмотр генератора и инструменты «Утилит»
-const LEARN_TABS = [['conv'], ['play'], ['mont'], ['color'], ['gen'], ['ggal', 1], ['gview', 1], ['util'],
+const LEARN_TABS = [['conv'], ['play'], ['mont'], ['color'], ['board'], ['gen'], ['ggal', 1], ['gview', 1], ['util'],
   ['fav', 1], ['banner', 1], ['bmake', 1], ['qr', 1], ['bgcut', 1], ['upscale', 1], ['imgops', 1], ['pdf', 1]];
-const LEARN_NAME = {conv: 'tab.conv', play: 'tab.play', mont: 'tab.mont', color: 'tab.color', gen: 'tab.gen', util: 'tab.util',
+const LEARN_NAME = {conv: 'tab.conv', play: 'tab.play', mont: 'tab.mont', color: 'tab.color', board: 'tab.board', gen: 'tab.gen', util: 'tab.util',
   ggal: 'gg.open', gview: 'learn.gview', fav: 'ut.tFav', banner: 'ut.tBanner', bmake: 'ut.tBm', bgcut: 'ut.tBg',
   upscale: 'ut.tUp', imgops: 'ut.tImg', qr: 'ut.tQr', pdf: 'ut.tPdf'};
 const tourDone = id => (TOURS[id] || []).every(s => tourSeen(s.id));

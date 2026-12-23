@@ -772,6 +772,11 @@ func pickFiles() ([]string, error) {
 	return dialogOnUI(false, true, tr("dlg.pickFiles"), tr("dlg.mediaFiles"), mediaFilter())
 }
 
+// pickImages: картинки для «Доски»
+func pickImages() ([]string, error) {
+	return dialogOnUI(false, true, tr("dlg.pickImages"), tr("dlg.imageFiles"), boardFilter())
+}
+
 func pickPDFs() ([]string, error) {
 	return dialogOnUI(false, true, tr("dlg.pickPDF"), tr("dlg.pdfFiles"), "*.pdf;*.jpg;*.jpeg;*.png;*.webp")
 }

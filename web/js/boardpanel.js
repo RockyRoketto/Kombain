@@ -1,0 +1,77 @@
+// ---------- вкладка «Доска»: панели и добавление картинок ----------
+const BD_IMG = /\.(jpe?g|jfif|png|webp|gif|bmp)$/i;
+function bdPanels() {
+  const none = !bd.items.length;
+  $('bdEmpty').classList.toggle('hide', !none);
+  $('bdHint').classList.toggle('hide', !none);
+  $('bdUndo').disabled = !bd.undo.length;
+  $('bdRedo').disabled = !bd.redo.length;
+  $('bdFit').disabled = none;
+  document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
+}
+function bdZoomText() { $('bdPct').textContent = Math.round(bdv.z * 100) + '%'; }
+// размер файла под единственной выбранной картинкой
+function bdSizeTag() {
+  const p = bd.sel.size === 1 && bd.act?.k !== 'band' ? bd.items.find(q => bd.sel.has(q.id)) : null, el = $('bdSz');
+  el.classList.toggle('hide', !p);
+  if (!p) return;
+  const s = p.pw + ' × ' + p.ph;
+  if (el.textContent !== s) el.textContent = s;
+  el.style.transform = `translate(${(p.x + p.w / 2 - bdv.x) * bdv.z}px,${(p.y + p.h - bdv.y) * bdv.z + 9}px) translateX(-50%)`;
+}
+
+// at — точка экрана {px, py}, куда бросили; без неё в середину, не поверх других
+async function bdAddPaths(paths, at) {
+  const good = paths.filter(p => BD_IMG.test(p));
+  if (!good.length) { say('warn', t('bd.noImgTitle'), t('bd.formats')); return; }
+  const r = await api('board-info', {paths: good});
+  if (r.error || !r.pics) { say('err', t('bd.noImgTitle'), r.error || ''); return; }
+  if (r.bad.length) say('warn', t('bd.badTitle'), nameList(r.bad, n => n).join(', '));
+  if (!r.pics.length) return;
+  bdActCancel();
+  const was = bd.items.length, [x, y] = bdWorld(at ? at.px : bdv.W / 2, at ? at.py : bdv.H / 2);
+  const list = bdPlace(r.pics, x, y, !at);
+  const b = bdBox(list), [x1, y1] = bdWorld(bdv.W, bdv.H);
+  if (!was) bdFit();
+  else if (b.x0 < bdv.x || b.y0 < bdv.y || b.x1 > x1 || b.y1 > y1) bdFit(at ? bd.items : list);   // новые не видны целиком
+}
+const bdPick = () => dialog(async () => {
+  const r = await api('pick-images');
+  if (r.error) alert(r.error);
+  if ((r.files || []).length) await bdAddPaths(r.files.map(f => f.path));
+});
+// из Проводника (drop.js): окно программы даёт пути, браузер — только сами файлы, их кладём во временную папку
+const bdDropAt = e => { const [px, py] = bdXY(e); return {board: true, px, py}; };
+async function bdDropFiles(entries, at) {
+  const paths = [];
+  for (const f of await collect(entries)) {
+    if (!BD_IMG.test(f.name)) continue;
+    try {
+      const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), {method: 'POST', headers: {'X-Token': TOKEN}, body: f}), j = await r.json();
+      if (j.path) paths.push(j.path); else say('err', t('bd.badTitle'), f.name + ': ' + (j.error || ''));
+    } catch (er) { say('err', t('bd.badTitle'), f.name); }
+  }
+  await bdAddPaths(paths, at);
+}
+
+let bdInited = false;
+function bdTabChanged() {
+  if (tab !== 'board') { if (bdInited) { bdActCancel(); bdSpace = false; bdRest(); } return; }
+  if (!bdInited) {
+    bdInited = true;
+    if (bdv.soft = bdSoftCheck()) bdv.low = 2;
+    api('board-info', {paths: []}).then(r => { if (r.mem) bdv.limit = r.mem * 1048576; });
+    bdTheme();
+  }
+  bdResize(); bdPanels(); bdCursor(); bdZoomText(); bdPaint();
+}
+
+$('boardView').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });   // фокус не уходит на кнопку: пробел остаётся за полем
+$('bdTools').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (b) bdTool(b.dataset.tool); });
+$('bdImg').onclick = $('bdPick').onclick = () => bdPick();
+$('bdUndo').onclick = bdUndo;
+$('bdRedo').onclick = bdRedo;
+$('bdFit').onclick = () => bdFit();
+$('bdPct').onclick = () => bdZoomTo(1);
+$('bdOut').onclick = () => bdZoomTo(bdv.z / 1.25);
+$('bdIn').onclick = () => bdZoomTo(bdv.z * 1.25);

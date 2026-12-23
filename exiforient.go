@@ -14,9 +14,13 @@ func decodeOriented(data []byte) (image.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := jpegOrientation(data)
-	if o == 1 {
-		return img, nil
+	return orientImage(img, jpegOrientation(data)), nil
+}
+
+// orientImage: повернуть и отразить по значению EXIF (1 — как есть)
+func orientImage(img image.Image, o int) image.Image {
+	if o <= 1 || o > 8 {
+		return img
 	}
 	src := bgToNRGBA(img)
 	w, h := src.Rect.Dx(), src.Rect.Dy()
@@ -48,5 +52,5 @@ func decodeOriented(data []byte) (image.Image, error) {
 			copy(dst.Pix[i:i+4], src.Pix[j:j+4])
 		}
 	}
-	return dst, nil
+	return dst
 }

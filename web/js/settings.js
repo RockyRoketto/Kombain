@@ -11,7 +11,7 @@ const NEW_RUN = (() => {
   } catch (e) {}
   return true;
 })();
-let tab = 'conv';        // вид: 'conv' — конвертер, 'play' — плеер, 'mont' — монтаж, 'color' — цвет; в «Утилитах»: 'util' — фавиконы, 'banner' — баннеры, 'pdf' — PDF
+let tab = 'conv';        // вид: 'conv' — конвертер, 'play' — плеер, 'mont' — монтаж, 'color' — цвет, 'board' — доска, 'gen' — генератор; в «Утилитах»: 'util' — фавиконы, 'banner' — баннеры, 'pdf' — PDF
 let utl = 'util';        // последний открытый инструмент «Утилит» ('util', 'banner', 'pdf' или 'bgcut' и другие)
 let outMode = 'same';   // 'same' = рядом с оригиналом, 'folder' = своя папка
 let dropOut = '';       // куда класть перетащенные файлы в режиме «рядом с оригиналом»
@@ -27,7 +27,7 @@ function load() {
     const o = JSON.parse(localStorage.getItem('konv9000') || '{}');
     if (!NEW_RUN && o.fmt && FORMATS[o.fmt]) fmt = o.fmt;
     if (o.outMode === 'folder' || o.outMode === 'same') outMode = o.outMode;
-    if (!NEW_RUN && ['conv', 'play', 'mont', 'color', 'banner', 'util', 'bmake', 'pdf', 'bgcut', 'upscale', 'imgops', 'qr', 'gen'].includes(o.tab)) tab = o.tab;
+    if (!NEW_RUN && ['conv', 'play', 'mont', 'color', 'board', 'banner', 'util', 'bmake', 'pdf', 'bgcut', 'upscale', 'imgops', 'qr', 'gen'].includes(o.tab)) tab = o.tab;
     if (['banner', 'util', 'bmake', 'pdf', 'bgcut', 'upscale', 'imgops', 'qr'].includes(o.utl)) utl = o.utl;
     if (typeof o.dropOut === 'string') dropOut = o.dropOut;
     FIELDS.filter(k => !NEW_RUN || FIELDS_KEEP.includes(k)).forEach(k => { if (o[k] !== undefined) $(k).value = o[k]; });

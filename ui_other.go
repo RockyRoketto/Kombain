@@ -11,6 +11,10 @@ func pickFiles() ([]string, error) {
 	return nil, errT("dlg.onlyWindows")
 }
 
+func pickImages() ([]string, error) {
+	return nil, errT("dlg.onlyWindows")
+}
+
 func pickPDFs() ([]string, error) {
 	return nil, errT("dlg.onlyWindows")
 }
