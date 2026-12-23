@@ -3,6 +3,17 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 8.3
+
+- Uninstalling keeps your generator gallery pictures, and the uninstall window lists what will be removed.
+- AI model downloads resume after a pause or a dropped connection: files you already have are not downloaded again.
+- Portrait phone photos no longer turn sideways in «Remove background», «Upscale» and generator references.
+- Before updating or closing, the app now notices not only conversion but also generation, utilities, speech recognition and downloads. Before updating it asks about an unsaved editor project.
+- «Remove background» no longer hangs, and «Stop» works while the model is still loading.
+- A crash or power cut no longer leaves a broken file under the result's name.
+- Updating is safer: an interruption while the new version is being installed won't leave you without the app.
+- The generator gallery no longer shows the wrong thumbnails.
+
 ## 8.2
 
 - New signature in the header: by Rocky Roketto.
