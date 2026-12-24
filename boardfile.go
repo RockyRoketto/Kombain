@@ -63,14 +63,14 @@ var (
 	// маркер и скотч: BD_INKS в boardink.js
 	boardBrushes = []string{"mark", "tape"}
 	// принты скотча: BD_PRINTS в boardink.js
-	boardPrints = []string{"stripe", "dots", "check", "hearts", "stars", "wave", "hazard"}
+	boardPrints = []string{"stripe", "dots", "check", "hearts", "stars", "wave", "hazard", "kombain"}
 
 	errBoardBad = errors.New("board: bad file")
 	errBoardNew = errors.New("board: newer version")
 	errBoardBig = errors.New("board: too big")
 )
 
-// boardItem: предмет доски: картинка (img), текст (text), стикер (note), раздел (sec, в Text название), стрелка (arr, boardarrow.js), линия карандаша (pen) или фигура (shp, boardink.js). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH.
+// boardItem: предмет доски: картинка (img), текст (text), стикер (note), раздел (sec, в Text название), стрелка (arr, boardarrow.js), линия карандаша (pen) или фигура (shp, boardink.js). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH. У скотча так же хранится свой принт.
 type boardItem struct {
 	ID   int     `json:"id"`
 	Kind string  `json:"kind"`
@@ -153,6 +153,11 @@ func boardFontOK(s string) bool {
 	return utf8.ValidString(s) && utf8.RuneCountInString(s) <= boardMaxFont && !strings.ContainsFunc(s, func(r rune) bool { return r < ' ' || r == 0x7f || r == '"' || r == '\\' })
 }
 
+// boardHasPic: у предмета есть картинка: он сам картинка или это скотч со своим принтом. Звать после boardItemTrim
+func boardHasPic(it boardItem) bool {
+	return it.Kind == "img" || it.Brush == "tape" && (it.Img != "" || it.Path != "")
+}
+
 // boardItemTrim убирает поля, которых у этого вида не бывает
 func boardItemTrim(it boardItem) boardItem {
 	if it.Grp < 0 || it.Grp > 1e9 {
@@ -194,7 +199,11 @@ func boardItemTrim(it boardItem) boardItem {
 		}
 		return it
 	}
-	it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
+	if boardHasPic(it) {
+		it.Print = "" // своя картинка вместо встроенного принта
+	} else {
+		it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
+	}
 	it.Crop, it.BW, it.Op, it.Rot = [4]float64{}, false, 0, 0
 	switch it.Kind {
 	case "sec":
@@ -510,7 +519,7 @@ func (z *boardZip) image(name string, left *int64) (string, error) {
 
 func boardNum(v float64) bool { return math.Abs(v) <= boardMaxPos } // NaN не пройдёт
 
-// boardClean проверяет предметы. lost — сколько из них прочитать не вышло. pic отдаёт путь картинки предмета.
+// boardClean проверяет предметы. lost — сколько из них прочитать не вышло, вместе со скотчем, потерявшим свой принт. pic отдаёт путь картинки предмета.
 func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 	type got struct {
 		pic boardPic
@@ -522,7 +531,7 @@ func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 			lost++
 			continue
 		}
-		if it = boardItemTrim(it); it.Kind != "img" {
+		if it = boardItemTrim(it); !boardHasPic(it) {
 			out = append(out, it)
 			continue
 		}
@@ -537,6 +546,10 @@ func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 		}
 		if g.err != nil {
 			lost++
+			if it.Kind != "img" { // скотч без своей картинки остаётся на доске, просто без рисунка
+				it.Img, it.Path, it.PW, it.PH = "", "", 0, 0
+				out = append(out, it)
+			}
 			continue
 		}
 		it.Img, it.Path, it.PW, it.PH = "", g.pic.Path, g.pic.W, g.pic.H
@@ -646,7 +659,7 @@ func writeBoard(path string, d boardDoc, thumb []byte, from ...string) (string, 
 		if !boardItemOK(it) {
 			return "", errBoardBad
 		}
-		if it = boardItemTrim(it); it.Kind != "img" {
+		if it = boardItemTrim(it); !boardHasPic(it) {
 			items[i] = it
 			continue
 		}

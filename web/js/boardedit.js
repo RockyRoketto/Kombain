@@ -158,6 +158,8 @@ async function bdShot(list) {
   await Promise.all(list.map(p => fontReady(p.font)));
   const b = bdBox(list);
   if (list.some(bdIsSec)) b.y0 -= BD_SEC_UP;
+  const m = Math.max(0, ...list.filter(bdIsPen).map(p => p.fs / 2));   // толстый маркер и скотч выступают за свой прямоугольник
+  b.x0 -= m; b.y0 -= m; b.x1 += m; b.y1 += m;
   const w = b.x1 - b.x0, h = b.y1 - b.y0;
   const k = Math.min((list.length > 1 ? 2400 : 4096) / Math.max(w, h), Math.max(...list.map(p => bdIsImg(p) ? bdDens(p) : 2)));
   const c = new OffscreenCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))), g = c.getContext('2d');
@@ -165,7 +167,7 @@ async function bdShot(list) {
   g.setTransform(k, 0, 0, k, -b.x0 * k, -b.y0 * k);
   g.imageSmoothingQuality = 'high';
   for (const p of list) {
-    if (!bdIsImg(p)) { bdDrawItem(g, p, k, k); continue; }
+    if (!bdIsImg(p)) { await bdOwnReady(p); bdDrawItem(g, p, k, k); delete p.tile; continue; }
     const F = bdFullOf(bdOwn(p)), need = Math.max(F.w, F.h) * k, l = BD_LV.find(l => l >= need && l < Math.max(p.pw, p.ph)) || 0;
     let r = await fetch(bdUrl(p.path, l));
     if (!r.ok) r = await fetch(bdUrl(p.path, BD_LV[0]));

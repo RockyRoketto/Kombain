@@ -69,7 +69,7 @@ function bdThumb() {
   g.translate(W / 2 - (b.x0 + b.x1) / 2 * k, H / 2 - (b.y0 + b.y1) / 2 * k); g.scale(k, k);
   g.imageSmoothingQuality = 'medium';
   for (const p of bd.items) {
-    if (!bdIsImg(p)) { bdDrawItem(g, p, k, 0); continue; }
+    if (!bdIsImg(p)) { bdDrawItem(g, p, k, 0); if (bdOwnOf(p) && bdOwns.get(p.path)?.ld) bdf.grey = true; continue; }   // свой принт ещё грузится
     const m = bdSmall(p);
     if (m) bdPicTo(g, m, p);
     else { bdf.grey = true; g.fillStyle = '#7778'; g.fillRect(p.x, p.y, p.w, p.h); }

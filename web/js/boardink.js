@@ -2,7 +2,7 @@
 // Линия карандаша (pen): pts — точки в долях своего прямоугольника, base64 от пар uint16 (0…65535), поэтому она переносится, растёт и
 // копируется как все. Фигура (shp): shape — вид из BD_SHAPES, fill — закрашена, иначе контур. fs — толщина линии, col — цвет, как у стрелки.
 // Маркер и скотч — та же линия pen с полем brush: оба всегда прямые (две точки). Маркер полупрозрачный, края срезаны наискось, скос случайный (seed);
-// скотч с рваными краями и рисунком print из BD_PRINTS, цвета у него нет.
+// скотч с рваными краями и рисунком print из BD_PRINTS, цвета у него нет. Свой принт — картинка path (pw, ph — её размер), как у предмета-картинки.
 // Пока мышь рисует, предмета ещё нет: он в bd.act.ink (k: 'ink') и попадает на доску, когда кнопку отпустили.
 const BD_INKS = {'': [3, 6, 14], mark: [16, 28, 48], tape: [28, 44, 72]};   // толщина по brush: тонкая, средняя, толстая. Ключи проверяет boardBrushes (boardfile.go)
 const bdThick = p => BD_INKS[p.brush || ''];
@@ -78,14 +78,14 @@ function bdShpPath(g, p) {
   else { for (const [a, b] of BD_SHAPES[p.shape]) g.lineTo(x + a * w, y + b * h); g.closePath(); }
 }
 // принты скотча: ширина плитки и рисунок на ней, высота всегда BD_TAPE_H — вся ширина скотча. Плитки стыкуются слева направо. Пустой ключ — без рисунка. Ключи проверяет boardPrints (boardfile.go)
-const BD_TAPE_H = 192;
+const BD_TAPE_H = 192, BD_TAPE_BG = '#efe3c6';
 const bdPrnBg = (g, w, c) => { g.fillStyle = c; g.fillRect(0, 0, w, BD_TAPE_H); };
 function bdPrnDiag(g, w, a, b) {   // косые полосы
   bdPrnBg(g, w, a); g.fillStyle = b;
   for (let x = -w * 4; x < w; x += w) { g.beginPath(); g.moveTo(x, BD_TAPE_H); g.lineTo(x + w / 2, BD_TAPE_H); g.lineTo(x + w / 2 + BD_TAPE_H, 0); g.lineTo(x + BD_TAPE_H, 0); g.fill(); }
 }
 const BD_PRINTS = {
-  '': [96, (g, w) => bdPrnBg(g, w, '#efe3c6')],
+  '': [96, (g, w) => bdPrnBg(g, w, BD_TAPE_BG)],
   stripe: [96, (g, w) => bdPrnDiag(g, w, '#fbf4ea', '#e2574c')],
   dots: [96, (g, w) => {
     bdPrnBg(g, w, '#3f9c8f'); g.fillStyle = '#fff';
@@ -108,6 +108,13 @@ const BD_PRINTS = {
     for (const y of [32, 96, 160]) { g.beginPath(); for (let x = -12; x <= w + 12; x += 4) g.lineTo(x, y + Math.sin(x / w * Math.PI * 2) * 15); g.stroke(); }
   }],
   hazard: [144, (g, w) => bdPrnDiag(g, w, '#f6c521', '#24221f')],
+  kombain: [900, (g, w) => {   // фирменный: крупное слово во всю ленту, между словами точка
+    bdPrnBg(g, w, '#e9b872'); g.fillStyle = '#1b1a1d';
+    g.font = 'italic 900 168px "Segoe UI Black", "Segoe UI", sans-serif'; g.textBaseline = 'alphabetic';
+    const m = g.measureText('KOMBAIN'), k = (w - 110) / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight);   // слово ровно в плитку, каким бы ни был шрифт
+    g.save(); g.translate(20, (BD_TAPE_H + m.actualBoundingBoxAscent) / 2); g.scale(k, 1); g.fillText('KOMBAIN', m.actualBoundingBoxLeft, 0); g.restore();
+    g.beginPath(); g.arc(w - 45, BD_TAPE_H / 2, 17, 0, 7); g.fill();
+  }],
 };
 const bdPrnWas = new Map();   // print → {cv: плитка, url: она же для кнопок}
 function bdPrn(key) {
@@ -118,7 +125,67 @@ function bdPrn(key) {
   bdPrnWas.set(key, m = {cv, url: cv.toDataURL()});
   return m;
 }
-const bdPrnIco = key => `<i class="bd-prn" style="background-image:url(${bdPrn(key).url})"></i>`;
+// ----- свой принт: картинка, уменьшенная до плитки. Вытянутая сильнее чем 16:1 обрезается по середине, а длинная сторона плитки не больше 2048: иначе чужой файл заказал бы плитку в миллион точек -----
+const BD_OWN_H = 384, BD_OWN_MAX = 96 << 20;   // высота плитки, у длинной меньше; сколько байт плиток держать
+const BD_OWN = 'own:';                          // ключ своего принта в списке: own:<path>
+const bdOwns = new Map();                       // path → {cv: плитка, used: кадр, ld: загрузка, bad}
+const bdOwnQ = []; let bdOwnN = 0;              // грузим по две
+const bdPrnKey = p => p.path ? BD_OWN + p.path : p.print || '';
+const bdOwnOf = p => bdIsTape(p) && !!p.path;
+// место под новые плитки: уходят те, что в последних кадрах не рисовались. force — любые старые (выгрузка). false — всё занято видимыми
+function bdOwnRoom(force) {
+  let sum = 0;
+  for (const m of bdOwns.values()) if (m.cv) sum += bdSize(m.cv);
+  for (const [k, m] of bdOwns) {
+    if (sum <= BD_OWN_MAX) break;
+    if (m.cv && (force || m.used < bdv.frame - 1)) { sum -= bdSize(m.cv); bdOwns.delete(k); }
+  }
+  return force || sum <= BD_OWN_MAX;
+}
+function bdOwnTile(p) {
+  const m = bdOwns.get(p.path);
+  if (m?.cv) { m.used = bdv.frame; return m.cv; }
+  if (!m) bdOwnLoad(p);
+  return null;
+}
+function bdOwnLoad(p, force) {
+  let m = bdOwns.get(p.path);
+  if (m && (m.ld || m.cv || !force)) return m.ld || Promise.resolve(m.cv);
+  bdOwns.set(p.path, m = {cv: null, used: 0, ld: null, bad: false});
+  return m.ld = bdOwnRun(p.path, p.pw, p.ph, m, force);
+}
+async function bdOwnRun(path, pw, ph, m, force) {
+  if (bdOwnN < 2) bdOwnN++; else await new Promise(ok => bdOwnQ.push(ok));
+  try {
+    if (!force && bdOwns.get(path) !== m) return null;   // пока ждали очереди, открыли другую доску
+    if (!bdOwnRoom(force)) { bdOwns.delete(path); return null; }
+    const top = BD_LV.at(-1), q = Math.max(1 / 16, Math.min(16, pw / ph)), h = Math.round(Math.min(BD_OWN_H, top / q)), w = Math.round(h * q);
+    const full = Math.max(pw, ph), need = Math.min(top, full * Math.max(w / pw, h / ph));
+    const r = await fetch(bdUrl(path, BD_LV.find(l => l >= need && l < full) || 0));   // оригинал — только когда он мельче самой крупной копии
+    if (!r.ok) throw 0;
+    const b = await createImageBitmap(await r.blob()), cv = document.createElement('canvas'), g = cv.getContext('2d'), s = Math.max(w / b.width, h / b.height);
+    cv.width = w; cv.height = h;
+    g.fillStyle = BD_TAPE_BG; g.fillRect(0, 0, w, h);   // под прозрачной картинкой — обычный скотч
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(b, (w - b.width * s) / 2, (h - b.height * s) / 2, b.width * s, b.height * s);
+    b.close();
+    m.used = bdv.frame; m.cv = cv; bdv.dirty = true;
+  } catch (e) { m.bad = true; }
+  finally {
+    m.ld = null;
+    const next = bdOwnQ.shift();
+    if (next) next(); else bdOwnN--;
+    if (m.cv) bdWake();
+  }
+  return m.cv;
+}
+// для снимка и выгрузки: плитка нужна сейчас, сколько бы их ни было. Рисует её bdStrip из p.tile, поэтому p — копия предмета. false — не прочиталась
+async function bdOwnReady(p) {
+  if (!bdOwnOf(p)) return true;
+  p.tile = await bdOwnLoad(p) || await bdOwnLoad(p, true);
+  return !!p.tile;
+}
+const bdPrnIco = key => `<i class="bd-prn" style="${key === 'kombain' ? 'background-position:left;' : ''}background-image:url(${key.startsWith(BD_OWN) ? esc(`"${bdUrl(key.slice(BD_OWN.length), BD_LV[0])}"`) : bdPrn(key).url})"></i>`;
 // маркер и скотч от a до b: рисуем вдоль оси x, ширина полосы — BD_TAPE_H
 function bdStrip(g, p, a, b, w) {
   const s = w / BD_TAPE_H, H = BD_TAPE_H, n = Math.max(.01, Math.hypot(b[0] - a[0], b[1] - a[1]) / s), l = [];
@@ -131,7 +198,11 @@ function bdStrip(g, p, a, b, w) {
     l.push([-c / 2, 0], [c / 2, H], [n + e / 2, H], [n - e / 2, 0]);
   }
   g.translate(...a); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); g.scale(s, s); g.translate(0, -H / 2);
-  if (bdIsTape(p)) g.fillStyle = g.createPattern(bdPrn(p.print || '').cv, 'repeat');
+  if (bdIsTape(p)) {
+    const cv = p.path && (p.tile || bdOwnTile(p)) || bdPrn(p.print || '').cv, m = g.createPattern(cv, 'repeat');
+    m.setTransform(new DOMMatrix().scale(H / cv.height));
+    g.fillStyle = m;
+  }
   g.beginPath(); for (const q of l) g.lineTo(...q);
   g.closePath(); g.fill();
 }
@@ -176,8 +247,8 @@ function bdInkCross(p, b) {
 // ----- мышь -----
 function bdInkDown(x, y, px, py) {
   if (!bdRoom(1)) { bdTool('select'); return; }
-  const {col, shape, fill, size, brush, print} = bd.draw, fs = BD_INKS[brush || ''][size] * bdBig(), box = {x, y, w: BD_THIN, h: BD_THIN};
-  bd.act = {k: 'ink', x, y, px, py, on: false, ink: bd.tool === 'shp' ? {kind: 'shp', shape, fill, fs, col, ...box} : {kind: 'pen', ...(brush && {brush}), ...(print && {print}), ...(brush === 'mark' && {seed: 1 + Math.floor(Math.random() * 255)}), live: [[x, y]], fs, col, ...box}};
+  const {col, shape, fill, size, brush, print, path, pw, ph} = bd.draw, fs = BD_INKS[brush || ''][size] * bdBig(), box = {x, y, w: BD_THIN, h: BD_THIN};
+  bd.act = {k: 'ink', x, y, px, py, on: false, ink: bd.tool === 'shp' ? {kind: 'shp', shape, fill, fs, col, ...box} : {kind: 'pen', ...(brush && {brush}), ...(print && {print}), ...(path && {path, pw, ph}), ...(brush === 'mark' && {seed: 1 + Math.floor(Math.random() * 255)}), live: [[x, y]], fs, col, ...box}};
   bdPaint();
 }
 // even (Shift): карандаш, маркер и скотч ведут прямую под ровным углом, фигура — с равными сторонами
@@ -197,7 +268,7 @@ function bdInkTo(a, list, even) {
 function bdInkUp(a) {
   let p = a.ink;
   if (p.brush && Math.hypot(p.live.at(-1)[0] - a.x, p.live.at(-1)[1] - a.y) * bdv.z < 6) { bdPaint(); return; }   // просто щёлкнули: линии нет
-  if (p.live) { const {live, fs, col, brush, print, seed} = p; p = bdPenMake(live, fs, col, {...(brush && {brush}), ...(print && {print}), ...(seed && {seed})}); }
+  if (p.live) { const {live, fs, col, brush, print, path, pw, ph, seed} = p; p = bdPenMake(live, fs, col, {...(brush && {brush}), ...(print && {print}), ...(path && {path, pw, ph}), ...(seed && {seed})}); }
   else if (!a.on || Math.max(p.w, p.h) * bdv.z < 6) { const s = 160 * bdBig(); Object.assign(p, {x: a.x - s / 2, y: a.y - s / 2, w: s, h: s}); }   // просто щёлкнули
   else { p.w = Math.max(p.w, p.fs); p.h = Math.max(p.h, p.fs); }
   bdMark();
@@ -260,10 +331,10 @@ const bdInked = () => bdDrawing() ? [] : bdFreePicked().filter(bdIsInk);
 // что показать: shp — фигуры (вид, контур или заливка), size — номер толщины, thin — толщина ни на что не влияет. null — настраивать нечего
 function bdInkNow() {
   const list = bdInked(), d = bd.draw;
-  if (bdDrawing()) { const shp = bd.tool === 'shp'; return {shp, shape: d.shape, fill: d.fill, size: d.size, thin: shp && d.fill, print: d.brush === 'tape' ? d.print : null}; }
+  if (bdDrawing()) { const shp = bd.tool === 'shp'; return {shp, shape: d.shape, fill: d.fill, size: d.size, thin: shp && d.fill, print: d.brush === 'tape' ? bdPrnKey(d) : null}; }
   if (!list.length) return null;
   return {shp: list.every(bdIsShp), shape: bdSame(list.map(p => p.shape)), fill: bdSame(list.map(p => !!p.fill)),
-    size: [0, 1, 2].findIndex(i => list.every(p => Math.abs(p.fs - bdThick(p)[i] * bdBig()) < .01)), thin: list.every(p => p.fill), print: list.every(bdIsTape) ? bdSame(list.map(p => p.print || '')) ?? 'mix' : null};
+    size: [0, 1, 2].findIndex(i => list.every(p => Math.abs(p.fs - bdThick(p)[i] * bdBig()) < .01)), thin: list.every(p => p.fill), print: list.every(bdIsTape) ? bdSame(list.map(bdPrnKey)) ?? 'mix' : null};
 }
 const bdShpIco = (k, fill) => `<svg viewBox="0 0 24 24"><g${fill ? ' fill="currentColor"' : ''}>${BD_SHP_ICO[k || 'rect']}</g></svg>`;
 function bdInkParts() {
@@ -287,17 +358,55 @@ function bdInkSet(k, v) {
   for (const p of list) p[f] = to(p);
   bdPanels(); bdPaint();
 }
+// принт: встроенный {print} или своя картинка {path, pw, ph}
+function bdPrnSet({print = '', path, pw, ph}) {
+  if (bd.act) return;
+  const to = {print, path, pw, ph};
+  if (path) bdOwnLast = {path, pw, ph};
+  if (bdDrawing()) { if (bdIsTape(bd.draw)) Object.assign(bd.draw, to); bdPanels(); return; }
+  const list = bdInked().filter(bdIsTape);
+  if (list.every(p => bdPrnKey(p) === bdPrnKey(to))) return;
+  bdMark();
+  for (const p of list) Object.assign(p, to);
+  bdChanged();
+}
+// свой принт в списке один: у выбранного скотча, иначе последний взятый, иначе последний на доске
+let bdOwnLast = null;   // {path, pw, ph}
+const bdOwnOne = () => bdInked().find(bdOwnOf) || bdOwnLast || bd.items.findLast(bdOwnOf);
+// картинка с диска становится принтом: копия ложится в board-src, как у картинок доски
+async function bdOwnAdd(paths) {
+  const gen = bdf.gen, r = await api('board-info', {paths: paths.filter(p => BD_IMG.test(p))});
+  if (r.error || !r.pics) { say('err', t('bd.noImgTitle'), r.error || ''); return; }
+  if (r.bad.length) say('warn', t('bd.badTitle'), nameList(r.bad, n => n).join(', '));
+  else if (!r.pics.length) say('warn', t('bd.noImgTitle'), t('bd.formats'));
+  const p = r.pics[0];
+  if (!p) return;
+  bdOwnLast = {path: p.path, pw: p.w, ph: p.h};
+  if (gen === bdf.gen) bdPrnSet(bdOwnLast);
+}
+const bdOwnPick = () => dialog(async () => {
+  const r = await api('pick-images');
+  if (r.error) alert(r.error);
+  if ((r.files || []).length) await bdOwnAdd([r.files[0].path]);
+});
 // принты скотча у кнопки: выбрал — закрылся
 const bdPrnOn = () => !$('bdPrints').classList.contains('hide');
 function bdPrnShow(on) {
   const el = $('bdPrints'), b = $('bdBar').querySelector('[data-do=print]');
   el.classList.toggle('hide', !on || !b);
   if (!on || !b) return;
-  const now = bdInkNow().print;
-  el.innerHTML = Object.keys(BD_PRINTS).map(k => { const n = esc(t(`bd.prn.${k || 'none'}`)); return `<button type="button" data-print="${k}"${k === now ? ' class="on"' : ''} title="${n}" aria-label="${n}">${bdPrnIco(k)}</button>`; }).join('');
+  const now = bdInkNow().print, own = bdOwnOne();
+  const one = (k, name) => `<button type="button" data-print="${esc(k)}"${k === now ? ' class="on"' : ''} title="${esc(name)}" aria-label="${esc(name)}">${bdPrnIco(k)}</button>`;
+  el.innerHTML = Object.keys(BD_PRINTS).map(k => one(k, t(`bd.prn.${k || 'none'}`))).join('') + (own ? one(bdPrnKey(own), t('bd.prn.own')) : '')
+    + `<button type="button" class="bd-prn-add${own ? ' two' : ''}" data-own title="${esc(t('bd.prn.addT'))}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>${esc(t('bd.prn.add'))}</span></button>`;
   bdPopAt(el, b.getBoundingClientRect());
 }
-$('bdPrints').addEventListener('click', e => { const b = e.target.closest('[data-print]'); if (b) { bdInkSet('print', b.dataset.print); bdPrnShow(false); } });
+$('bdPrints').addEventListener('click', e => { 
+  const b = e.target.closest('[data-print],[data-own]'), k = b?.dataset.print;
+  if (!b) return;
+  if (k === undefined) bdOwnPick(); else bdPrnSet(k.startsWith(BD_OWN) ? bdOwnOne() : {print: k});
+  bdPrnShow(false);
+});
 document.addEventListener('pointerdown', e => { if (bdPrnOn() && !e.target.closest('#bdPrints,[data-do=print]')) bdPrnShow(false); }, true);
 window.addEventListener('resize', () => bdPrnShow(false));
 // список фигур у кнопки: выбрал — закрылся

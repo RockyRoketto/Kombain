@@ -435,12 +435,14 @@ function bdWipe() {
   for (const m of bdv.inbox.splice(0)) m.b.close();
   for (const c of bdv.pics.values()) bdPicDrop(c);
   bdv.pics.clear();
+  bdOwns.clear();
 }
 // уход с вкладки: крупные копии и плитки из памяти, мелкие остаются — вернёшься, доска видна сразу
 function bdRest() {
   bdRelease(true);
   for (const m of bdv.inbox.splice(0)) m.b.close();
   for (const c of bdv.pics.values()) bdPicDrop(c, true);
+  bdOwns.clear();
 }
 new ResizeObserver(() => { if (tab === 'board') { bdResize(); bdv.dirty = false; bdDraw(); bdWake(); } }).observe($('boardView'));
 window.addEventListener('resize', () => { if (tab === 'board') { bdResize(); bdWake(); } });   // другой монитор: сменился масштаб экрана

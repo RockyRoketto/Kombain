@@ -273,7 +273,7 @@ func boardRestore() (k boardKeep, lost int, ok bool) {
 	if err != nil {
 		return k, 0, false
 	}
-	if k.Path != "" && slices.ContainsFunc(k.Doc.Items, func(it boardItem) bool { return it.Kind == "img" && !fileExists(it.Path) }) {
+	if k.Path != "" && slices.ContainsFunc(k.Doc.Items, func(it boardItem) bool { return boardHasPic(it) && !fileExists(it.Path) }) {
 		boardZipMu.Lock()
 		readBoard(k.Path)
 		boardZipMu.Unlock()

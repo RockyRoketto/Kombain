@@ -99,7 +99,7 @@ async function bdExpDraw(q, fmt, bg, signal, step) {
     let done = 0, lost = 0, copies = 0;
     for (const p of q.list) {
       if (signal.aborted) return null;
-      if (!bdIsImg(p)) { bdDrawItem(g, p, q.k, q.k * q.u); continue; }
+      if (!bdIsImg(p)) { if (!await bdOwnReady(p)) lost++; bdDrawItem(g, p, q.k, q.k * q.u); delete p.tile; continue; }
       step(++done);
       const got = await bdExpBitmap(p, q.k);
       if (!got) { lost++; continue; }
