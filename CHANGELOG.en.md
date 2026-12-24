@@ -3,6 +3,14 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 9.3
+
+- Board: presentation mode. Sections become full-screen slides, reorder them in a list, F5 starts the show.
+- Board: text, sticky notes, pictures, stamps and shapes can be rotated to any angle with the dot above the frame.
+- Board: drag to draw a new sticky note at the size you want.
+- Board: tools have their own cursor icons instead of a crosshair, and Alt-drag shows that you are making a copy.
+- Board: stamps get a new shadow and tilt, and the stamp wheel appears differently. New example board.
+
 ## 9.2
 
 - Board: a marker, tape and eraser join the pencil, and they work over pictures too.
