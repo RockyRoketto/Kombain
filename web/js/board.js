@@ -6,7 +6,7 @@
 const bd = {
   items: [], sel: new Set(),   // sel — id выбранных
   undo: [], redo: [], nextId: 1,
-  tool: 'select',              // 'select', 'hand' или что сейчас ставим: 'note', 'text', 'arr', 'sec', 'pen', 'shp'
+  tool: 'select',              // 'select', 'hand' или что сейчас ставим: 'note', 'text', 'arr', 'sec', 'pen', 'mark', 'tape', 'shp'; 'era' — ластик
   act: null,                   // что сейчас делает мышь (boardinput.js)
 };
 const BD_UNDO = 100;

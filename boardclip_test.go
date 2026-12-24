@@ -198,6 +198,8 @@ func TestBoardArrowsAndEdits(t *testing.T) {
 		boardItem{ID: 20, Kind: "arr", X: 1, Y: 2, W: 300, H: .01, FS: 3, Col: "rose", FX: true, From: 7, To: 3},
 		boardItem{ID: 21, Kind: "arr", X: 1, Y: 2, W: 30, H: 40, FS: 3, FY: true, Lock: true},
 		boardItem{ID: 22, Kind: "pen", X: 1, Y: 2, W: 30, H: .01, FS: 6, Col: "blue", Pts: "AAAAAP//AAA="},
+		boardItem{ID: 29, Kind: "pen", X: 1, Y: 2, W: 30, H: 9, FS: 28, Col: "sand", Pts: "AAAAAP//AAA=", Brush: "tape", Print: "dots"},
+		boardItem{ID: 30, Kind: "pen", X: 1, Y: 2, W: 30, H: 9, FS: 28, Col: "teal", Pts: "AAAAAP//AAA=", Brush: "mark", Seed: 77},
 		boardItem{ID: 23, Kind: "shp", X: 1, Y: 2, W: 30, H: 40, FS: 3, Shape: "star", Fill: true},
 		boardItem{ID: 24, Kind: "arr", X: 1, Y: 2, W: 30, H: 40, FS: 3, From: 23},
 	)
@@ -250,8 +252,8 @@ func TestBoardArrowsAndEdits(t *testing.T) {
 		}
 	}
 	c = boardDoc{Items: boardItems{
-		{ID: 1, Kind: "shp", W: 1, H: 1, FS: 1, Shape: "x", Text: "x", FX: true, Pts: "x"},
-		{ID: 2, Kind: "pen", W: 1, H: 1, FS: 1, Pts: "AAAAAP//AAA=", Shape: "oval", Fill: true},
+		{ID: 1, Kind: "shp", W: 1, H: 1, FS: 1, Shape: "x", Text: "x", FX: true, Pts: "x", Brush: "mark"},
+		{ID: 2, Kind: "pen", W: 1, H: 1, FS: 1, Pts: "AAAAAP//AAA=", Brush: "x", Print: "dots", Seed: 5, Shape: "oval", Fill: true},
 		{ID: 3, Kind: "arr", W: 1, H: 1, FS: 1, From: 1, To: 2},
 	}}
 	if boardClean(&c, nil) != 0 || c.Items[0] != (boardItem{ID: 1, Kind: "shp", W: 1, H: 1, FS: 1, Shape: "rect"}) ||
@@ -262,6 +264,16 @@ func TestBoardArrowsAndEdits(t *testing.T) {
 	for _, k := range boardShapes {
 		if !strings.Contains(string(js), "\n  "+k+": ") || pageDict()[langRU]["bd.shp."+k] == "" || pageDict()[langEN]["bd.shp."+k] == "" {
 			t.Error("на странице нет фигуры", k)
+		}
+	}
+	for _, k := range boardPrints {
+		if !strings.Contains(string(js), "\n  "+k+": [") || pageDict()[langRU]["bd.prn."+k] == "" || pageDict()[langEN]["bd.prn."+k] == "" {
+			t.Error("на странице нет принта", k)
+		}
+	}
+	for _, k := range boardBrushes {
+		if !strings.Contains(string(js), ", "+k+": [") || pageDict()[langRU]["bd.pens."+k] == "" || pageDict()[langEN]["bd.pens."+k] == "" {
+			t.Error("на странице нет кисти", k)
 		}
 	}
 	if boardItemOK(boardItem{Kind: "arr", W: 1, H: 1}) {

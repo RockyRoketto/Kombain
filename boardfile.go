@@ -34,7 +34,7 @@ import (
 const (
 	boardExt      = ".kboard"
 	boardApp      = "kombain-board"
-	boardVersion  = 6 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот и шрифт текста, 6 — карандаш и фигуры; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardVersion  = 7 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот и шрифт текста, 6 — карандаш и фигуры, 7 — маркер и скотч; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
 	boardMaxJSON  = 16 << 20
 	boardMaxDir   = 4 << 20 // оглавление ZIP
 	boardMaxItems = 5000
@@ -60,6 +60,10 @@ var (
 	boardCols = []string{"sand", "clay", "rose", "plum", "blue", "teal", "moss", "gray"}
 	// виды фигур: BD_SHAPES в boardink.js
 	boardShapes = []string{"rect", "oval", "tri", "dia", "star"}
+	// маркер и скотч: BD_INKS в boardink.js
+	boardBrushes = []string{"mark", "tape"}
+	// принты скотча: BD_PRINTS в boardink.js
+	boardPrints = []string{"stripe", "dots", "check", "hearts", "stars", "wave", "hazard"}
 
 	errBoardBad = errors.New("board: bad file")
 	errBoardNew = errors.New("board: newer version")
@@ -98,6 +102,10 @@ type boardItem struct {
 
 	// карандаш: точки в долях прямоугольника, base64 от пар uint16. Строка, а не массив: короче, и предметы можно сравнивать
 	Pts string `json:"pts,omitempty"`
+	// чем проведена линия: из boardBrushes, пусто — карандаш
+	Brush string `json:"brush,omitempty"`
+	Print string `json:"print,omitempty"` // принт скотча из boardPrints; пусто — без рисунка
+	Seed  int    `json:"seed,omitempty"`  // скос концов маркера, 1…255
 	// фигура: вид из boardShapes, закрашена ли
 	Shape string `json:"shape,omitempty"`
 	Fill  bool   `json:"fill,omitempty"`
@@ -158,6 +166,15 @@ func boardItemTrim(it boardItem) boardItem {
 	}
 	if it.Kind != "pen" {
 		it.Pts = ""
+	}
+	if it.Kind != "pen" || !slices.Contains(boardBrushes, it.Brush) {
+		it.Brush = "" // незнакомая кисть — останется линия карандаша
+	}
+	if it.Brush != "tape" || !slices.Contains(boardPrints, it.Print) {
+		it.Print = ""
+	}
+	if it.Brush != "mark" || it.Seed < 0 || it.Seed > 255 {
+		it.Seed = 0
 	}
 	if it.Kind != "shp" {
 		it.Shape, it.Fill = "", false

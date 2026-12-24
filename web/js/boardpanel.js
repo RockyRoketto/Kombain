@@ -9,9 +9,9 @@ function bdPanels() {
   $('bdFit').disabled = none;
   $('bdExport').disabled = none;
   $('bdColor').innerHTML = bdSwatch(bd.col);
-  $('bdColor').disabled = bdDrawing();   // цвет карандаша и фигур — в «Правке», рядом с толщиной
+  $('bdColor').disabled = bdDrawing();   // цвет карандаша, маркера, скотча и фигур — в «Правке», рядом с толщиной
   $('bdFindBtn').disabled = none;
-  bdBarFill(); bdDockSync(); bdAlignSync();
+  bdPenSync(); bdBarFill(); bdDockSync(); bdAlignSync();
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
 }
 function bdZoomText() { $('bdPct').textContent = Math.round(bdv.z * 100) + '%'; }

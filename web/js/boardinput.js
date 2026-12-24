@@ -1,6 +1,6 @@
 // ---------- вкладка «Доска»: мышь и клавиши ----------
 // bd.act: {k: 'pan'} — двигаем поле, 'move' — предметы, 'size' — тянем за угол, 'band' — рамка выбора,
-// 'new' — ставим стикер, текст или рисуем раздел, 'end' — тянем стрелку за конец, 'ink' — рисуем карандашом или фигуру (boardink.js), 'crop' — обрезаем картинку
+// 'new' — ставим стикер, текст или рисуем раздел, 'end' — тянем стрелку за конец, 'ink' — рисуем карандашом, маркером, скотчем или фигуру, 'era' — стираем (boardink.js), 'crop' — обрезаем картинку
 let bdSpace = false;
 const bdCv = bdv.cv;
 const bdXY = e => { const r = bdCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -36,7 +36,8 @@ function bdCursor() {
   if (bd.act?.k !== 'size') bdCv.style.cursor = '';
   bdCv.classList.toggle('hand', bdSpace || bd.tool === 'hand');
   bdCv.classList.toggle('grab', bd.act?.k === 'pan');
-  bdCv.classList.toggle('cross', !bdSpace && !/^(select|hand)$/.test(bd.tool));
+  bdCv.classList.toggle('era', !bdSpace && bd.tool === 'era');
+  bdCv.classList.toggle('cross', !bdSpace && !/^(select|hand|era)$/.test(bd.tool));
 }
 function bdBand(a, b) {
   const el = $('bdBand');
@@ -56,6 +57,7 @@ bdCv.addEventListener('pointerdown', e => {
   if (bd.tool === 'pick') { bdPickColor(px, py, e.shiftKey); return; }
   if (bd.tool === 'arr') { bdArrDown(x, y, px, py, e.ctrlKey || e.metaKey); return; }
   if (bdDrawing()) { bdInkDown(x, y, px, py); return; }
+  if (bd.tool === 'era') { bdEraDown(x, y); return; }
   if (bd.tool !== 'select') { bd.act = {k: 'new', x, y, px, py, on: false}; return; }
   const end = bdEndAt(px, py);
   if (end >= 0) { const p = bdArrOne(); bd.act = {k: 'end', p, i: end, far: bdEnds(p)[1 - end], px, py, on: false, snap: bdSnap()}; return; }
@@ -156,9 +158,9 @@ bdCv.addEventListener('pointermove', e => {
     bdTouch();
     return;
   }
-  if (a.k === 'ink' && a.ink.live) {   // мышь шлёт точки чаще, чем идут кадры: берём все
-    const list = e.getCoalescedEvents?.() || [];
-    bdInkTo(a, (list.length ? list : [e]).map(q => bdWorld(...bdXY(q))), e.shiftKey);
+  if (a.k === 'era' || a.k === 'ink' && a.ink.live) {   // мышь шлёт точки чаще, чем идут кадры: берём все
+    const all = e.getCoalescedEvents?.() || [], list = (all.length ? all : [e]).map(q => bdWorld(...bdXY(q)));
+    if (a.k === 'era') bdEraTo(a, list); else bdInkTo(a, list, e.shiftKey);
     return;
   }
   if (!a.on && Math.hypot(px - a.px, py - a.py) < 4) return;   // дрогнула рука при щелчке
@@ -181,6 +183,7 @@ bdCv.addEventListener('pointerup', e => {
   bd.act = null; bdv.guides = null; bdv.aim = 0;
   bdBand(null); bdCursor();
   if (a.k === 'ink') { bdInkUp(a); return; }
+  if (a.k === 'era') { bdEraUp(a); return; }
   if (a.k === 'new') {
     const [x, y] = bdWorld(...bdXY(e)), w = Math.abs(x - a.x), h = Math.abs(y - a.y), drawn = bd.tool === 'sec' && a.on && Math.min(w, h) * bdv.z > 16;
     bdMake(bd.tool, drawn ? {x: Math.min(x, a.x), y: Math.min(y, a.y), w, h} : a);
@@ -205,7 +208,7 @@ function bdActCancel() {
   if (!a) return;
   bd.act = null; bdv.guides = null; bdv.aim = 0;
   bdBand(null); bdCursor();
-  if (/^(move|size|end)$/.test(a.k) && a.on) bdRestore(a.snap);
+  if (/^(move|size|end|era)$/.test(a.k) && a.on) bdRestore(a.snap);
   else if (a.k === 'band') bdSelect(a.was);
   else if (a.k === 'ink') bdPaint();
 }
@@ -224,10 +227,10 @@ for (const el of [bdCv, bdTa]) el.addEventListener('wheel', e => {
   bdZoomTo(bdv.z * Math.exp(-d * (e.ctrlKey && Math.abs(d) < 50 ? .01 : .0015)), px, py);   // щипок на тачпаде шлёт мелкие шаги с Ctrl
 }, {passive: false});
 
-function bdTool(k) { if (bd.crop) bdCropEnd(); if (/^(new|ink)$/.test(bd.act?.k)) { bd.act = null; bdBand(null); } bd.tool = k; if (bdDrawing()) bd.sel = new Set(); bdPickShow(-1); bdAim(0);bdCursor(); bdPanels(); bdPaint(); }
+function bdTool(k) { if (bd.crop) bdCropEnd(); if (bd.act?.k === 'era') bdEraUp(bd.act); if (/^(new|ink)$/.test(bd.act?.k)) { bd.act = null; bdBand(null); } bd.tool = k; if (bdDrawing() || k === 'era') bd.sel = new Set(); bdPickShow(-1); bdAim(0);bdCursor(); bdPanels(); bdPaint(); }
 const BD_KEYS = {
   KeyV: () => bdTool('select'), KeyH: () => bdTool('hand'), KeyI: () => bdPick(),
-  KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'), KeyP: () => bdTool('pen'), KeyR: () => bdTool('shp'), KeyC: () => bdTool('pick'),
+  KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'), KeyP: () => bdTool('pen'), KeyM: () => bdTool('mark'), KeyK: () => bdTool('tape'), KeyE: () => bdTool('era'), KeyR: () => bdTool('shp'), KeyC: () => bdTool('pick'),
   Enter: () => { const p = bdLone(); if (bd.act) return; if (p) bdEdit(p); else bdCropStart(); },
   Delete: bdDelete, Backspace: bdDelete,
   BracketRight: () => bdOrder(true), BracketLeft: () => bdOrder(false),
@@ -253,6 +256,7 @@ document.addEventListener('keydown', e => {
   else if (ctrl && e.code === 'KeyS') fn = () => e.shiftKey || bdf.example ? bdSaveAs() : bdSave().then(ok => { if (ok && bdf.path) toast({id: 'bdok', type: 'ok', title: t('bd.saved'), text: esc(bdf.name), ttl: 2500}); });
   else if (ctrl && e.code === 'KeyF') fn = bdFindOpen;
   else if (e.key === 'Escape' && bdFindOn()) fn = bdFindClose;
+  else if (e.key === 'Escape' && bdPensOn()) fn = () => bdPensShow(false);
   else if (e.key === 'Escape' && bdAlOn()) fn = () => bdAlignMenu(null);
   else if (ctrl && e.code === 'KeyZ') fn =e.shiftKey ? bdRedo : bdUndo;
   else if (ctrl && e.code === 'KeyY') fn = bdRedo;

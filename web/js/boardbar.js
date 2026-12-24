@@ -15,7 +15,7 @@ const BD_ICO = {
 };
 const BD_SIZES = [10, 12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200, 256, 320, 400, 512];   // список у поля размера, вписать можно любой
 const bdLettered = () => bdFreePicked().filter(p => p.kind === 'text' || p.kind === 'note');
-const bdTinted = () => bdFreePicked().filter(p => !bdIsImg(p));
+const bdTinted = () => bdFreePicked().filter(p => !bdIsImg(p) && !bdIsTape(p));   // у скотча вместо цвета принт
 const bdSame = l => l.length && l.every(v => v === l[0]) ? l[0] : null;
 const bdSwatch = (key, ink) => `<i class="bd-sw${ink ? '' : ' sq'}" style="background:${bdCol(key, ink)}"></i>`;
 
@@ -34,7 +34,7 @@ function bdBarFill() {
       + (pics.length ? btn('turn', t('bd.turn'), `<svg viewBox="0 0 24 24">${BD_ICO.rotate}</svg>`)
       + btn('gray', t('bd.gray'), '', pics.every(p => p.bw)) + btn('op', t('bd.op'), '', pics.some(p => p.op)) : ''),
     ...bdInkParts(),
-    (tint.length || draw ? btn('color', t('bd.colT'), col === null ? '<i class="bd-sw mix"></i>' : bdSwatch(col, !tint.some(bdIsNote))) : '')
+    (tint.length || draw && !bdIsTape(bd.draw) ? btn('color', t('bd.colT'), col === null ? '<i class="bd-sw mix"></i>' : bdSwatch(col, !(draw ? bd.draw.brush : tint.some(bdSoftCol)))) : '')
       + (text.length ? '<i data-txt></i>' : ''),   // сюда встаёт #bdTxt
     draw ? '' : bdCanGroup() ? btn('group', t('bd.group') + ' (Ctrl+G)') : bdCanUngroup() ? btn('ungroup', t('bd.ungroup') + ' (Ctrl+Shift+G)') : '',
     draw ? '' : btn('dup', t('bd.dup') + ' (Ctrl+D)') + btn('del', t('kh.del') + ' (Delete)'),
@@ -93,6 +93,8 @@ function bdPopsOff() {
   if (bdSendOn()) bdSendMenu(null);
   if (bdTurnOn()) bdTurnShow(false);
   if (bdKindOn()) bdKindShow(false);
+  if (bdPensOn()) bdPensShow(false);
+  if (bdPrnOn()) bdPrnShow(false);
   if (bdSizesOn()) bdSizesShow(false);
   if (fp.sel === bdFontEl) fpClose();
 }
@@ -118,7 +120,7 @@ function bdPalette(at) {
   el.classList.toggle('hide', !at);
   $('bdColor').setAttribute('aria-expanded', at === 'tools');
   if (!at) return;
-  const draw = bdDrawing(), tint = draw ? [] : bdTinted(), ink = draw || tint.length > 0 && !tint.some(bdIsNote), now = draw ? bd.draw.col : tint.length ? bdSame(tint.map(bdColKey)) : bd.col;
+  const draw = bdDrawing(), tint = draw ? [] : bdTinted(), ink = draw ? !bd.draw.brush : tint.length > 0 && !tint.some(bdSoftCol), now = draw ? bd.draw.col : tint.length ? bdSame(tint.map(bdColKey)) : bd.col;
   const keys = [...(draw || tint.length && tint.every(p => !BD_DEF[p.kind]) ? [''] : []), ...Object.keys(BD_COLS)];
   el.innerHTML = keys.map(k => { const n = esc(t(`bd.col.${k || 'none'}`)); return `<button type="button" data-col="${k}" class="${k === now ? 'on' : ''}" title="${n}" aria-label="${n}">${bdSwatch(k, ink)}</button>`; }).join('');
   bdPopAt(el, (at === 'bar' ? $('bdBar').querySelector('[data-do=color]') : $('bdColor')).getBoundingClientRect());
@@ -276,6 +278,7 @@ const BD_DO = {
   flipH: () => bdFlip('fx'), flipV: () => bdFlip('fy'), gray: () => bdGray(), op: () => bdOpShow(!bdOpOn()),
   turn: () => bdTurnShow(!bdTurnOn()), rotate: () => bdRotate(),
   shape: () => bdKindShow(!bdKindOn()), line: () => bdInkSet('fill', false), fill: () => bdInkSet('fill', true),
+  print: () => bdPrnShow(!bdPrnOn()),
   size0: () => bdInkSet('size', 0), size1: () => bdInkSet('size', 1), size2: () => bdInkSet('size', 2),
   group: () => bdGroup(), ungroup: () => bdUngroup(), lock: () => bdLock(),
   dup: () => bdDup(), del: () => bdDelete(),

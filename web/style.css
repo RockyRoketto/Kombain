@@ -2785,6 +2785,7 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-view canvas.hand{cursor:grab}
 .bd-view canvas.grab{cursor:grabbing}
 .bd-view canvas.cross{cursor:crosshair}
+.bd-view canvas.era{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8.5 19-4-4a2 2 0 0 1 0-2.8l8-8a2 2 0 0 1 2.8 0l4.5 4.5a2 2 0 0 1 0 2.8L12.3 19z' fill='%23fff' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M8.500 19H20' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='m8.5 19-4-4a2 2 0 0 1 0-2.8l8-8a2 2 0 0 1 2.8 0l4.5 4.5a2 2 0 0 1 0 2.8L12.3 19zM9 8l7 7M8.500 19H20' stroke='%23201706' stroke-width='1.700'/%3E%3C/svg%3E") 8 20,crosshair}
 /* поле ввода лежит ровно поверх предмета, место и размер ставит bdEditPlace; geometricPrecision — чтобы строки переносились там же, где на холсте */
 .bd-view .bd-edit{position:absolute;left:0;top:0;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:none;box-shadow:none;background:none;resize:none;overflow:hidden;transform-origin:0 0;font:400 20px/27px "Segoe UI",sans-serif;letter-spacing:0;text-rendering:geometricPrecision;white-space:pre-wrap;overflow-wrap:anywhere}
 .bd-view .bd-edit.sec{padding:0 10px;border-radius:7px;font:600 13px/24px "Segoe UI";white-space:pre;box-shadow:0 0 0 2px var(--accs)}
@@ -2807,6 +2808,25 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-tools{left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px);padding:6px;border-radius:18px}
 .bd-tools button{min-width:40px;height:40px;border-radius:12px}
 .bd-tools svg{width:22px;height:22px}
+.bd-penw{display:flex;border-radius:12px}   /* карандаш и стрелка — одна кнопка из двух частей */
+.bd-penw:hover{background:var(--s3)}
+.bd-penw:has(#bdPen.on){background:var(--accbg);box-shadow:inset 0 0 0 1px rgba(var(--acl-rgb),.5)}
+.bd-tools .bd-penw button,.bd-tools .bd-penw button.on{background:none;box-shadow:none}
+.bd-tools .bd-penw #bdPen{min-width:34px;padding:0 0 0 7px}
+.bd-tools .bd-penw #bdPenMore{width:20px;min-width:20px;padding:0 4px 0 0}
+.bd-penw:has(#bdPen.on) #bdPenMore{color:var(--acct2)}
+#bdPenMore svg{width:14px;height:14px;transition:transform .15s}
+#bdPenMore[aria-expanded=true] svg{transform:rotate(180deg)}
+.bd-pal.bd-prints{grid-template-columns:repeat(4,60px);grid-auto-flow:row;gap:2px}
+.bd-pal.bd-prints button{width:60px;height:34px}
+.bd-prn{display:block;width:48px;height:22px;border-radius:3px;background-size:auto 100%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)}
+.bd-tools .bd-prn{width:32px;height:18px}
+.bd-pal.bd-pens{grid-auto-flow:row;grid-auto-columns:auto;gap:2px}
+.bd-pal.bd-pens button{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;color:var(--tx2);font-size:13px;font-weight:500}
+.bd-pal.bd-pens button:hover{color:var(--tx)}
+.bd-pal.bd-pens button.on{background:var(--accbg);color:var(--acct2);box-shadow:none}
+.bd-pal.bd-pens svg{width:20px;height:20px;flex:none}
+.bd-pens kbd{margin-left:auto;padding-left:14px;color:var(--dim);font:600 12px "Segoe UI"}
 .bd-set{display:flex;align-items:center;gap:2px}   /* док по ширине набора */
 .bd-dock{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--s3)}
 .bd-dock button{min-width:36px;height:34px;border-radius:9px}

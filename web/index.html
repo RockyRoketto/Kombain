@@ -1930,7 +1930,7 @@ __CSS__
     <!-- док: выбор и рука, набор кнопок (добавить или правка выбранного) и переключатель наборов: boardbar.js -->
     <div class="bd-pan bd-tools" id="bdTools">
       <button data-tool="select" data-i18n-title="bd.select" data-i18n-aria="bd.select"><svg viewBox="0 0 24 24"><path d="m5 4 5.5 15 2.3-6.200L19 10.500z"/></svg></button>
-      <button data-tool="pen" id="bdPen" data-i18n-title="bd.pen" data-i18n-aria="bd.pen"><svg viewBox="0 0 24 24"><path d="m4 20 1.200-4.800L16 4.400a2 2 0 0 1 2.800 0l.8.8a2 2 0 0 1 0 2.800L8.800 18.800zM14 6.500l3.500 3.500"/></svg></button>
+      <span class="bd-penw"><button data-tool="pen" id="bdPen" data-i18n-title="bd.pen" data-i18n-aria="bd.pen"><svg viewBox="0 0 24 24"><path d="m4 20 1.200-4.800L16 4.400a2 2 0 0 1 2.800 0l.8.8a2 2 0 0 1 0 2.800L8.800 18.800zM14 6.500l3.500 3.500"/></svg></button><button type="button" id="bdPenMore" aria-haspopup="true" aria-expanded="false" data-i18n-title="bd.pens" data-i18n-aria="bd.pens"><svg viewBox="0 0 24 24"><path d="m7 14 5-5 5 5"/></svg></button></span>
       <button data-tool="hand" data-i18n-title="bd.hand" data-i18n-aria="bd.hand"><svg viewBox="0 0 24 24"><path d="M7.5 12V6.500a1.5 1.5 0 0 1 3 0V11 4.800a1.5 1.5 0 0 1 3 0V11 6a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5.500a6.5 6.5 0 0 1-6.5 6.500c-2.7 0-4.2-1.2-5.5-3.300L4.3 13.500a1.5 1.5 0 0 1 2.5-1.600z"/></svg></button>
       <hr>
       <div class="bd-set" id="bdAdd">
@@ -1966,6 +1966,8 @@ __CSS__
     <!-- палитра и панельки у кнопок дока: boardbar.js -->
     <div class="bd-pal hide" id="bdPal"></div>
     <div class="bd-pal hide" id="bdKind"></div>
+    <div class="bd-pal bd-prints hide" id="bdPrints"></div>
+    <div class="bd-pal bd-pens hide" id="bdPens" role="menu"></div>
     <div class="bd-pal hide" id="bdTurn"></div>
     <div class="bd-pal bd-sizes hide" id="bdSizes"></div>
     <div class="ctx bd-send hide" id="bdSend" role="menu"></div>

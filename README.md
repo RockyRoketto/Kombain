@@ -86,7 +86,7 @@ Gradients, palettes and everything you need to pick and check a color.
 An endless canvas where you gather references, screenshots and ideas in one place. The first visit opens an example board that shows the way around.
 
 - Drop pictures and folders from Explorer or straight from the browser, paste screenshots and text with Ctrl+V.
-- Sticky notes, text in any Windows font, arrows, sections, shapes and a pencil that also draws over pictures; items snap to each other like in Figma, align by edges or centers, and "Tidy up" lines them up in even rows.
+- Sticky notes, text in any Windows font, arrows, sections and shapes, plus a pencil, marker, tape and eraser that also work over pictures; items snap to each other like in Figma, align by edges or centers, and "Tidy up" lines them up in even rows.
 - The bottom bar switches between Add and Edit: select a picture and crop, rotate, black and white and opacity open by themselves. The picture file stays untouched.
 - An eyedropper copies color codes and drops swatches, search finds notes and sections, and the whole board switches to black and white to check the tone.
 - "Send to…" passes pictures to the other tabs, "To board" brings in generated pictures, video frames, palettes and QR codes. The board or any part of it exports to PNG or PDF.
