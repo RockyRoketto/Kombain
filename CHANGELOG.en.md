@@ -3,6 +3,13 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 9.2
+
+- Board: a marker, tape and eraser join the pencil, and they work over pictures too.
+- Board: tape comes with ready-made prints or your own picture, including a Kombain branded tape.
+- Board: stamps from a round wheel: a like, a heart, a check mark and other badges, or an emoji.
+- Boards saved in this version do not open in older ones, so colleagues should update too.
+
 ## 9.1
 
 - Board: a pencil and shapes, with their settings in the bottom bar. The pencil also draws over pictures.
