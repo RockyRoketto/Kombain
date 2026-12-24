@@ -24,7 +24,6 @@ git merge-base --is-ancestor origin/main HEAD || die "на GitHub есть ко�
 bad=$(gofmt -l .) && [ -z "$bad" ] || die "gofmt не прошёл (gofmt -w *.go): $bad"
 GOOS=linux go vet . 2>&1 | grep -v -E 'unsafe.Pointer|^#' && die "go vet под Linux нашёл проблемы" || true
 GOOS=linux go test -c -o /dev/null . || die "тесты не собираются под Linux"
-go test ./... || die "go test не прошёл"
 
 # что нового на обоих языках: из аргументов или в Блокноте
 ask_notes() {
@@ -53,6 +52,16 @@ elif empty "$notes" || empty "$notes_en"; then
   die 'что нового нужно написать на обоих языках'
 fi
 
+# если дальше что-то не пройдёт, вернуть эти файлы как были (незакоммиченные правки в них не теряются)
+files=(update.go winres/winres.json CHANGELOG.md CHANGELOG.en.md)
+backup=$(mktemp -d)
+tar -cf "$backup/files.tar" "${files[@]}"
+restore() {
+  [ -n "${committed:-}" ] || { tar -xf "$backup/files.tar"; rm -f CHANGELOG.md.part CHANGELOG.en.md.part; echo "Версия и тексты релиза возвращены как были." >&2; }
+  rm -rf "$backup"
+}
+trap restore EXIT
+
 # версия в коде и в свойствах exe
 re=${cur//./\\.}
 sed -i -E "s/(appVersion *= *\")$re\"/\1$ver\"/" update.go
@@ -72,8 +81,12 @@ add_section() {
 add_section CHANGELOG.md "$notes"
 add_section CHANGELOG.en.md "$notes_en"
 
+# тесты после правок: часть из них проверяет версию и тексты релиза, на GitHub они идут именно так
+go test ./... || die "go test не прошёл"
+
 git add -A .
 git commit -q -m "Версия $ver"
+committed=1
 git tag "v$ver"
 git push
 git push origin "v$ver"
