@@ -93,11 +93,7 @@ An endless canvas where you gather references, screenshots and ideas in one plac
 - "Send to…" passes pictures to the other tabs, "To board" brings in generated pictures, video frames, palettes and QR codes. The board or any part of it exports to PNG or PDF.
 - A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague, and a double-click opens it. Copy items from board to board in full quality, pin the boards you need in the list and delete the rest.
 
-<img src="docs/screens/en/board.jpg" width="100%" alt="Board: the example board with references, sticky notes and the actions above a selected picture">
-
-<img src="docs/screens/en/board-send.jpg" width="100%" alt="Board: the «Send to…» menu passes a picture to the other tabs">
-
-<img src="docs/screens/en/board-list.jpg" width="100%" alt="Board: the list of boards with previews and pinned ones">
+<img src="docs/screens/en/board.jpg" width="100%" alt="Board: a poster collage with Kombain tape, stamps, a marker, a pencil and sticky notes">
 
 ### Utilities
 
