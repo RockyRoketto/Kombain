@@ -102,6 +102,48 @@ function bdStpUrl(key) {
   return u;
 }
 
+// ----- штамп под курсором и чёрточки: только на экране, в файл и выгрузку не идут -----
+const BD_STP_TILT = 15, BD_STP_BURST = 400;   // наклон нового штампа в обе стороны, градусы; сколько расходятся чёрточки, мс
+const bdStpRoll = () => Math.round((Math.random() * 2 - 1) * BD_STP_TILT);
+const bdStp = {
+  ang: bdStpRoll(),   // с этим наклоном встанет следующий
+  at: null,           // где курсор над полем, точки холста
+  from: null,         // где только что поставили: пока мышь не отошла, под курсором пусто, иначе не видно, что встало
+  bursts: [],         // чёрточки: {id штампа, x, y — его середина, r — половина стороны, t0}
+};
+function bdStpRedraw() { bdv.dirty = true; bdWake(); }
+function bdStpAim(px, py) {
+  if (bdStp.from && Math.hypot(px - bdStp.from[0], py - bdStp.from[1]) < 4) return;
+  bdStp.from = null;
+  bdStp.at = [px, py];
+  if (bd.tool === 'stamp') bdStpRedraw();
+}
+// из bdDraw, поверх предметов
+function bdStpOver(g) {
+  if (bd.tool === 'stamp' && bdStp.at && !bdSpace && bd.act?.k !== 'pan') {
+    const [x, y] = bd.act?.k === 'new' ? [bd.act.x, bd.act.y] : bdWorld(...bdStp.at), s = BD_STP_SIZE * bdBig();   // кнопка зажата: встанет там, где нажали
+    bdDrawStp(g, {stamp: bd.stamp, ang: bdStp.ang, x: x - s / 2, y: y - s / 2, w: s, h: s});
+  }
+  if (!bdStp.bursts.length) return;
+  const now = performance.now();
+  bdStp.bursts = bdStp.bursts.filter(b => now - b.t0 < BD_STP_BURST && bd.items.some(p => p.id === b.id));   // отменили — чёрточек тоже нет
+  g.save();
+  g.lineCap = 'round'; g.strokeStyle = bdv.col.sel;
+  for (const b of bdStp.bursts) {
+    const q = Math.max(0, now - b.t0) / BD_STP_BURST, from = b.r * (.98 + .42 * (1 - (1 - q) ** 2)), to = from + b.r * .34 * (1 - q);
+    g.globalAlpha = 1 - q * q; g.lineWidth = b.r * .09;
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i + .5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+      g.moveTo(b.x + c * from, b.y + s * from); g.lineTo(b.x + c * to, b.y + s * to);
+    }
+    g.stroke();
+  }
+  g.restore();
+  bdv.dirty = true;   // следующий кадр: дорисовать или стереть
+}
+bdv.cv.addEventListener('pointerleave', () => { bdStp.at = bdStp.from = null; if (bd.tool === 'stamp') bdStpRedraw(); });
+
 // ----- мышь -----
 const bdStpHit = (p, x, y) => Math.hypot(x - p.x - p.w / 2, y - p.y - p.h / 2) <= Math.max(Math.min(p.w, p.h) * .43, 7 / bdv.z);
 // щелчок ставит штамп серединой в точку, инструмент остаётся: можно ставить дальше
@@ -109,7 +151,11 @@ function bdStpPut(x, y) {
   if (!bdRoom(1)) { bdTool('select'); return; }
   const s = BD_STP_SIZE * bdBig();
   bdMark();
-  bdPut([{kind: 'stamp', stamp: bd.stamp, ang: 0, x: x - s / 2, y: y - s / 2, w: s, h: s}]);
+  const p = {kind: 'stamp', stamp: bd.stamp, ang: bdStp.ang, x: x - s / 2, y: y - s / 2, w: s, h: s};
+  bdPut([p]);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) bdStp.bursts.push({id: p.id, x, y, r: s / 2, t0: performance.now()});
+  bdStp.ang = bdStpRoll();
+  bdStp.from = bdStp.at; bdStp.at = null;
   bd.sel = new Set();
   bdChanged();
 }

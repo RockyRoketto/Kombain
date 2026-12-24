@@ -38,6 +38,8 @@ function bdCursor() {
   bdCv.classList.toggle('grab', bd.act?.k === 'pan');
   bdCv.classList.toggle('era', !bdSpace && bd.tool === 'era');
   bdCv.classList.toggle('cross', !bdSpace && !/^(select|hand|era)$/.test(bd.tool));
+  bdCv.classList.toggle('stp', !bdSpace && bd.tool === 'stamp' && bd.act?.k !== 'pan');
+  if (bd.tool === 'stamp') bdStpRedraw();   // пробел и перетаскивание доски прячут штамп под курсором
 }
 function bdBand(a, b) {
   const el = $('bdBand');
@@ -52,6 +54,7 @@ bdCv.addEventListener('pointerdown', e => {
   if (bd.act || e.button > 1) return;
   const [px, py] = bdXY(e), [x, y] = bdWorld(px, py);
   bdCv.setPointerCapture(e.pointerId);
+  bdStpAim(px, py);   // палец и перо: движения до нажатия не было
   if (e.button === 1 || bdSpace || bd.tool === 'hand') { bd.act = {k: 'pan', px, py}; bdCursor(); return; }
   if (bd.crop) { bdCropDown(px, py, x, y); return; }
   if (bd.tool === 'pick') { bdPickColor(px, py, e.shiftKey); return; }
@@ -144,6 +147,7 @@ function bdFreeTo(a, x, y, free, even) {
 }
 bdCv.addEventListener('pointermove', e => {
   const a = bd.act, [px, py] = bdXY(e), [x, y] = bdWorld(px, py);
+  if (!a || a.k === 'pan') bdStpAim(px, py);
   if (!a) {
     if (bd.tool === 'pick') { bdPickShow(bdSpace ? -1 : px, py); return; }
     if (bd.tool === 'arr') { bdAim(bdSpace || e.ctrlKey || e.metaKey ? 0 : bdLinkAt(x, y)?.id || 0); return; }

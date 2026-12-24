@@ -2785,6 +2785,7 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-view canvas.hand{cursor:grab}
 .bd-view canvas.grab{cursor:grabbing}
 .bd-view canvas.cross{cursor:crosshair}
+.bd-view canvas.stp{cursor:none}   /* вместо курсора сам штамп (bdStpOver) */
 .bd-view canvas.era{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8.5 19-4-4a2 2 0 0 1 0-2.8l8-8a2 2 0 0 1 2.8 0l4.5 4.5a2 2 0 0 1 0 2.8L12.3 19z' fill='%23fff' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M8.500 19H20' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='m8.5 19-4-4a2 2 0 0 1 0-2.8l8-8a2 2 0 0 1 2.8 0l4.5 4.5a2 2 0 0 1 0 2.8L12.3 19zM9 8l7 7M8.500 19H20' stroke='%23201706' stroke-width='1.700'/%3E%3C/svg%3E") 8 20,crosshair}
 /* поле ввода лежит ровно поверх предмета, место и размер ставит bdEditPlace; geometricPrecision — чтобы строки переносились там же, где на холсте */
 .bd-view .bd-edit{position:absolute;left:0;top:0;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:none;box-shadow:none;background:none;resize:none;overflow:hidden;transform-origin:0 0;font:400 20px/27px "Segoe UI",sans-serif;letter-spacing:0;text-rendering:geometricPrecision;white-space:pre-wrap;overflow-wrap:anywhere}

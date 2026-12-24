@@ -359,6 +359,7 @@ function bdDraw() {
   if (bd.act?.ink) bdDrawInk(cx, bd.act.ink, k);
   if (bd.crop) { bdDrawCrop(); bdSizeTag(); bdDockSync(); return; }
   if (bd.tool === 'pick') { $('bdSz').classList.add('hide'); bdDockSync(); return; }   // пипетка берёт цвет с холста: рамок на нём быть не должно
+  bdStpOver(cx);
   cx.strokeStyle = col.sel;
   for (const p of bd.items) {
     const aim = p.id === bdv.aim;
