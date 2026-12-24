@@ -1924,8 +1924,27 @@ __CSS__
       <hr>
       <button type="button" id="bdAlignBtn" aria-expanded="false" data-i18n-title="bd.alignT" data-i18n-aria="bd.alignT"><svg viewBox="0 0 24 24"><path d="M4 3.500v17M7.500 6.500h12v4h-12zM7.500 13.500h7v4h-7z"/></svg></button>
       <hr>
+      <button type="button" id="bdPlay" aria-haspopup="true" aria-expanded="false" data-i18n-title="bd.play" data-i18n-aria="bd.play"><svg viewBox="0 0 24 24"><path d="M8 5.500v13l10.5-6.500z"/></svg></button>
       <button id="bdFindBtn" data-i18n-title="bd.find" data-i18n-aria="bd.find"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></svg></button>
       <button id="bdExport" data-i18n-title="bd.exportT" data-i18n-aria="bd.exportT"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14"/></svg></button>
+    </div>
+    <!-- презентация: список слайдов и управление показом (boardshow.js) -->
+    <div class="bd-slides hide" id="bdSlides">
+      <h4 data-i18n="bd.slides"></h4>
+      <ul id="bdSlidesList"></ul>
+      <p id="bdSlidesHint"></p>
+      <button type="button" class="btn sm" id="bdSlidesAdd"></button>
+      <button type="button" class="btn primary sm" id="bdSlidesGo"><span data-i18n="bd.playGo"></span> <kbd>F5</kbd></button>
+    </div>
+    <div class="bd-show" id="bdShow">
+      <div class="bd-pan bd-show-bar">
+        <button type="button" id="bdShowPrev" data-i18n-title="bd.showPrev" data-i18n-aria="bd.showPrev"><svg viewBox="0 0 24 24"><path d="m14 7-5 5 5 5"/></svg></button>
+        <span id="bdShowN"></span>
+        <button type="button" id="bdShowNext" data-i18n-title="bd.showNext" data-i18n-aria="bd.showNext"><svg viewBox="0 0 24 24"><path d="m10 7 5 5-5 5"/></svg></button>
+        <span id="bdShowT"></span>
+        <hr>
+        <button type="button" id="bdShowX" data-i18n-title="bd.showExit" data-i18n-aria="bd.showExit"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
     </div>
     <!-- док: выбор и рука, набор кнопок (добавить или правка выбранного) и переключатель наборов: boardbar.js -->
     <div class="bd-pan bd-tools" id="bdTools">

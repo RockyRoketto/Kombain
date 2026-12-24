@@ -89,6 +89,7 @@ An endless canvas where you gather references, screenshots and ideas in one plac
 - Sticky notes, text in any Windows font, arrows, sections and shapes. Items snap to each other like in Figma, align by edges or centers, and "Tidy up" lines them up in even rows.
 - Pencil, marker, tape (with a ready-made print or your own picture) and eraser work over pictures too. Stamps come from a round wheel: a like, a heart, a check mark and other badges, or an emoji, each landing slightly tilted.
 - The bottom bar switches between Add and Edit: select a picture and crop, rotate, black and white and opacity open by themselves. The picture file stays untouched.
+- Present the board: every section is a slide, the camera flies between them full screen. Set the order in a list next to the play button, or just press F5.
 - An eyedropper copies color codes and drops swatches, search finds notes and sections, and the whole board switches to black and white to check the tone.
 - "Send to…" passes pictures to the other tabs, "To board" brings in generated pictures, video frames, palettes and QR codes. The board or any part of it exports to PNG or PDF.
 - A board saves itself into a `.kboard` file with its pictures inside, so you can hand it to a colleague, and a double-click opens it. Copy items from board to board in full quality, pin the boards you need in the list and delete the rest.

@@ -11,6 +11,8 @@ function bdPanels() {
   $('bdColor').innerHTML = bdSwatch(bd.col);
   $('bdColor').disabled = bdDrawing();   // цвет карандаша, маркера, скотча и фигур — в «Правке», рядом с толщиной
   $('bdFindBtn').disabled = none;
+  $('bdPlay').disabled = none;
+  bdSlidesFill();
   bdPenSync(); bdStpSync(); bdBarFill(); bdDockSync(); bdAlignSync();
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
 }
@@ -99,7 +101,7 @@ function bdInit() {
   bdTheme();
 }
 function bdTabChanged() {
-  if (tab !== 'board') { if (bdInited) { bdActCancel(); bdSpace = false; bdMenu(false); bdFindClose(); bdAlignMenu(null); bdPickShow(-1); bdRest(); bdSave(); } return; }
+  if (tab !== 'board') { if (bdInited) { bdShowStop(); bdSlidesOff(); bdActCancel(); bdSpace = false; bdMenu(false); bdFindClose(); bdAlignMenu(null); bdPickShow(-1); bdRest(); bdSave(); } return; }
   bdInit();
   if (!bdStarted) { bdStarted = true; if (!bdf.open) bdStart(); }
   if (bdf.grey) { bdf.grey = false; bdEdited(); }   // ушли раньше, чем загрузились картинки: миниатюра доделается сейчас

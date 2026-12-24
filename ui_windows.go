@@ -367,7 +367,9 @@ func saveWindowPlace() {
 		return // в браузере окно скрыто, его размер ничего не значит
 	}
 	wp := windowPlacement{Length: uint32(unsafe.Sizeof(windowPlacement{}))}
-	if r, _, _ := pGetWindowPlacement.Call(mainHwnd, uintptr(unsafe.Pointer(&wp))); r == 0 {
+	if fullWas != nil {
+		wp = *fullWas // закрыли из презентации: запоминаем окно, каким оно было до неё
+	} else if r, _, _ := pGetWindowPlacement.Call(mainHwnd, uintptr(unsafe.Pointer(&wp))); r == 0 {
 		return
 	}
 	saveWinPlace(winPlace{

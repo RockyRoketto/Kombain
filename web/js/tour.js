@@ -63,6 +63,7 @@ const TOURS = {
     {id: 'bd.eye', sel: '#bdEye', kind: 'new', dock: 'add'},
     {id: 'bd.font', sel: '#bdTxt', kind: 'new'},   // видно, только когда выбран текст или стикер
     {id: 'bd.find', sel: '#bdFindBtn', kind: 'new'},
+    {id: 'bd.play', sel: '#bdPlay', kind: 'new'},
     {id: 'bd.mono', sel: '#bdMono', kind: 'new'},
     {id: 'bd.align', sel: '#bdAlignBtn', kind: 'new'},
     {id: 'bd.send', sel: '#bdCanvas', kind: 'base'},   // в меню правой кнопки

@@ -27,8 +27,9 @@ func pickSound() (string, error) {
 	return "", errT("dlg.onlyWindows")
 }
 
-func windowThemeChanged() {} // своего окна здесь нет, страницу в браузере красит CSS
-func windowLangChanged()  {}
+func windowThemeChanged()  {} // своего окна здесь нет, страницу в браузере красит CSS
+func windowLangChanged()   {}
+func windowFull(bool) bool { return false } // полный экран страница просит у браузера сама
 
 func activateRunning([]string) bool { return false } // своего окна здесь нет
 func closeAck()                     {}

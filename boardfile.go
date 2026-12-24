@@ -119,6 +119,7 @@ type boardItem struct {
 
 	Grp  int  `json:"grp,omitempty"`  // номер группы
 	Lock bool `json:"lock,omitempty"` // закреплён
+	Ord  int  `json:"ord,omitempty"`  // место раздела в презентации, с 1; 0 — по порядку чтения
 }
 
 func boardCropOK(c [4]float64) bool {
@@ -174,6 +175,9 @@ func boardItemTrim(it boardItem) boardItem {
 	}
 	if it.Kind != "arr" {
 		it.From, it.To = 0, 0
+	}
+	if it.Kind != "sec" || it.Ord < 0 || it.Ord > 1e9 {
+		it.Ord = 0
 	}
 	if it.Kind != "text" && it.Kind != "note" || !boardFontOK(it.Font) {
 		it.Font = "" // чужое имя — не повод терять предмет: останется обычный шрифт

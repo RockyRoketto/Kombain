@@ -41,7 +41,7 @@ function bdPlan(ms = Math.max(2000, bdf.last + bdf.bytes / 5000 - Date.now())) {
     else bdSave();
   }, ms);
 }
-const BD_FIELDS = ['id', 'kind', 'path', 'x', 'y', 'w', 'h', 'text', 'fs', 'font', 'col', 'crop', 'fx', 'fy', 'rot', 'bw', 'op', 'from', 'to', 'grp', 'lock', 'pts', 'brush', 'print', 'seed', 'shape', 'fill', 'stamp', 'ang'];   // boardItem в boardfile.go
+const BD_FIELDS = ['id', 'kind', 'path', 'x', 'y', 'w', 'h', 'text', 'fs', 'font', 'col', 'crop', 'fx', 'fy', 'rot', 'bw', 'op', 'from', 'to', 'grp', 'lock', 'pts', 'brush', 'print', 'seed', 'shape', 'fill', 'stamp', 'ang', 'ord'];   // boardItem в boardfile.go
 // предмет для программы. Тоньше сотой программа не берёт (boardItemOK), а полоска в точку высотой, если её уменьшить, тоньше: иначе не записалась бы вся доска
 const bdPlain = p => Object.fromEntries(BD_FIELDS.map(k => [k, /^(w|h|fs)$/.test(k) && p[k] < .01 ? .01 : p[k]]));
 const bdDoc = () => ({
@@ -125,6 +125,7 @@ async function bdLeave() {
 // ----- переход между досками -----
 // d — ответ board-open или board-state; без него новая пустая. Память прошлой доски освобождается целиком
 function bdShow(d) {
+  bdShowStop();
   bdWipe();
   clearTimeout(bdf.timer); clearTimeout(bdf.keep);
   const items = d?.doc?.items || [], v = d?.doc?.view, lost = d?.lost || 0;
@@ -274,7 +275,8 @@ function bdClose() {
   bdHome(true); bdChanged();
 }
 function bdHome(on) {
-  bdMenu(false); bdFindClose(); bdAlignMenu(null);
+  bdMenu(false); bdFindClose(); bdAlignMenu(null); bdSlidesOff();
+  if (on) bdShowStop();
   if (on) { bdActCancel(); if (bdDrawing()) bdTool('select'); bdListShow(); }
   if (on !== bdHomeOn()) { $('boardView').classList.toggle('home', on); if (tab === 'board') tourCtxChanged(); }   // шаги тура видны только на самой доске
 }

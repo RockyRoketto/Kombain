@@ -232,6 +232,7 @@ function bdResize() {
   const w = Math.max(1, Math.round(bdv.W * bdv.D)), h = Math.max(1, Math.round(bdv.H * bdv.D));
   if (bdv.cv.width !== w || bdv.cv.height !== h) { bdv.cv.width = w; bdv.cv.height = h; }
   bdv.dirty = true;
+  if (bds.on) bdShowResized();
 }
 // видеокарты нет, рисует процессор: сразу начинаем с половинного разрешения
 function bdSoftCheck() {
@@ -343,7 +344,7 @@ function bdDraw() {
   const cx = bdv.cx, k = bdv.z * bdv.D, col = bdv.col;
   bdv.frame++;
   cx.setTransform(1, 0, 0, 1, 0, 0);
-  if (bdv.z >= .1) {   // шаг точек на экране от 20 до 40 px, при сильном отдалении точек нет
+  if (bdv.z >= .1 && !bds.on) {   // шаг точек на экране от 20 до 40 px, при сильном отдалении точек нет
     let s = 24; while (s * bdv.z < 20) s *= 2; while (s * bdv.z >= 40) s /= 2;
     const f = s * k / 48;
     bdv.dots.setTransform(new DOMMatrix([f, 0, 0, f, -bdv.x * k, -bdv.y * k]));
@@ -354,11 +355,14 @@ function bdDraw() {
   cx.imageSmoothingQuality = bdv.res < 1 ? 'low' : 'medium';
   for (const p of bd.items) {
     if (!bdVis(p)) continue;
-    if (bdIsImg(p)) bdDrawImg(cx, p); else bdDrawItem(cx, p, k, bdv.D);
+    if (bdIsImg(p)) bdDrawImg(cx, p); else bdDrawItem(cx, p, k, bds.on ? 0 : bdv.D);   // в показе без табличек разделов
+
   }
+  if (bds.on) { bdShowMask(cx); return; }
   if (bd.act?.ink) bdDrawInk(cx, bd.act.ink, k);
   if (bd.crop) { bdDrawCrop(); bdSizeTag(); bdDockSync(); return; }
   if (bd.tool === 'pick') { $('bdSz').classList.add('hide'); bdDockSync(); return; }   // пипетка берёт цвет с холста: рамок на нём быть не должно
+  if (bdSlidesOn()) bdSlidesMarks(cx);
   bdStpOver(cx);
   cx.strokeStyle = col.sel;
   for (const p of bd.items) {
@@ -388,11 +392,12 @@ function bdLoop(at) {
   if (tab !== 'board') return;
   const dt = bdv.last ? at - bdv.last : 0;
   if (!dt) bdv.skip = Math.max(bdv.skip, 2);
+  if (bds.on) bdShowStep(at);
   bdAdapt(dt); bdRelease();
   const more = bdPump();
   if (bdv.dirty) { bdv.dirty = false; bdDraw(); }
   const now = performance.now();
-  if (more || bdv.dirty || bdv.busy || bdv.ready.length || bdv.inbox.length || bd.act || now - bdv.moved < 300 || now - bdv.mot < 300) {
+  if (more || bds.fly || bdv.dirty || bdv.busy || bdv.ready.length || bdv.inbox.length || bd.act || now - bdv.moved < 300 || now - bdv.mot < 300) {
     bdv.last = at; bdv.raf = requestAnimationFrame(bdLoop);
   }
 }

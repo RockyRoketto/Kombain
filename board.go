@@ -265,6 +265,14 @@ func boardPrune(now time.Time) {
 func (s *Server) boardRoutes(mux *http.ServeMux) {
 	s.boardFileRoutes(mux)
 	s.boardExportRoutes(mux)
+	// презентация: окно на весь монитор и обратно; ok=false — своего окна нет (браузер)
+	mux.HandleFunc("/api/window-full", s.api(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			On bool `json:"on"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		writeJSON(w, map[string]any{"ok": windowFull(body.On)})
+	}))
 	// картинка с доски для другой вкладки: тело — сам файл
 	mux.HandleFunc("/api/board-give", s.api(func(w http.ResponseWriter, r *http.Request) {
 		f, err := boardGive(boardOutDir(), r.URL.Query().Get("name"), r.Body)

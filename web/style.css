@@ -2803,6 +2803,31 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-pan button:disabled{opacity:.35;background:none;cursor:default}
 .bd-pan hr{width:1px;height:20px;margin:0 4px;border:0;background:var(--line2)}
 .bd-top{right:14px;top:14px}
+/* презентация (boardshow.js): поле на весь экран, поверх только своя панель */
+.bd-view .bd-show{display:none}
+.bd-view.show{position:fixed;inset:0;margin:0;z-index:45}
+.bd-view.show>:not(canvas):not(.bd-show){display:none}
+.bd-view.show .bd-show{display:block;position:absolute;inset:0}
+.bd-view.show::after{display:none}
+.bd-show.idle{cursor:none}
+.bd-show-bar{left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100% - 16px);white-space:nowrap;transition:opacity .25s}
+.bd-show.idle .bd-show-bar{opacity:0;pointer-events:none}
+#bdShowN{min-width:52px;text-align:center;font-size:13px;color:var(--tx2);font-variant-numeric:tabular-nums}
+#bdShowT{max-width:40vw;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--tx);padding:0 6px}
+#bdShowT:empty{display:none}
+body.bd-showing .nb-layer{display:none}
+.bd-slides{position:fixed;z-index:21;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;width:260px;max-width:calc(100vw - 16px);padding:12px;background:var(--s1);border:1px solid var(--line2);border-radius:14px;box-shadow:0 14px 40px -10px var(--sh)}
+.bd-slides.hide{display:none}
+.bd-slides h4{margin:0;font-size:12px;font-weight:600;color:var(--dim)}
+.bd-slides ul{flex:1;min-height:0;overflow:auto;margin:0;padding:0;list-style:none;touch-action:none}
+.bd-slides li{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:9px;font-size:13px;color:var(--tx);cursor:grab;user-select:none}
+.bd-slides li:hover{background:var(--s3)}
+.bd-slides li.held{background:var(--accbg);cursor:grabbing}
+.bd-slides li i{width:18px;font-style:normal;font-size:12px;color:var(--dim);text-align:right}
+.bd-slides li b{flex:none;width:10px;height:10px;border-radius:3px}
+.bd-slides li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-slides p{margin:0;font-size:12px;line-height:1.4;color:var(--dim)}
+.bd-slides kbd{margin-left:6px;font-size:11px;opacity:.7}
 #bdExp select{width:100%;margin-top:8px}
 #bdExp .seg2{margin-top:8px}
 #bdExp .segb:disabled{opacity:.35;cursor:default}

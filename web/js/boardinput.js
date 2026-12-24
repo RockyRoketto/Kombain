@@ -236,6 +236,7 @@ function bdTool(k) { if (bd.crop) bdCropEnd(); if (bd.act?.k === 'era') bdEraUp(
 const BD_KEYS = {
   KeyV: () => bdTool('select'), KeyH: () => bdTool('hand'), KeyI: () => bdPick(),
   KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'), KeyP: () => bdTool('pen'), KeyM: () => bdTool('mark'), KeyK: () => bdTool('tape'), KeyE: () => bdTool('era'), KeyW: () => bdStpShow(!bdStpOn()), KeyR: () => bdTool('shp'), KeyC: () => bdTool('pick'),
+  F5: () => bdShowStart(),
   Enter: () => { const p = bdLone(); if (bd.act) return; if (p) bdEdit(p); else bdCropStart(); },
   Delete: bdDelete, Backspace: bdDelete,
   BracketRight: () => bdOrder(true), BracketLeft: () => bdOrder(false),
@@ -264,6 +265,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape' && bdPensOn()) fn = () => bdPensShow(false);
   else if (e.key === 'Escape' && bdStpOn()) fn = () => bdStpShow(false);
   else if (e.key === 'Escape' && bdAlOn()) fn = () => bdAlignMenu(null);
+  else if (e.key === 'Escape' && bdSlidesOn()) fn = bdSlidesOff;
   else if (ctrl && e.code === 'KeyZ') fn =e.shiftKey ? bdRedo : bdUndo;
   else if (ctrl && e.code === 'KeyY') fn = bdRedo;
   else if (ctrl && e.code === 'KeyA') fn = () => { if (!bd.act) bdSelect(bd.items.map(p => p.id)); };
