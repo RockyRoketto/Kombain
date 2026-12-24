@@ -87,5 +87,8 @@ function bdTurnReset() {
   return true;
 }
 const bdCursorUrl = (body, x, y, fallback) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' fill='none' stroke-linecap='round' stroke-linejoin='round'>${body}</svg>`)}") ${x} ${y}, ${fallback}`;
+// копия при переносе с Alt: две стрелки, как в Photoshop
+const BD_ARROW_D = 'M3 2v17l4.2-3.8 3 6.6 3.4-1.6-3-6.4H16z';
+const BD_COPY_CURSOR = bdCursorUrl(`<path d='${BD_ARROW_D}' transform='translate(7 6)' fill='#fff' stroke='#201706' stroke-width='1.6'/><path d='${BD_ARROW_D}' fill='#201706' stroke='#fff' stroke-width='1.6'/>`, 3, 2, 'copy');
 const BD_SPIN_D = 'M22 12a7 7 0 1 0 1 6M22 6v6h-6';
 const BD_SPIN_CURSOR = bdCursorUrl(`<path d='${BD_SPIN_D}' stroke='#fff' stroke-width='5'/><path d='${BD_SPIN_D}' stroke='#201706' stroke-width='2'/>`, 16, 16, 'grab');

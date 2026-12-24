@@ -400,12 +400,12 @@ function bdLoop(at) {
   if (tab !== 'board') return;
   const dt = bdv.last ? at - bdv.last : 0;
   if (!dt) bdv.skip = Math.max(bdv.skip, 2);
-  if (bds.on) bdShowStep(at);
+
   bdAdapt(dt); bdRelease();
   const more = bdPump();
   if (bdv.dirty) { bdv.dirty = false; bdDraw(); }
   const now = performance.now();
-  if (more || bds.fly || bdv.dirty || bdv.busy || bdv.ready.length || bdv.inbox.length || bd.act || now - bdv.moved < 300 || now - bdv.mot < 300) {
+  if (more || bdv.dirty || bdv.busy || bdv.ready.length || bdv.inbox.length || bd.act || now - bdv.moved < 300 || now - bdv.mot < 300) {
     bdv.last = at; bdv.raf = requestAnimationFrame(bdLoop);
   }
 }

@@ -118,6 +118,7 @@ bdCv.addEventListener('pointerdown', e => {
   const had = bd.sel.has(p.id);
   if (!had) bdSelect(e.shiftKey ? [...bd.sel, p.id] : [p.id]);
   bd.act = {k: 'move', id: p.id, had, x, y, px, py, on: false, snap: bdSnap(), alt: e.altKey};
+  if (e.altKey) bdCv.style.cursor = BD_COPY_CURSOR;   // держится, пока не отпустят кнопку мыши
 });
 // перенос: Alt оставляет прежние на месте и двигает копии, Ctrl отключает магнит
 function bdMoveTo(a, x, y, free) {
@@ -173,16 +174,36 @@ function bdFreeTo(a, x, y, free, even) {
   p.y = a.sy < 0 ? b.y1 - p.h : b.y0;
   bdv.guides = free ? null : bdGuides(bdRect(p), list, a);
 }
+// что показать курсору, пока мышь ничего не держит. alt — перенос сделает копию
+let bdHover = null;   // где мышь над полем, точки холста
+function bdHoverCursor(px, py, alt) {
+  const [x, y] = bdWorld(px, py);
+  if (bdKnobAt(px, py)) { bdCv.style.cursor = BD_SPIN_CURSOR; return; }
+  const n = bdGripAt(px, py);
+  bdGripCursor(n);
+  if (n >= 0 || bdSpace) return;
+  if (bd.crop) { if (bdInRect(bd.crop.p, ...bdLocal(bd.crop.p, x, y))) bdCv.style.cursor = 'move'; return; }
+  if (bd.tool !== 'select') return;
+  if (bdEndAt(px, py) >= 0) { bdCv.style.cursor = 'move'; return; }
+  const p = alt ? bdHit(x, y) : null;
+  if (p && !p.lock && (!bdIsSec(p) || bd.sel.has(p.id) || bdSecGrab(p, x, y))) bdCv.style.cursor = BD_COPY_CURSOR;
+  else if (bd.items.some(q => bdIsSec(q) && !q.lock && bdOnPill(q, x, y))) bdCv.style.cursor = 'move';
+}
+bdCv.addEventListener('pointerleave', () => { bdHover = null; });
+// Alt нажали или отпустили, не двигая мышь: курсор меняется сразу. Окно при этом не должно уходить в своё меню
+for (const type of ['keydown', 'keyup']) document.addEventListener(type, e => {
+  if (e.key !== 'Alt' || tab !== 'board' || !bdHover || tkTyping(e.target)) return;
+  e.preventDefault();
+  if (!bd.act) bdHoverCursor(...bdHover, type === 'keydown');
+});
 bdCv.addEventListener('pointermove', e => {
   const a = bd.act, [px, py] = bdXY(e), [x, y] = bdWorld(px, py);
   if (!a || a.k === 'pan') bdStpAim(px, py);
   if (!a) {
     if (bd.tool === 'pick') { bdPickShow(bdSpace ? -1 : px, py); return; }
     if (bd.tool === 'arr') { bdAim(bdSpace || e.ctrlKey || e.metaKey ? 0 : bdLinkAt(x, y)?.id || 0); return; }
-    if (bdKnobAt(px, py)) { bdCv.style.cursor = BD_SPIN_CURSOR; return; }
-    const n = bdGripAt(px, py);
-    bdGripCursor(n);
-    if (n < 0 && !bdSpace && (bd.crop ? bdInRect(bd.crop.p, x, y) : bd.tool === 'select' && (bdEndAt(px, py) >= 0 || bd.items.some(p => bdIsSec(p) && !p.lock && bdOnPill(p, x, y))))) bdCv.style.cursor = 'move';
+    bdHover = [px, py];
+    bdHoverCursor(px, py, e.altKey);
     return;
   }
   if (a.k === 'pan') {

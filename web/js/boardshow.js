@@ -1,7 +1,7 @@
 // ---------- вкладка «Доска»: презентация ----------
 // Слайд — это раздел. Порядок — по полю ord раздела (его задают в списке #bdSlides), без него по чтению: ряды сверху вниз, в ряду слева направо.
 // Во время показа камеру ведёт этот файл, мышь и клавиши поля не работают; прежнее место камеры возвращается на выходе.
-const BD_FLY = 750;                 // перелёт между слайдами, мс
+const BD_FLIP = 420;                // сколько листается слайд, мс
 const BD_SHOW_PAD = .05;            // поля вокруг слайда, доля окна
 const bdCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -15,7 +15,7 @@ function bdSlides() {
   return read.map((s, i) => [s, i]).sort((a, b) => (a[0].ord || 1e9) - (b[0].ord || 1e9) || a[1] - b[1]).map(x => x[0]);   // новые разделы — в конец
 }
 
-// ----- камера показа: середина (cx, cy) и масштаб z -----
+// ----- камера показа: середина (cx, cy) и масштаб z. Между слайдами она не едет, а переставляется: листаются готовые кадры -----
 function bdShowCam(s) {
   const z = Math.min(BD_ZMAX, Math.max(BD_ZMIN, Math.min(bdv.W / s.w, bdv.H / s.h) * (1 - BD_SHOW_PAD * 2)));
   return {cx: s.x + s.w / 2, cy: s.y + s.h / 2, z, x: s.x, y: s.y, w: s.w, h: s.h};
@@ -24,17 +24,23 @@ function bdShowPut(c) {
   bds.cam = c;
   bdv.z = c.z; bdv.x = c.cx - bdv.W / 2 / c.z; bdv.y = c.cy - bdv.H / 2 / c.z;
 }
-// шаг перелёта; зовёт bdLoop перед кадром
-function bdShowStep(now) {
-  const f = bds.fly;
-  if (!f) return;
-  f.at ??= now;
-  const t = Math.min(1, (now - f.at) / BD_FLY), e = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, mix = k => f.a[k] + (f.b[k] - f.a[k]) * e;
-  // далёкий перелёт: по дороге немного отдаляемся, чтобы было видно, куда летим
-  const far = Math.hypot(f.b.cx - f.a.cx, f.b.cy - f.a.cy) * Math.min(f.a.z, f.b.z) / bdv.W, dip = 1 + Math.min(.9, Math.max(0, far - .6) * .5) * Math.sin(Math.PI * e);
-  bdShowPut({cx: mix('cx'), cy: mix('cy'), z: Math.exp(Math.log(f.a.z) + (Math.log(f.b.z) - Math.log(f.a.z)) * e) / dip, x: mix('x'), y: mix('y'), w: mix('w'), h: mix('h')});
-  bdv.mot = now; bdv.dirty = true;
-  if (t === 1) bds.fly = null;
+// прежний слайд — снимок холста поверх — уезжает, новый въезжает следом; dir: 1 — вперёд, -1 — назад
+function bdShowFlipOff() {
+  if (!bds.flip) return;
+  for (const a of bds.flip.anims) a.cancel();
+  bds.flip.old.remove();
+  bds.flip = null;
+}
+function bdShowFlip(dir, draw) {
+  bdShowFlipOff();
+  const old = document.createElement('canvas');
+  old.width = bdv.cv.width; old.height = bdv.cv.height; old.style.pointerEvents = 'none';
+  old.getContext('2d').drawImage(bdv.cv, 0, 0);
+  draw();
+  bdv.cv.after(old);
+  const run = (el, from, to) => el.animate([{transform: `translateX(${from}%)`}, {transform: `translateX(${to}%)`}], {duration: BD_FLIP, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both'});
+  const flip = bds.flip = {old, anims: [run(old, 0, -100 * dir), run(bdv.cv, 100 * dir, 0)]};
+  flip.anims[1].onfinish = () => { if (bds.flip === flip) bdShowFlipOff(); };
 }
 // всё вокруг слайда закрыто фоном: соседние слайды не отвлекают
 function bdShowMask(cx) {
@@ -52,10 +58,11 @@ function bdShowMask(cx) {
 }
 
 function bdShowGo(i, jump) {
-  const list = bds.list;
+  const list = bds.list, was = bds.i;
   bds.i = Math.max(0, Math.min(list.length - 1, i));
   const b = bdShowCam(list[bds.i]);
-  if (jump || bdCalm() || !bds.cam) { bds.fly = null; bdShowPut(b); } else bds.fly = {a: bds.cam, b};
+  if (jump || bdCalm() || !bds.cam) { bdShowFlipOff(); bdShowPut(b); }
+  else if (bds.i !== was) bdShowFlip(Math.sign(bds.i - was), () => { bdShowPut(b); bdDraw(); });   // новый кадр рисуем сразу: въезжает уже он
   $('bdShowN').textContent = `${bds.i + 1} / ${list.length}`;
   $('bdShowT').textContent = list[bds.i].text || '';
   $('bdShowPrev').disabled = !bds.i;
@@ -80,7 +87,7 @@ function bdShowStart(from) {
   const list = bdSlides();
   if (!list.length) { say('warn', t('bd.noSecT'), t('bd.noSecD')); return; }
   const picked = from ?? list.findIndex(s => bd.sel.has(s.id));
-  Object.assign(bds, {on: true, list, i: 0, cam: null, fly: null, was: {x: bdv.x, y: bdv.y, z: bdv.z, W: bdv.W, H: bdv.H}});
+  Object.assign(bds, {on: true, list, i: 0, cam: null, flip: null, was: {x: bdv.x, y: bdv.y, z: bdv.z, W: bdv.W, H: bdv.H}});
   document.activeElement?.blur();
   $('boardView').classList.add('show');
   document.body.classList.add('bd-showing');
@@ -91,7 +98,7 @@ function bdShowStart(from) {
 }
 function bdShowStop() {
   if (!bds.on) return;
-  bds.on = false; bds.fly = null; bds.list = [];
+  bds.on = false; bds.list = []; bdShowFlipOff();
   clearTimeout(bds.idle);
   $('boardView').classList.remove('show');
   document.body.classList.remove('bd-showing');
