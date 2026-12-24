@@ -66,6 +66,8 @@ var (
 	boardPrints = []string{"stripe", "dots", "check", "hearts", "stars", "wave", "hazard", "kombain"}
 	// штампы: BD_STAMPS в boardstamp.js
 	boardStamps = []string{"like", "dislike", "heart", "star", "plus", "ask", "check", "fire"}
+	// эмодзи-штампы: BD_EMOJI в boardstamp.js
+	boardEmojis = []string{"😀", "😂", "🥰", "😍", "😎", "🤔", "😮", "😢", "😡", "🥳", "🤯", "👀", "👏", "🙏", "💪", "🤝", "🎉", "💯", "💡", "🚀", "🏆", "💩", "⚡", "❌"}
 
 	errBoardBad = errors.New("board: bad file")
 	errBoardNew = errors.New("board: newer version")
@@ -111,7 +113,7 @@ type boardItem struct {
 	// фигура: вид из boardShapes, закрашена ли
 	Shape string `json:"shape,omitempty"`
 	Fill  bool   `json:"fill,omitempty"`
-	// штамп: вид из boardStamps, наклон рисунка в градусах по часовой; прямоугольник не наклоняется
+	// штамп: вид из boardStamps или эмодзи из boardEmojis, наклон рисунка в градусах по часовой; прямоугольник не наклоняется
 	Stamp string  `json:"stamp,omitempty"`
 	Ang   float64 `json:"ang,omitempty"`
 
@@ -148,7 +150,7 @@ func boardItemOK(it boardItem) bool {
 	case "pen":
 		return boardNum(it.FS) && it.FS >= .01 && boardPtsOK(it.Pts)
 	case "stamp": // чужой значок показать нечем
-		return slices.Contains(boardStamps, it.Stamp)
+		return slices.Contains(boardStamps, it.Stamp) || slices.Contains(boardEmojis, it.Stamp)
 	case "sec":
 		return utf8.RuneCountInString(it.Text) <= boardMaxTitle
 	}

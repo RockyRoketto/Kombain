@@ -1,5 +1,5 @@
 // ---------- вкладка «Доска»: штампы ----------
-// Штамп (stamp): stamp — ключ BD_STAMPS, ang — наклон рисунка в градусах по часовой. Прямоугольник, выбор и попадание не наклоняются,
+// Штамп (stamp): stamp — ключ BD_STAMPS или эмодзи из BD_EMOJI, ang — наклон рисунка в градусах по часовой. Прямоугольник, выбор и попадание не наклоняются,
 // поэтому рисунок с обводкой и тенью целиком лежит в круге, вписанном в прямоугольник: под любым углом он за него не выступает.
 // Как и линия, штамп ни к чему не магнитится и в ряды не встаёт: его ставят поверх другого.
 const BD_STP_SIZE = 88;   // сторона нового штампа
@@ -18,13 +18,60 @@ const BD_STAMPS = {
   fire: [['M52 10C56 27 77 37 77 60 77 77 65 88 50 88S23 77 23 61C23 50 29 43 35 36 36 42 39 45 43 46 40 32 43 18 52 10z', '#f2702c'], ['M51 47C53 57 63 61 63 71 63 79 57 83 50 83S37 79 37 71C37 63 47 58 51 47z', '#ffd35c']],
 };
 const BD_STP_FLIP = {dislike: true};
+// эмодзи из середины колеса, в файле stamp — сам знак. Рисуются шрифтом Windows. Набор проверяет boardEmojis (boardfile.go).
+// Только знаки без U+FE0F из Emoji 11 и старше: их знает и Windows 10. Флагов в Segoe UI Emoji нет
+const BD_EMOJI = ['😀', '😂', '🥰', '😍', '😎', '🤔', '😮', '😢', '😡', '🥳', '🤯', '👀', '👏', '🙏', '💪', '🤝', '🎉', '💯', '💡', '🚀', '🏆', '💩', '⚡', '❌'];
 const bdIsStp = p => p.kind === 'stamp';
 bd.stamp = 'like';   // какой ставим
 
 // ----- рисование -----
 const bdStpPaths = new Map();   // путь строкой → Path2D
 const bdStpPath = d => { let m = bdStpPaths.get(d); if (!m) bdStpPaths.set(d, m = new Path2D(d)); return m; };
+// ----- эмодзи -----
+// обвести цветной знак шрифта линией нельзя, поэтому силуэт с обводкой и тенью собирается из его же копий, сдвинутых по кругу.
+// Поле картинки — 120 единиц, больший размер знака — 66: вместе с обводкой и тенью он не выходит из круга в прямоугольнике под любым углом
+const BD_EMO_BOX = 120, BD_EMO_SIZE = 66, BD_EMO_EDGE = 6;
+const bdEmoWas = new Map();   // знак и ступень размера → {face, edge, dark, light}
+function bdEmo(ch, px) {   // px — точек на единицу поля; размер ступенями, чтобы не пересобирать при каждом шаге масштаба
+  const k = Math.min(8, 2 ** Math.ceil(Math.log2(Math.max(px, 1)))), key = ch + k;
+  let e = bdEmoWas.get(key);
+  if (e) { bdEmoWas.delete(key); bdEmoWas.set(key, e); return e; }
+  const layer = () => { const c = new OffscreenCanvas(BD_EMO_BOX * k, BD_EMO_BOX * k); return [c, c.getContext('2d')]; };
+  const [face, f] = layer();
+  const font = s => `${s}px "Segoe UI Emoji"`;
+  f.font = font(100);
+  const m = f.measureText(ch), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  const z = BD_EMO_SIZE * k / Math.max(w, h, 1);
+  f.font = font(100 * z);
+  f.fillText(ch, (BD_EMO_BOX * k - w * z) / 2 + m.actualBoundingBoxLeft * z, (BD_EMO_BOX * k - h * z) / 2 + m.actualBoundingBoxAscent * z);
+  const around = (r, col) => {
+    const [c, x] = layer();
+    for (let i = 0; i < 24; i++) x.drawImage(face, Math.cos(i * Math.PI / 12) * r * k, Math.sin(i * Math.PI / 12) * r * k);
+    x.drawImage(face, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  };
+  bdEmoWas.set(key, e = {face, edge: around(BD_EMO_EDGE, '#fff'), dark: around(BD_EMO_EDGE + 1.5, 'rgba(0,0,0,.4)'), light: around(BD_EMO_EDGE + 1.5, 'rgba(60,45,20,.3)')});
+  if (bdEmoWas.size > 48) bdEmoWas.delete(bdEmoWas.keys().next().value);
+  return e;
+}
+function bdDrawEmo(g, p) {
+  const s = Math.min(p.w, p.h) / 100 * .88, t = g.getTransform(), e = bdEmo(p.stamp, s * Math.hypot(t.a, t.b));
+  const put = (img, dy) => {
+    g.save(); g.translate(0, dy); g.rotate((p.ang || 0) * Math.PI / 180);
+    g.drawImage(img, -BD_EMO_BOX / 2, -BD_EMO_BOX / 2, BD_EMO_BOX, BD_EMO_BOX);
+    g.restore();
+  };
+  g.save();
+  g.translate(p.x + p.w / 2, p.y + p.h / 2); g.scale(s, s);
+  g.imageSmoothingQuality = 'high';
+  put(bdv.light ? e.light : e.dark, 2.5); put(e.edge, 0); put(e.face, 0);
+  g.restore();
+}
+
 function bdDrawStp(g, p) {
+  if (BD_EMOJI.includes(p.stamp)) { bdDrawEmo(g, p); return; }
   const list = BD_STAMPS[p.stamp], s = Math.min(p.w, p.h) / 100 * .88, body = bdStpPath(list[0][0]);
   const turn = () => { g.rotate((p.ang || 0) * Math.PI / 180); if (BD_STP_FLIP[p.stamp]) g.scale(1, -1); g.translate(-50, -50); };
   g.save();
@@ -67,7 +114,7 @@ function bdStpPut(x, y) {
   bdChanged();
 }
 
-// ----- колесо выбора у кнопки дока: восемь секторов, середина пустая. Выбрал — закрылось, дальше щелчки по доске ставят этот штамп -----
+// ----- колесо выбора у кнопки дока: восемь секторов, в середине вход в эмодзи. Выбрал — закрылось, дальше щелчки по доске ставят этот штамп -----
 const BD_STP_WHEEL = 248, BD_STP_LEAST = 150;   // поперечник колеса; меньше этого значки не разглядеть
 const bdStpOn = () => !$('bdStamps').classList.contains('hide');
 // сектор i из n колеса поперечником S: кусок кольца, соседей разделяет щель одной ширины
@@ -86,22 +133,44 @@ function bdStpPlace(el, r) {
   el.style.top = Math.max(min, Math.min(up ? r.top - 10 - S : r.bottom + 10, innerHeight - S - 8)) + 'px';
   return S;
 }
+// набор эмодзи встаёт вместо колеса в тот же блок. Место по тем же правилам; не влез по высоте — прокрутка
+function bdEmoShow() {
+  const el = $('bdStamps');
+  el.classList.add('emo');
+  el.style.width = el.style.height = el.style.maxHeight = '';
+  el.innerHTML = BD_EMOJI.map(c => `<button type="button" role="menuitem" data-stamp="${c}"${bd.tool === 'stamp' && c === bd.stamp ? ' class="on"' : ''} aria-label="${c}"><img src="${bdStpUrl(c)}" alt="" draggable="false"></button>`).join('');
+  const r = $('bdStamp').getBoundingClientRect(), hero = document.querySelector('.hero'), min = (hero ? hero.getBoundingClientRect().bottom : 0) + 8;
+  const above = r.top - 10 - min, below = innerHeight - r.bottom - 10 - 8, H = el.offsetHeight, up = H <= above || H > below && above >= below;
+  const h = Math.min(H, Math.max(80, up ? above : below));
+  el.style.maxHeight = h + 'px';
+  el.style.left = Math.max(8, Math.min((r.left + r.right - el.offsetWidth) / 2, innerWidth - el.offsetWidth - 8)) + 'px';
+  el.style.top = Math.max(min, Math.min(up ? r.top - 10 - h : r.bottom + 10, innerHeight - h - 8)) + 'px';
+  (el.querySelector('.on') || el.querySelector('button')).focus({preventScroll: true});
+}
 function bdStpShow(on) {
   const el = $('bdStamps'), b = $('bdStamp');
   if (on && bd.act) return;
   if (on) { if (bd.crop) bdCropEnd(); bdDock('add'); bdPopsOff(); }   // кнопка лежит в наборе «Добавить»
   el.classList.toggle('hide', !on);
+  el.classList.remove('emo');
+  el.style.maxHeight = '';
   b.setAttribute('aria-expanded', !!on);
   if (!on) return;
   const S = bdStpPlace(el, b.getBoundingClientRect()), keys = Object.keys(BD_STAMPS), ico = Math.round(S * .21), far = S * .335;
   el.innerHTML = keys.map((k, i) => {
     const a = i * 2 * Math.PI / keys.length, n = esc(t(`bd.stp.${k}`)), at = v => (S / 2 + v * far - ico / 2).toFixed(1) + 'px';
     return `<button type="button" role="menuitem" data-stamp="${k}"${bd.tool === 'stamp' && k === bd.stamp ? ' class="on"' : ''} title="${n}" aria-label="${n}" style="clip-path:path('${bdStpSector(i, keys.length, S)}')"><img src="${bdStpUrl(k)}" alt="" draggable="false" style="width:${ico}px;left:${at(Math.sin(a))};top:${at(-Math.cos(a))}"></button>`;
-  }).join('') + '<span class="bd-stp-mid"></span>';   // середина — под эмодзи
+  }).join('') + bdStpMid();
+}
+// середина колеса: на кнопке эмодзи, который ставим, иначе улыбка
+function bdStpMid() {
+  const on = BD_EMOJI.includes(bd.stamp), n = esc(t('bd.stp.emoji'));
+  return `<button type="button" role="menuitem" class="bd-stp-mid${on && bd.tool === 'stamp' ? ' on' : ''}" data-emo title="${n}" aria-label="${n}"><img src="${bdStpUrl(on ? bd.stamp : BD_EMOJI[0])}" alt="" draggable="false"></button>`;
 }
 function bdStpSync() { $('bdStamp').classList.toggle('on', bd.tool === 'stamp'); }
 $('bdStamp').onclick = () => bdStpShow(!bdStpOn());
 $('bdStamps').addEventListener('click', e => {
+  if (e.target.closest('[data-emo]')) { e.stopPropagation(); bdEmoShow(); return; }
   const b = e.target.closest('[data-stamp]');
   if (!b) return;
   bd.stamp = b.dataset.stamp;

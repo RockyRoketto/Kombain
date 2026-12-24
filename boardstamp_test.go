@@ -36,6 +36,16 @@ func TestBoardStamps(t *testing.T) {
 	if items, lost, own := boardClipGet(); own && (lost != 0 || !slices.Equal(items, d.Items)) {
 		t.Errorf("буфер: %+v, потеряно %d", items, lost)
 	}
+	var e boardDoc
+	for i, c := range boardEmojis {
+		e.Items = append(e.Items, boardTestStamp(i+1, c, 12.5))
+	}
+	if _, err := writeBoard(p, e, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, lost, err := readBoard(p); err != nil || lost != 0 || !slices.Equal(got.Items, e.Items) {
+		t.Fatalf("эмодзи: %+v, потеряно %d, %v", got, lost, err)
+	}
 	if boardVersion < 8 {
 		t.Error("штампы появились в версии 8: прежняя программа должна отказаться открыть файл, а не потерять их")
 	}
@@ -54,7 +64,7 @@ func TestBoardStampHostile(t *testing.T) {
 	}
 	const box = `"kind":"stamp","x":1,"y":2,"w":88,"h":88`
 	for _, bad := range []string{`{"id":1,` + box + `}`, `{"id":1,` + box + `,"stamp":""}`, `{"id":1,` + box + `,"stamp":"constructor"}`,
-		`{"id":1,` + box + `,"stamp":"Like"}`, `{"id":1,"kind":"stamp","x":1,"y":2,"w":0,"h":88,"stamp":"like"}`} {
+		`{"id":1,` + box + `,"stamp":"Like"}`, `{"id":1,` + box + `,"stamp":"🐍"}`, `{"id":1,` + box + `,"stamp":"😀😀"}`, `{"id":1,` + box + `,"stamp":"⚡\ufe0f"}`, `{"id":1,"kind":"stamp","x":1,"y":2,"w":0,"h":88,"stamp":"like"}`} {
 		if d := read(bad); len(d.Items) != 0 {
 			t.Errorf("принят %s: %+v", bad, d.Items)
 		}
@@ -91,6 +101,18 @@ func TestBoardStampPage(t *testing.T) {
 	}
 	if !slices.Equal(page, boardStamps) {
 		t.Errorf("на странице %v, на сервере %v", page, boardStamps)
+	}
+	_, s, ok = strings.Cut(string(js), "const BD_EMOJI = [")
+	s, _, ok2 = strings.Cut(s, "];")
+	if !ok || !ok2 {
+		t.Fatal("в boardstamp.js нет BD_EMOJI")
+	}
+	var emo []string
+	for _, m := range regexp.MustCompile(`'([^']+)'`).FindAllStringSubmatch(s, -1) {
+		emo = append(emo, m[1])
+	}
+	if !slices.Equal(emo, boardEmojis) {
+		t.Errorf("на странице %v, на сервере %v", emo, boardEmojis)
 	}
 	file, _ := webFS.ReadFile("web/js/boardfile.js")
 	if !strings.Contains(string(file), "'stamp', 'ang'") {

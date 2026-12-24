@@ -2838,7 +2838,16 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-stamps button.on{background:var(--accbg)}
 .bd-stamps img{position:absolute;pointer-events:none;transition:transform .12s}
 .bd-stamps button:hover img,.bd-stamps button:focus-visible img{transform:scale(1.14)}
-.bd-stp-mid{position:absolute;inset:35%;border-radius:50%;background:var(--s2)}
+.bd-stamps button.bd-stp-mid{inset:35%;width:30%;height:30%;border-radius:50%;display:grid;place-items:center}
+.bd-stamps button.bd-stp-mid:hover,.bd-stamps button.bd-stp-mid:focus-visible{background:var(--s4)}
+.bd-stamps button.bd-stp-mid.on{background:var(--accbg)}
+.bd-stamps .bd-stp-mid img{position:static;width:80%}
+.bd-stamps.emo{display:grid;grid-template-columns:repeat(6,40px);grid-auto-rows:40px;gap:2px;padding:6px;border-radius:14px;overflow-y:auto}
+.bd-stamps.emo.hide{display:none}
+.bd-stamps.emo button{position:static;display:grid;place-items:center;border-radius:9px;background:none}
+.bd-stamps.emo button:hover,.bd-stamps.emo button:focus-visible{background:var(--s4)}
+.bd-stamps.emo button.on{background:var(--accbg)}
+.bd-stamps.emo img{position:static;width:38px}
 @media (prefers-reduced-motion:reduce){.bd-stamps img{transition:none}}
 .bd-set{display:flex;align-items:center;gap:2px}   /* док по ширине набора */
 .bd-dock{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--s3)}
