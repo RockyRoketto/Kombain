@@ -1,12 +1,12 @@
 // ---------- вкладка «Доска»: мышь и клавиши ----------
 // bd.act: {k: 'pan'} — двигаем поле, 'move' — предметы, 'size' — тянем за угол, 'band' — рамка выбора,
-// 'new' — ставим стикер, текст или рисуем раздел, 'end' — тянем стрелку за конец, 'ink' — рисуем карандашом, маркером, скотчем или фигуру, 'era' — стираем (boardink.js), 'crop' — обрезаем картинку
+// 'new' — ставим стикер, текст, штамп или рисуем раздел, 'end' — тянем стрелку за конец, 'ink' — рисуем карандашом, маркером, скотчем или фигуру, 'era' — стираем (boardink.js), 'crop' — обрезаем картинку
 let bdSpace = false;
 const bdCv = bdv.cv;
 const bdXY = e => { const r = bdCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const bdWorld = (px, py) => [bdv.x + px / bdv.z, bdv.y + py / bdv.z];
 const bdInRect = (p, x, y) => x >= p.x && y >= p.y && x <= p.x + p.w && y <= p.y + p.h;
-const bdHit = (x, y) => bd.items.findLast(p => bdIsArr(p) ? bdArrHit(p, x, y) : bdIsInk(p) ? bdInkHit(p, x, y) : bdInRect(p, x, y) || bdIsSec(p) && bdOnPill(p, x, y));
+const bdHit = (x, y) => bd.items.findLast(p => bdIsArr(p) ? bdArrHit(p, x, y) : bdIsInk(p) ? bdInkHit(p, x, y) : bdIsStp(p) ? bdStpHit(p, x, y) : bdInRect(p, x, y) || bdIsSec(p) && bdOnPill(p, x, y));
 // рамка с углами вокруг выбранного; нет её, пока предмет на экране слишком мелкий
 function bdGrips() {
   if (!bd.sel.size || bd.crop || bd.tool !== 'select' || bd.act && bd.act.k !== 'size' && bd.act.k !== 'pan') return null;
@@ -185,6 +185,7 @@ bdCv.addEventListener('pointerup', e => {
   if (a.k === 'ink') { bdInkUp(a); return; }
   if (a.k === 'era') { bdEraUp(a); return; }
   if (a.k === 'new') {
+    if (bd.tool === 'stamp') { bdStpPut(a.x, a.y); return; }
     const [x, y] = bdWorld(...bdXY(e)), w = Math.abs(x - a.x), h = Math.abs(y - a.y), drawn = bd.tool === 'sec' && a.on && Math.min(w, h) * bdv.z > 16;
     bdMake(bd.tool, drawn ? {x: Math.min(x, a.x), y: Math.min(y, a.y), w, h} : a);
     return;
@@ -227,10 +228,10 @@ for (const el of [bdCv, bdTa]) el.addEventListener('wheel', e => {
   bdZoomTo(bdv.z * Math.exp(-d * (e.ctrlKey && Math.abs(d) < 50 ? .01 : .0015)), px, py);   // щипок на тачпаде шлёт мелкие шаги с Ctrl
 }, {passive: false});
 
-function bdTool(k) { if (bd.crop) bdCropEnd(); if (bd.act?.k === 'era') bdEraUp(bd.act); if (/^(new|ink)$/.test(bd.act?.k)) { bd.act = null; bdBand(null); } bd.tool = k; if (bdDrawing() || k === 'era') bd.sel = new Set(); bdPickShow(-1); bdAim(0);bdCursor(); bdPanels(); bdPaint(); }
+function bdTool(k) { if (bd.crop) bdCropEnd(); if (bd.act?.k === 'era') bdEraUp(bd.act); if (/^(new|ink)$/.test(bd.act?.k)) { bd.act = null; bdBand(null); } bd.tool = k; if (bdDrawing() || k === 'era' || k === 'stamp') bd.sel = new Set(); bdPickShow(-1); bdAim(0);bdCursor(); bdPanels(); bdPaint(); }
 const BD_KEYS = {
   KeyV: () => bdTool('select'), KeyH: () => bdTool('hand'), KeyI: () => bdPick(),
-  KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'), KeyP: () => bdTool('pen'), KeyM: () => bdTool('mark'), KeyK: () => bdTool('tape'), KeyE: () => bdTool('era'), KeyR: () => bdTool('shp'), KeyC: () => bdTool('pick'),
+  KeyS: () => bdTool('note'), KeyT: () => bdTool('text'), KeyL: () => bdTool('arr'), KeyF: () => bdTool('sec'), KeyP: () => bdTool('pen'), KeyM: () => bdTool('mark'), KeyK: () => bdTool('tape'), KeyE: () => bdTool('era'), KeyW: () => bdStpShow(!bdStpOn()), KeyR: () => bdTool('shp'), KeyC: () => bdTool('pick'),
   Enter: () => { const p = bdLone(); if (bd.act) return; if (p) bdEdit(p); else bdCropStart(); },
   Delete: bdDelete, Backspace: bdDelete,
   BracketRight: () => bdOrder(true), BracketLeft: () => bdOrder(false),
@@ -257,6 +258,7 @@ document.addEventListener('keydown', e => {
   else if (ctrl && e.code === 'KeyF') fn = bdFindOpen;
   else if (e.key === 'Escape' && bdFindOn()) fn = bdFindClose;
   else if (e.key === 'Escape' && bdPensOn()) fn = () => bdPensShow(false);
+  else if (e.key === 'Escape' && bdStpOn()) fn = () => bdStpShow(false);
   else if (e.key === 'Escape' && bdAlOn()) fn = () => bdAlignMenu(null);
   else if (ctrl && e.code === 'KeyZ') fn =e.shiftKey ? bdRedo : bdUndo;
   else if (ctrl && e.code === 'KeyY') fn = bdRedo;
@@ -272,7 +274,7 @@ document.addEventListener('keydown', e => {
   else fn = (e.shiftKey ? BD_SHIFT : BD_KEYS)[e.code];
   if (!fn) return;
   e.preventDefault();
-  if (e.repeat && (ctrl && /^Key[SOCXDGL]$/.test(e.code) || e.shiftKey && BD_SHIFT[e.code] || /^(KeyI|Space|Enter)$/.test(e.code))) return;
+  if (e.repeat && (ctrl && /^Key[SOCXDGL]$/.test(e.code) || e.shiftKey && BD_SHIFT[e.code] || /^(KeyI|KeyW|Space|Enter)$/.test(e.code))) return;
   fn();
 });
 document.addEventListener('keyup', e => { if (e.code === 'Space' && bdSpace) { bdSpace = false; bdCursor(); } });

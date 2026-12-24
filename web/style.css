@@ -2831,6 +2831,15 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-pal.bd-pens button.on{background:var(--accbg);color:var(--acct2);box-shadow:none}
 .bd-pal.bd-pens svg{width:20px;height:20px;flex:none}
 .bd-pens kbd{margin-left:auto;padding-left:14px;color:var(--dim);font:600 12px "Segoe UI"}
+/* колесо штампов: размер, место и форму секторов ставит bdStpShow */
+.bd-stamps{position:fixed;z-index:21;border-radius:50%;background:var(--s1);box-shadow:0 0 0 1px var(--line2),0 14px 40px -10px var(--sh)}
+.bd-stamps button{position:absolute;inset:0;padding:0;border:0;border-radius:0;outline:none;background:var(--s2)}
+.bd-stamps button:hover,.bd-stamps button:focus-visible{background:var(--s4)}
+.bd-stamps button.on{background:var(--accbg)}
+.bd-stamps img{position:absolute;pointer-events:none;transition:transform .12s}
+.bd-stamps button:hover img,.bd-stamps button:focus-visible img{transform:scale(1.14)}
+.bd-stp-mid{position:absolute;inset:35%;border-radius:50%;background:var(--s2)}
+@media (prefers-reduced-motion:reduce){.bd-stamps img{transition:none}}
 .bd-set{display:flex;align-items:center;gap:2px}   /* док по ширине набора */
 .bd-dock{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--s3)}
 .bd-dock button{min-width:36px;height:34px;border-radius:9px}

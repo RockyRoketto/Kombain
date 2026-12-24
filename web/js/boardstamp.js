@@ -1,0 +1,113 @@
+// ---------- вкладка «Доска»: штампы ----------
+// Штамп (stamp): stamp — ключ BD_STAMPS, ang — наклон рисунка в градусах по часовой. Прямоугольник, выбор и попадание не наклоняются,
+// поэтому рисунок с обводкой и тенью целиком лежит в круге, вписанном в прямоугольник: под любым углом он за него не выступает.
+// Как и линия, штамп ни к чему не магнитится и в ряды не встаёт: его ставят поверх другого.
+const BD_STP_SIZE = 88;   // сторона нового штампа
+const BD_STP_DISC = 'M12 50a38 38 0 1 0 76 0a38 38 0 1 0-76 0z';
+const BD_STP_HAND = 'M36 45 45 21C47 13 59 14 59 25L57 39H75C83 39 87 45 85 52L79 73C77 79 73 81 68 81H44C39 81 36 78 36 74zM15 48a4 4 0 0 1 4-4h7a4 4 0 0 1 4 4v29a4 4 0 0 1-4 4h-7a4 4 0 0 1-4-4z';
+const BD_STP_STAR = 'M' + Array.from({length: 10}, (_, i) => { const r = i % 2 ? 19 : 38, a = i * Math.PI / 5; return `${(50 + Math.sin(a) * r).toFixed(2)} ${(52 - Math.cos(a) * r).toFixed(2)}`; }).join('L') + 'z';
+// ключ → слои [путь в поле 100 × 100, цвет, толщина линии; без неё — заливка]. Первый слой — силуэт: по нему белая обводка и тень. Ключи проверяет boardStamps (boardfile.go)
+const BD_STAMPS = {
+  like: [[BD_STP_HAND, '#3f86e0']],
+  dislike: [[BD_STP_HAND, '#e0643f']],   // тот же рисунок вверх ногами: BD_STP_FLIP
+  heart: [['M50 84C20 64 12 50 12 36 12 23 22 15 32 15 40 15 47 19 50 27 53 19 60 15 68 15 78 15 88 23 88 36 88 50 80 64 50 84z', '#e23d5e']],
+  star: [[BD_STP_STAR, '#f5b921'], [BD_STP_STAR, '#f5b921', 5]],
+  plus: [['M13 46h12v-12h10v12h12v10h-12v12h-10v-12h-12zM55 36 68 24h11v53h-12v-37l-7 6z', '#8a5fd0'], ['M13 46h12v-12h10v12h12v10h-12v12h-10v-12h-12zM55 36 68 24h11v53h-12v-37l-7 6z', '#8a5fd0', 4]],
+  ask: [[BD_STP_DISC, '#1f93b8'], ['M38 41C38 33 43 28 50 28S62 33 62 40C62 49 50 49 50 58', '#fff', 8.5], ['M50 71v.01', '#fff', 10.5]],
+  check: [[BD_STP_DISC, '#2fa85a'], ['M32 51 45 64 69 38', '#fff', 9.5]],
+  fire: [['M52 10C56 27 77 37 77 60 77 77 65 88 50 88S23 77 23 61C23 50 29 43 35 36 36 42 39 45 43 46 40 32 43 18 52 10z', '#f2702c'], ['M51 47C53 57 63 61 63 71 63 79 57 83 50 83S37 79 37 71C37 63 47 58 51 47z', '#ffd35c']],
+};
+const BD_STP_FLIP = {dislike: true};
+const bdIsStp = p => p.kind === 'stamp';
+bd.stamp = 'like';   // какой ставим
+
+// ----- рисование -----
+const bdStpPaths = new Map();   // путь строкой → Path2D
+const bdStpPath = d => { let m = bdStpPaths.get(d); if (!m) bdStpPaths.set(d, m = new Path2D(d)); return m; };
+function bdDrawStp(g, p) {
+  const list = BD_STAMPS[p.stamp], s = Math.min(p.w, p.h) / 100 * .88, body = bdStpPath(list[0][0]);
+  const turn = () => { g.rotate((p.ang || 0) * Math.PI / 180); if (BD_STP_FLIP[p.stamp]) g.scale(1, -1); g.translate(-50, -50); };
+  g.save();
+  g.translate(p.x + p.w / 2, p.y + p.h / 2); g.scale(s, s);
+  g.lineJoin = g.lineCap = 'round';
+  g.save();   // тень — тот же силуэт чуть ниже и шире, без размытия: оно на слабой машине дорогое. Падает вниз при любом наклоне
+  g.translate(0, 2.5); turn();
+  g.strokeStyle = bdv.light ? 'rgba(60,45,20,.3)' : 'rgba(0,0,0,.4)'; g.lineWidth = 15; g.stroke(body);
+  g.restore();
+  turn();
+  g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 12; g.stroke(body); g.fill(body);
+  for (const [d, col, w] of list) {
+    if (w) { g.strokeStyle = col; g.lineWidth = w; g.stroke(bdStpPath(d)); } else { g.fillStyle = col; g.fill(bdStpPath(d)); }
+  }
+  g.restore();
+}
+// картинка значка для колеса
+const bdStpWas = new Map();
+function bdStpUrl(key) {
+  const k = key + !!bdv.light;
+  let u = bdStpWas.get(k);
+  if (!u) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 144;
+    bdDrawStp(cv.getContext('2d'), {stamp: key, x: 0, y: 0, w: 144, h: 144});
+    bdStpWas.set(k, u = cv.toDataURL());
+  }
+  return u;
+}
+
+// ----- мышь -----
+const bdStpHit = (p, x, y) => Math.hypot(x - p.x - p.w / 2, y - p.y - p.h / 2) <= Math.max(Math.min(p.w, p.h) * .43, 7 / bdv.z);
+// щелчок ставит штамп серединой в точку, инструмент остаётся: можно ставить дальше
+function bdStpPut(x, y) {
+  if (!bdRoom(1)) { bdTool('select'); return; }
+  const s = BD_STP_SIZE * bdBig();
+  bdMark();
+  bdPut([{kind: 'stamp', stamp: bd.stamp, ang: 0, x: x - s / 2, y: y - s / 2, w: s, h: s}]);
+  bd.sel = new Set();
+  bdChanged();
+}
+
+// ----- колесо выбора у кнопки дока: восемь секторов, середина пустая. Выбрал — закрылось, дальше щелчки по доске ставят этот штамп -----
+const BD_STP_WHEEL = 248, BD_STP_LEAST = 150;   // поперечник колеса; меньше этого значки не разглядеть
+const bdStpOn = () => !$('bdStamps').classList.contains('hide');
+// сектор i из n колеса поперечником S: кусок кольца, соседей разделяет щель одной ширины
+function bdStpSector(i, n, S) {
+  const R = S / 2 - 5, r = S * .17, gap = 1.5, mid = i * 2 * Math.PI / n, half = Math.PI / n;
+  const at = (q, side) => { const a = mid + side * (half - Math.asin(gap / q)); return `${(S / 2 + Math.sin(a) * q).toFixed(2)} ${(S / 2 - Math.cos(a) * q).toFixed(2)}`; };
+  return `M${at(R, -1)}A${R} ${R} 0 0 1 ${at(R, 1)}L${at(r, 1)}A${r} ${r} 0 0 0 ${at(r, -1)}Z`;
+}
+// место по правилам clQPlace (color.js): над кнопкой, если влезает под шапку, иначе снизу, иначе где просторнее. Круг не прокрутить, поэтому он не обрезается, а становится меньше
+function bdStpPlace(el, r) {
+  const hero = document.querySelector('.hero'), min = (hero ? hero.getBoundingClientRect().bottom : 0) + 8;
+  const above = r.top - 10 - min, below = innerHeight - r.bottom - 10 - 8, up = BD_STP_WHEEL <= above || BD_STP_WHEEL > below && above >= below;
+  const S = Math.max(BD_STP_LEAST, Math.floor(Math.min(BD_STP_WHEEL, up ? above : below, innerWidth - 16)));
+  el.style.width = el.style.height = S + 'px';
+  el.style.left = Math.max(8, Math.min((r.left + r.right - S) / 2, innerWidth - S - 8)) + 'px';
+  el.style.top = Math.max(min, Math.min(up ? r.top - 10 - S : r.bottom + 10, innerHeight - S - 8)) + 'px';
+  return S;
+}
+function bdStpShow(on) {
+  const el = $('bdStamps'), b = $('bdStamp');
+  if (on && bd.act) return;
+  if (on) { if (bd.crop) bdCropEnd(); bdDock('add'); bdPopsOff(); }   // кнопка лежит в наборе «Добавить»
+  el.classList.toggle('hide', !on);
+  b.setAttribute('aria-expanded', !!on);
+  if (!on) return;
+  const S = bdStpPlace(el, b.getBoundingClientRect()), keys = Object.keys(BD_STAMPS), ico = Math.round(S * .21), far = S * .335;
+  el.innerHTML = keys.map((k, i) => {
+    const a = i * 2 * Math.PI / keys.length, n = esc(t(`bd.stp.${k}`)), at = v => (S / 2 + v * far - ico / 2).toFixed(1) + 'px';
+    return `<button type="button" role="menuitem" data-stamp="${k}"${bd.tool === 'stamp' && k === bd.stamp ? ' class="on"' : ''} title="${n}" aria-label="${n}" style="clip-path:path('${bdStpSector(i, keys.length, S)}')"><img src="${bdStpUrl(k)}" alt="" draggable="false" style="width:${ico}px;left:${at(Math.sin(a))};top:${at(-Math.cos(a))}"></button>`;
+  }).join('') + '<span class="bd-stp-mid"></span>';   // середина — под эмодзи
+}
+function bdStpSync() { $('bdStamp').classList.toggle('on', bd.tool === 'stamp'); }
+$('bdStamp').onclick = () => bdStpShow(!bdStpOn());
+$('bdStamps').addEventListener('click', e => {
+  const b = e.target.closest('[data-stamp]');
+  if (!b) return;
+  bd.stamp = b.dataset.stamp;
+  bdStpShow(false);
+  bdTool('stamp');
+});
+$('bdStamps').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });   // нажимают сектор, а не клавишу доски
+document.addEventListener('pointerdown', e => { if (bdStpOn() && !e.target.closest('#bdStamps,#bdStamp')) bdStpShow(false); }, true);
+window.addEventListener('resize', () => bdStpShow(false));

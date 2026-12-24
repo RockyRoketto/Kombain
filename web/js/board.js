@@ -1,12 +1,12 @@
 // ---------- вкладка «Доска»: модель и отмена ----------
 // Предмет: {id, kind, x, y, w, h (место на поле)}, порядок в bd.items — порядок слоёв. У картинки (kind 'img') ещё path (файл в board-src,
 // см. boardfile.go), pw, ph (её размер) и правки (boardpic.js). Стикер, текст и раздел — boardnote.js, стрелка — boardarrow.js, grp и lock — boardgroup.js.
-// Файлы доски: boarddraw.js (рисование и подгрузка), boardsnap.js (магнит), boardnote.js (стикеры, текст, разделы), boardpic.js (правки картинки), boardarrow.js (стрелки), boardink.js (карандаш и фигуры), boardgroup.js (группы, закрепление), boardinput.js (мышь и клавиши), boardedit.js (слои, копии, буфер),
+// Файлы доски: boarddraw.js (рисование и подгрузка), boardsnap.js (магнит), boardnote.js (стикеры, текст, разделы), boardpic.js (правки картинки), boardarrow.js (стрелки), boardink.js (карандаш и фигуры), boardstamp.js (штампы), boardgroup.js (группы, закрепление), boardinput.js (мышь и клавиши), boardedit.js (слои, копии, буфер),
 // boardbar.js (плашка над выбранным, цвет), boardpanel.js (панели и добавление файлов), boardfile.js (файл доски и список досок).
 const bd = {
   items: [], sel: new Set(),   // sel — id выбранных
   undo: [], redo: [], nextId: 1,
-  tool: 'select',              // 'select', 'hand' или что сейчас ставим: 'note', 'text', 'arr', 'sec', 'pen', 'mark', 'tape', 'shp'; 'era' — ластик
+  tool: 'select',              // 'select', 'hand' или что сейчас ставим: 'note', 'text', 'arr', 'sec', 'pen', 'mark', 'tape', 'shp', 'stamp'; 'era' — ластик
   act: null,                   // что сейчас делает мышь (boardinput.js)
 };
 const BD_UNDO = 100;

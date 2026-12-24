@@ -15,7 +15,7 @@ const BD_ICO = {
 };
 const BD_SIZES = [10, 12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200, 256, 320, 400, 512];   // список у поля размера, вписать можно любой
 const bdLettered = () => bdFreePicked().filter(p => p.kind === 'text' || p.kind === 'note');
-const bdTinted = () => bdFreePicked().filter(p => !bdIsImg(p) && !bdIsTape(p));   // у скотча вместо цвета принт
+const bdTinted = () => bdFreePicked().filter(p => !bdIsImg(p) && !bdIsTape(p) && !bdIsStp(p));   // у скотча вместо цвета принт, у штампа свои цвета
 const bdSame = l => l.length && l.every(v => v === l[0]) ? l[0] : null;
 const bdSwatch = (key, ink) => `<i class="bd-sw${ink ? '' : ' sq'}" style="background:${bdCol(key, ink)}"></i>`;
 
@@ -95,6 +95,7 @@ function bdPopsOff() {
   if (bdKindOn()) bdKindShow(false);
   if (bdPensOn()) bdPensShow(false);
   if (bdPrnOn()) bdPrnShow(false);
+  if (bdStpOn()) bdStpShow(false);
   if (bdSizesOn()) bdSizesShow(false);
   if (fp.sel === bdFontEl) fpClose();
 }

@@ -26,7 +26,7 @@ const BD_SHP_ICO = {
   star: '<path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1.100 5.900-5.300-2.900-5.300 2.900 1.100-5.900-4.300-4.100 5.900-.8z"/>',
 };
 const bdIsPen = p => p.kind === 'pen', bdIsShp = p => p.kind === 'shp', bdIsInk = p => bdIsPen(p) || bdIsShp(p);
-const bdIsLine = p => bdIsArr(p) || bdIsPen(p);          // ни к чему не магнитится и в ряды не встаёт
+const bdIsLine = p => bdIsArr(p) || bdIsPen(p) || bdIsStp(p);   // линия или штамп: ни к чему не магнитится и в ряды не встаёт
 const bdHollow = p => bdIsShp(p) && !p.fill;
 // чем рисуем сейчас: у карандаша с фигурой, у маркера и у скотча свои цвет и толщина (size — номер в BD_INKS)
 const bdInks = {pen: {col: '', size: 0, shape: 'rect', fill: false}, mark: {brush: 'mark', col: 'teal', size: 1}, tape: {brush: 'tape', col: '', print: 'stripe', size: 1}};   // маркер не песочный: на обычном стикере его не было бы видно
@@ -277,7 +277,8 @@ function bdInkUp(a) {
   bdChanged();
 }
 
-// ----- ластик: стирает линии карандаша, маркера и скотч целиком; один проход — одна отмена. Закреплённое и всё остальное не трогает -----
+// ----- ластик: стирает целиком линии карандаша, маркера, скотч и штампы; один проход — одна отмена. Закреплённое и всё остальное не трогает -----
+const bdErased = (p, x, y) => !p.lock && (bdIsPen(p) ? bdInkHit(p, x, y) : bdIsStp(p) && bdStpHit(p, x, y));
 function bdEraDown(x, y) { bd.act = {k: 'era', x, y, on: false, snap: bdSnap()}; bdEraTo(bd.act, [[x, y]]); }
 function bdEraTo(a, list) {
   const was = bd.items.length;
@@ -285,7 +286,7 @@ function bdEraTo(a, list) {
     const n = Math.max(1, Math.min(200, Math.ceil(Math.hypot(x - a.x, y - a.y) * bdv.z / 6)));
     for (let i = 1; i <= n; i++) {
       const u = a.x + (x - a.x) * i / n, v = a.y + (y - a.y) * i / n;
-      if (bd.items.some(p => bdIsPen(p) && !p.lock && bdInkHit(p, u, v))) bd.items = bd.items.filter(p => !bdIsPen(p) || p.lock || !bdInkHit(p, u, v));
+      if (bd.items.some(p => bdErased(p, u, v))) bd.items = bd.items.filter(p => !bdErased(p, u, v));
     }
     a.x = x; a.y = y;
   }

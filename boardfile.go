@@ -34,7 +34,7 @@ import (
 const (
 	boardExt      = ".kboard"
 	boardApp      = "kombain-board"
-	boardVersion  = 7 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот и шрифт текста, 6 — карандаш и фигуры, 7 — маркер и скотч; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
+	boardVersion  = 8 // 2 — появился текст, 3 — стикеры и разделы, 4 — стрелки, правки картинок, группы и закрепление, 5 — поворот и шрифт текста, 6 — карандаш и фигуры, 7 — маркер и скотч, 8 — штампы; новый вид предметов — поднять: прежняя программа откажется открыть, а не потеряет их молча
 	boardMaxJSON  = 16 << 20
 	boardMaxDir   = 4 << 20 // оглавление ZIP
 	boardMaxItems = 5000
@@ -64,13 +64,15 @@ var (
 	boardBrushes = []string{"mark", "tape"}
 	// принты скотча: BD_PRINTS в boardink.js
 	boardPrints = []string{"stripe", "dots", "check", "hearts", "stars", "wave", "hazard", "kombain"}
+	// штампы: BD_STAMPS в boardstamp.js
+	boardStamps = []string{"like", "dislike", "heart", "star", "plus", "ask", "check", "fire"}
 
 	errBoardBad = errors.New("board: bad file")
 	errBoardNew = errors.New("board: newer version")
 	errBoardBig = errors.New("board: too big")
 )
 
-// boardItem: предмет доски: картинка (img), текст (text), стикер (note), раздел (sec, в Text название), стрелка (arr, boardarrow.js), линия карандаша (pen) или фигура (shp, boardink.js). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH. У скотча так же хранится свой принт.
+// boardItem: предмет доски: картинка (img), текст (text), стикер (note), раздел (sec, в Text название), стрелка (arr, boardarrow.js), линия карандаша (pen) или фигура (shp, boardink.js), штамп (stamp, boardstamp.js). В файле картинка названа в Img, странице вместо него уходят Path, PW и PH. У скотча так же хранится свой принт.
 type boardItem struct {
 	ID   int     `json:"id"`
 	Kind string  `json:"kind"`
@@ -109,6 +111,9 @@ type boardItem struct {
 	// фигура: вид из boardShapes, закрашена ли
 	Shape string `json:"shape,omitempty"`
 	Fill  bool   `json:"fill,omitempty"`
+	// штамп: вид из boardStamps, наклон рисунка в градусах по часовой; прямоугольник не наклоняется
+	Stamp string  `json:"stamp,omitempty"`
+	Ang   float64 `json:"ang,omitempty"`
 
 	Grp  int  `json:"grp,omitempty"`  // номер группы
 	Lock bool `json:"lock,omitempty"` // закреплён
@@ -142,6 +147,8 @@ func boardItemOK(it boardItem) bool {
 		return boardNum(it.FS) && it.FS >= .01
 	case "pen":
 		return boardNum(it.FS) && it.FS >= .01 && boardPtsOK(it.Pts)
+	case "stamp": // чужой значок показать нечем
+		return slices.Contains(boardStamps, it.Stamp)
 	case "sec":
 		return utf8.RuneCountInString(it.Text) <= boardMaxTitle
 	}
@@ -186,6 +193,11 @@ func boardItemTrim(it boardItem) boardItem {
 	} else if !slices.Contains(boardShapes, it.Shape) {
 		it.Shape = boardShapes[0]
 	}
+	if it.Kind != "stamp" {
+		it.Stamp, it.Ang = "", 0
+	} else if !(math.Abs(it.Ang) <= 180) { // так отсеивается и NaN
+		it.Ang = 0
+	}
 	if it.Kind == "img" {
 		it.Text, it.FS, it.Col = "", 0, ""
 		if !boardCropOK(it.Crop) {
@@ -210,6 +222,8 @@ func boardItemTrim(it boardItem) boardItem {
 		it.FS, it.FX, it.FY = 0, false, false
 	case "arr":
 		it.Text = ""
+	case "stamp":
+		it.Text, it.FS, it.Col, it.FX, it.FY = "", 0, "", false, false
 	case "pen", "shp":
 		it.Text, it.FX, it.FY = "", false, false
 	default:
@@ -579,11 +593,11 @@ func boardClean(d *boardDoc, pic func(boardItem) (string, error)) (lost int) {
 	return lost
 }
 
-// boardLinks отцепляет стрелки от того, чего на доске нет, от других стрелок и линий и от одного предмета с двух концов
+// boardLinks отцепляет стрелки от того, чего на доске нет, от других стрелок, линий и штампов и от одного предмета с двух концов
 func boardLinks(items boardItems) {
 	ok := map[int]bool{0: true}
 	for _, it := range items {
-		ok[it.ID] = it.Kind != "arr" && it.Kind != "pen"
+		ok[it.ID] = it.Kind != "arr" && it.Kind != "pen" && it.Kind != "stamp"
 	}
 	for i := range items {
 		it := &items[i]

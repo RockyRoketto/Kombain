@@ -11,7 +11,7 @@ function bdPanels() {
   $('bdColor').innerHTML = bdSwatch(bd.col);
   $('bdColor').disabled = bdDrawing();   // цвет карандаша, маркера, скотча и фигур — в «Правке», рядом с толщиной
   $('bdFindBtn').disabled = none;
-  bdPenSync(); bdBarFill(); bdDockSync(); bdAlignSync();
+  bdPenSync(); bdStpSync(); bdBarFill(); bdDockSync(); bdAlignSync();
   document.querySelectorAll('#bdTools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === bd.tool));
 }
 function bdZoomText() { $('bdPct').textContent = Math.round(bdv.z * 100) + '%'; }
