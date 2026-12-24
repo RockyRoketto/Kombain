@@ -57,6 +57,8 @@ const TOURS = {
     {id: 'bd.name', sel: '#bdName', kind: 'base'},
     {id: 'bd.pen', sel: '#bdPen', kind: 'new'},
     {id: 'bd.pens', sel: '#bdPenMore', kind: 'new'},
+    {id: 'bd.print', sel: '#bdBar [data-do=print]', kind: 'new', dock: 'edit'},   // видно, только когда в руке скотч или он выбран
+    {id: 'bd.stamp', sel: '#bdStamp', kind: 'new', dock: 'add'},
     {id: 'bd.shape', sel: '#bdShape', kind: 'new', dock: 'add'},
     {id: 'bd.eye', sel: '#bdEye', kind: 'new', dock: 'add'},
     {id: 'bd.font', sel: '#bdTxt', kind: 'new'},   // видно, только когда выбран текст или стикер
