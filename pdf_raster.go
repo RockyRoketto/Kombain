@@ -113,7 +113,9 @@ wait:
 		}
 	}
 	rasterMu.Lock()
-	curRaster = nil
+	if curRaster == job { // прошлый прогон мог досчитать уже после начала нового
+		curRaster = nil
+	}
 	ok, bad = job.ok, job.bad
 	for i, d := range job.dirs {
 		switch {
