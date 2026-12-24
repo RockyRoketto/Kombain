@@ -52,6 +52,7 @@ const TOURS = {
     {id: 'bd.arr', sel: ['#bdArr', '#bdSec'], kind: 'base', dock: 'add'},
     {id: 'bd.pic', sel: '#bdCanvas', kind: 'base'},
     {id: 'bd.magnet', sel: '#bdCanvas', kind: 'base'},
+    {id: 'bd.turn', sel: '#bdCanvas', kind: 'new'},
     {id: 'bd.tidy', sel: '#bdAlignBtn', kind: 'base'},
     {id: 'bd.export', sel: '#bdExport', kind: 'base'},
     {id: 'bd.name', sel: '#bdName', kind: 'base'},
@@ -569,6 +570,7 @@ function nbRender() {
         el = document.querySelector(`#bdDock [data-dock="${s.dock}"]`); id = '';
         if (el.disabled || live.some(x => x.id === 'bd.dock')) continue;
       }
+      if (el.id === 'bdCanvas') continue;   // новинка про жест на самой доске: рамкой весь холст не обводим, хватит шага тура
       if (!want.has(el)) want.set(el, {id});
       if (!hereNew && nbBox(el)) hereNew = true;
     }

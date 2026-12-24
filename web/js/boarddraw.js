@@ -50,9 +50,9 @@ function bdPicsSync() {
     bdPicDrop(c); bdv.pics.delete(key);
   }
 }
-function bdVis(p) {
-  const m = bdIsArr(p) ? p.fs * 5 : bdIsPen(p) ? p.fs : 0;   // остриё шире самой линии
-  return p.x + p.w + m > bdv.x && p.y + p.h + m > bdv.y && p.x - m < bdv.x + bdv.W / bdv.z && p.y - m - (bdIsSec(p) ? BD_PILL.up / bdv.z : 0) < bdv.y + bdv.H / bdv.z;
+function bdVis(q) {
+  const p = bdAabb(q), m = bdIsArr(q) ? q.fs * 5 : bdIsPen(q) ? q.fs : 0;   // остриё шире самой линии
+  return p.x + p.w + m > bdv.x && p.y + p.h + m > bdv.y && p.x - m < bdv.x + bdv.W / bdv.z && p.y - m - (bdIsSec(q) ? BD_PILL.up / bdv.z : 0) < bdv.y + bdv.H / bdv.z;
 }
 // какая копия нужна предмету при этом масштабе; 0 — оригинал
 function bdWant(p) {
@@ -70,6 +70,10 @@ function bdBest(c, want) {
 function bdTiles(p) {
   const q = bdOwn(p), F = bdFullOf(q), out = [];
   let vx0 = bdv.x, vy0 = bdv.y, vx1 = bdv.x + bdv.W / bdv.z, vy1 = bdv.y + bdv.H / bdv.z;
+  if (p.turn) {
+    const c = [[vx0, vy0], [vx1, vy0], [vx1, vy1], [vx0, vy1]].map(([x, y]) => bdLocal(p, x, y));
+    vx0 = Math.min(...c.map(q => q[0])); vx1 = Math.max(...c.map(q => q[0])); vy0 = Math.min(...c.map(q => q[1])); vy1 = Math.max(...c.map(q => q[1]));
+  }
   if (p.rot) {   // видимую часть поля поворачиваем обратно вокруг середины картинки
     const mx = p.x + p.w / 2, my = p.y + p.h / 2;
     let a = [vx0 - mx, vy0 - my], b = [vx1 - mx, vy1 - my];
@@ -265,14 +269,17 @@ function bdDrawTiles(c, p) {
   const ta = [1, 0, -1, 0][bdRot(p)], tb = [0, 1, 0, -1][bdRot(p)];   // поворот на четверти: косинус и синус
   const mx = Math.round((p.x + p.w / 2 - bdv.x) * k), my = Math.round((p.y + p.h / 2 - bdv.y) * k);
   const L = cx0 * p.pw, T = cy0 * p.ph, R = L + cw * p.pw, B = T + ch * p.ph;   // видимая часть в точках оригинала
+  const seam = p.turn && !p.op && !c.alpha ? 1 : 0;   // под углом между плитками проступали бы швы
   cx.save();
   if (p.op) cx.globalAlpha *= p.op;
   for (const m of c.tl.values()) {
     const x0 = Math.max(L, m.x), y0 = Math.max(T, m.y), x1 = Math.min(R, m.x + m.b.width), y1 = Math.min(B, m.y + m.b.height);
     if (x1 <= x0 || y1 <= y0) continue;
-    cx.setTransform(ta, tb, -tb, ta, mx - ta * mx + tb * my, my - tb * mx - ta * my);
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    if (p.turn) { cx.translate(mx, my); cx.rotate(p.turn * Math.PI / 180); cx.translate(-mx, -my); }
+    cx.transform(ta, tb, -tb, ta, mx - ta * mx + tb * my, my - tb * mx - ta * my);
     cx.transform(sx, 0, 0, sy, X(x0), Y(y0));   // края плиток по целым точкам: без швов
-    cx.drawImage(m.b, x0 - m.x, y0 - m.y, x1 - x0, y1 - y0, 0, 0, Math.abs(X(x1) - X(x0)), Math.abs(Y(y1) - Y(y0)));
+    cx.drawImage(m.b, x0 - m.x, y0 - m.y, x1 - x0, y1 - y0, 0, 0, Math.abs(X(x1) - X(x0)) + seam, Math.abs(Y(y1) - Y(y0)) + seam);
   }
   cx.restore();
 }
@@ -282,10 +289,10 @@ function bdDrawImg(cx, p) {
   const tiles = !w && c.tl.size > 0, thin = c.alpha || p.op;
   const whole = tiles && thin && bdTiles(p).every(q => c.tl.has(q[0] + ',' + q[1]));   // прозрачную дважды не рисуем: станет плотнее
   if (b && !whole) bdPicTo(cx, b, p);
-  else if (!b) {
+  else if (!b) bdTurned(cx, p, () => {
     cx.fillStyle = col.wait; cx.fillRect(p.x, p.y, p.w, p.h);
     if (c.bad.has(BD_LV[0])) { cx.strokeStyle = col.bad; cx.lineWidth = 1.5 / bdv.z; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x + p.w, p.y + p.h); cx.moveTo(p.x + p.w, p.y); cx.lineTo(p.x, p.y + p.h); cx.stroke(); }
-  }
+  });
   if (tiles && (!thin || whole)) bdDrawTiles(c, p);
 }
 // ----- текст: переносы считаются при шрифте 100, поэтому строки одни и те же при любом масштабе и размере -----
@@ -370,18 +377,19 @@ function bdDraw() {
     if (!aim && !bd.sel.has(p.id) || !bdVis(p)) continue;
     cx.setLineDash(p.lock && !aim ? [6 / bdv.z, 4 / bdv.z] : []);   // закреплённое — пунктиром
     cx.lineWidth = (aim ? 4 : 2) / bdv.z;
-    if (bdIsArr(p)) { bdArrLine(cx, p); cx.stroke(); } else cx.strokeRect(p.x - 1 / bdv.z, p.y - 1 / bdv.z, p.w + 2 / bdv.z, p.h + 2 / bdv.z);
+    if (bdIsArr(p)) { bdArrLine(cx, p); cx.stroke(); } else bdTurned(cx, p, () => cx.strokeRect(p.x - 1 / bdv.z, p.y - 1 / bdv.z, p.w + 2 / bdv.z, p.h + 2 / bdv.z));
   }
   cx.setLineDash([]);
   const one = bdArrOne();
   if (one) bdDrawEnds(one);
-  const g = bdGrips();
-  if (g) {   // общая рамка и углы, за которые меняют размер
+  const tilted = bdTiltedOne(), g = bdGrips() && (tilted ? bdRect(tilted) : bdGrips());
+  if (g) bdTurned(cx, tilted || {}, () => {   // общая рамка и углы, за которые меняют размер
     if (bd.sel.size > 1) { cx.lineWidth = 1 / bdv.z; cx.strokeRect(g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0); }
     const s = Math.min(4.5 / bdv.z, Math.max(2.5 / bdv.z, Math.min(g.x1 - g.x0, g.y1 - g.y0) / 6));   // у низкой строки углы меньше, чтобы не закрыть текст
     cx.lineWidth = 1.5 / bdv.z; cx.fillStyle = '#fff';
     for (const [x, y] of bdCorners(g)) { cx.beginPath(); cx.roundRect(x - s, y - s, s * 2, s * 2, 2 / bdv.z); cx.fill(); cx.stroke(); }
-  }
+  });
+  bdDrawKnob(cx);
   if (bdv.guides) bdDrawGuides(bdv.guides);
   bdSizeTag(); bdDockSync(); bdEditPlace();
 }

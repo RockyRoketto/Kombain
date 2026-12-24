@@ -86,7 +86,7 @@ Gradients, palettes and everything you need to pick and check a color.
 An endless canvas where you gather references, screenshots and ideas in one place. The first visit opens an example board that shows the way around. Hundreds of large photos stay smooth, also on slower PCs.
 
 - Drop pictures and folders from Explorer or straight from the browser, paste screenshots and text with Ctrl+V.
-- Sticky notes, text in any Windows font, arrows, sections and shapes. Items snap to each other like in Figma, align by edges or centers, and "Tidy up" lines them up in even rows.
+- Sticky notes, text in any Windows font, arrows, sections and shapes. Items snap to each other like in Figma, align by edges or centers, and "Tidy up" lines them up in even rows. Text, notes, pictures and shapes rotate by the dot above their frame.
 - Pencil, marker, tape (with a ready-made print or your own picture) and eraser work over pictures too. Stamps come from a round wheel: a like, a heart, a check mark and other badges, or an emoji, each landing slightly tilted.
 - The bottom bar switches between Add and Edit: select a picture and crop, rotate, black and white and opacity open by themselves. The picture file stays untouched.
 - Present the board: every section is a slide, the camera flies between them full screen. Set the order in a list next to the play button, or just press F5.

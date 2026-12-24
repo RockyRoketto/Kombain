@@ -16,7 +16,7 @@ function bdExpList(scope) {
 // что получится: размер, масштаб k (точек в единице поля), u — крупность названий разделов, small — сколько картинок мельче оригинала
 function bdExpPlan(list, max = bdExpMax()) {
   if (!list.length) return null;
-  const pics = list.filter(bdIsImg), single = list.length === 1 && pics.length === 1;   // одна картинка — ровно она, без полей и фона
+  const pics = list.filter(bdIsImg), single = list.length === 1 && pics.length === 1 && !pics[0].turn;   // одна картинка — ровно она, без полей и фона
   const b = bdBox(list), pad = single ? 0 : Math.max(BD_EXP_PAD, ...list.filter(bdIsPen).map(p => p.fs / 2 + 8));   // толстый маркер выступает за свой прямоугольник
   const u = Math.max(1, Math.min(3, (b.x1 - b.x0) / 3000));   // на огромной доске названия крупнее, иначе не прочитать
   for (const p of list) if (bdIsSec(p)) b.y0 = Math.min(b.y0, p.y - BD_PILL.up * u);

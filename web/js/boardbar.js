@@ -169,7 +169,7 @@ function bdSetText(list, set, roll) {
     const E = bd.edit?.p === p ? bd.edit : null, auto = E ? E.auto : bdHugs(p) ? Infinity : 0, fs = p.fs;
     set(p);
     const k = p.fs / fs;
-    if (!bdIsNote(p)) { p.w *= k; if (E) E.auto *= k; }
+    if (!bdIsNote(p)) { const was = {...p}; p.w *= k; bdRepin(p, was); if (E) E.auto *= k; }
     bdTextFit(p, auto * k);
   }
   bdPanels(); bdPaint();

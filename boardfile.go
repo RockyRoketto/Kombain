@@ -116,6 +116,8 @@ type boardItem struct {
 	// штамп: вид из boardStamps или эмодзи из boardEmojis, наклон рисунка в градусах по часовой; прямоугольник не наклоняется
 	Stamp string  `json:"stamp,omitempty"`
 	Ang   float64 `json:"ang,omitempty"`
+	// поворот всего предмета вокруг середины, градусы по часовой (boardturn.js); разделы и стрелки не крутятся
+	Turn float64 `json:"turn,omitempty"`
 
 	Grp  int  `json:"grp,omitempty"`  // номер группы
 	Lock bool `json:"lock,omitempty"` // закреплён
@@ -203,6 +205,9 @@ func boardItemTrim(it boardItem) boardItem {
 		it.Stamp, it.Ang = "", 0
 	} else if !(math.Abs(it.Ang) <= 180) { // так отсеивается и NaN
 		it.Ang = 0
+	}
+	if it.Kind == "sec" || it.Kind == "arr" || !(math.Abs(it.Turn) <= 180) { // так отсеивается и NaN
+		it.Turn = 0
 	}
 	if it.Kind == "img" {
 		it.Text, it.FS, it.Col = "", 0, ""

@@ -2784,7 +2784,7 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 .bd-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .bd-view canvas.hand{cursor:grab}
 .bd-view canvas.grab{cursor:grabbing}
-.bd-view canvas.cross{cursor:crosshair}
+.bd-view canvas.cross{cursor:var(--bd-cur,crosshair)}   /* значок инструмента, его ставит bdToolCursor */
 .bd-view canvas.stp{cursor:none}   /* вместо курсора сам штамп (bdStpOver) */
 .bd-view canvas.era{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8.5 19-4-4a2 2 0 0 1 0-2.8l8-8a2 2 0 0 1 2.8 0l4.5 4.5a2 2 0 0 1 0 2.8L12.3 19z' fill='%23fff' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M8.500 19H20' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='m8.5 19-4-4a2 2 0 0 1 0-2.8l8-8a2 2 0 0 1 2.8 0l4.5 4.5a2 2 0 0 1 0 2.8L12.3 19zM9 8l7 7M8.500 19H20' stroke='%23201706' stroke-width='1.700'/%3E%3C/svg%3E") 8 20,crosshair}
 /* поле ввода лежит ровно поверх предмета, место и размер ставит bdEditPlace; geometricPrecision — чтобы строки переносились там же, где на холсте */
@@ -2860,6 +2860,14 @@ body.bd-showing .nb-layer{display:none}
 /* колесо штампов: размер, место и форму секторов ставит bdStpShow */
 .bd-stamps{position:fixed;z-index:21;border-radius:50%;background:var(--s1);box-shadow:0 0 0 1px var(--line2),0 14px 40px -10px var(--sh)}
 .bd-stamps button{position:absolute;inset:0;padding:0;border:0;border-radius:0;outline:none;background:var(--s2)}
+/* появление колеса: середина выскакивает с отскоком, следом по очереди разъезжаются дольки (--i), под ними проступает круг */
+.bd-stamps:not(.emo){background:none;box-shadow:none}
+.bd-stamps:not(.emo)::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--s1);box-shadow:0 0 0 1px var(--line2),0 14px 40px -10px var(--sh);animation:bdDisc .24s .16s both}
+.bd-stamps:not(.emo) button[data-stamp]{animation:bdSlice .22s calc(.1s + var(--i)*.032s) cubic-bezier(.3,1.45,.5,1) both}
+.bd-stamps:not(.emo) .bd-stp-mid{animation:bdMid .34s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes bdDisc{from{opacity:0;transform:scale(.8)}}
+@keyframes bdSlice{from{opacity:0;transform:scale(.55) rotate(-14deg)}}
+@keyframes bdMid{from{opacity:0;transform:scale(.2)}}
 .bd-stamps button:hover,.bd-stamps button:focus-visible{background:var(--s4)}
 .bd-stamps button.on{background:var(--accbg)}
 .bd-stamps img{position:absolute;pointer-events:none;transition:transform .12s}
@@ -2874,7 +2882,7 @@ body.bd-showing .nb-layer{display:none}
 .bd-stamps.emo button:hover,.bd-stamps.emo button:focus-visible{background:var(--s4)}
 .bd-stamps.emo button.on{background:var(--accbg)}
 .bd-stamps.emo img{position:static;width:38px}
-@media (prefers-reduced-motion:reduce){.bd-stamps img{transition:none}}
+@media (prefers-reduced-motion:reduce){.bd-stamps img{transition:none}.bd-stamps::before,.bd-stamps button{animation:none!important}}
 .bd-set{display:flex;align-items:center;gap:2px}   /* док по ширине набора */
 .bd-dock{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--s3)}
 .bd-dock button{min-width:36px;height:34px;border-radius:9px}

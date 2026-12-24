@@ -41,7 +41,8 @@ function bdGrayOf(b) {
   return c.transferToImageBitmap();
 }
 // копия b картинки p с обрезкой, отражением и прозрачностью; ч/б в ней уже есть
-function bdPicTo(g, b, p) {
+function bdPicTo(g, b, p) { bdTurned(g, p, () => bdPicFlat(g, b, p)); }
+function bdPicFlat(g, b, p) {
   const [x, y, w, h] = bdCropOf(p), W = b.width, H = b.height;
   g.save();
   if (p.op) g.globalAlpha *= p.op;
@@ -93,8 +94,9 @@ function bdPicReset() {
   if (bd.act || !list.length) return;
   bdMark();
   for (const p of list) {
-    const {x, y, w, h} = bdOwn({...bdFullOf(p, true), rot: p.rot});   // целая и снова прямо, на той же середине
+    const was = {...p}, {x, y, w, h} = bdOwn({...bdFullOf(p, true), rot: p.rot});   // целая и снова прямо, на той же середине
     Object.assign(p, {x, y, w, h, crop: undefined, fx: false, fy: false, rot: 0, bw: false, op: 0});
+    bdRepin(p, was);
   }
   bdChanged();
 }
@@ -147,17 +149,24 @@ function bdCropPut(p, F, x0, y0, x1, y1) {
 function bdCropWhole() {
   const p = bd.crop?.p;
   if (!p) return;
-  const F = bdFullOf(p, true);
+  const F = bdFullOf(p, true), was = {...p};
   bdCropPut(p, F, F.x, F.y, F.x + F.w, F.y + F.h);
+  bdRepin(p, was);
   bdPaint();
 }
 // мышь: край или угол рамки, внутри рамки двигается сама картинка, мимо — готово
 function bdCropDown(px, py, x, y) {
   const p = bd.crop.p, n = bdGripAt(px, py);
+  [x, y] = bdLocal(p, x, y);
   if (n < 0 && !bdInRect(p, x, y)) { bdEditEnd(); return; }
   bd.act = {k: 'crop', p, n, x, y, px, py, on: false, F: bdFullOf(p, true), r: {...p}};
 }
 function bdCropTo(a, x, y) {
+  [x, y] = bdLocal(a.r, x, y);
+  bdCropBy(a, x, y);
+  bdRepin(a.p, a.r);
+}
+function bdCropBy(a, x, y) {
   const {p, F, r, n} = a, dx = x - a.x, dy = y - a.y, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), x1 = r.x + r.w, y1 = r.y + r.h;
   if (n < 0) { bdCropPut(p, {...F, x: lim(F.x + dx, x1 - F.w, r.x), y: lim(F.y + dy, y1 - F.h, r.y)}, r.x, r.y, x1, y1); return; }
   const mw = Math.min(r.w, Math.max(F.w * .01, 12 / bdv.z)), mh = Math.min(r.h, Math.max(F.h * .01, 12 / bdv.z)), sx = BD_SX[n], sy = BD_SY[n];   // меньше рамку не сжать
@@ -168,9 +177,14 @@ function bdDrawCrop() {
   const cx = bdv.cx, p = bd.crop.p, F = bdFullOf(p, true), u = 1 / bdv.z, b = bdBest(bdPic(p), bdWant(p));
   cx.fillStyle = bdv.col.bg;
   cx.globalAlpha = .6; cx.fillRect(bdv.x, bdv.y, bdv.W * u, bdv.H * u);
-  cx.globalAlpha = .4; if (b) bdPicTo(cx, b, {...p, ...F, crop: undefined, op: 0});
-  cx.globalAlpha = 1; cx.fillRect(p.x, p.y, p.w, p.h);
-  bdDrawImg(cx, {...p, op: 0});
+  bdTurned(cx, p, () => {
+    cx.globalAlpha = .4; if (b) bdPicFlat(cx, b, {...p, ...F, crop: undefined, op: 0});
+    cx.globalAlpha = 1; cx.fillStyle = bdv.col.bg; cx.fillRect(p.x, p.y, p.w, p.h);
+  });
+  bdDrawImg(cx, {...p, op: 0});   // поворачивает себя сам: плитки ставят холсту своё преобразование
+  bdTurned(cx, p, () => bdCropFrame(cx, p, u));
+}
+function bdCropFrame(cx, p, u) {
   cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.lineWidth = u;   // трети
   cx.beginPath();
   for (const i of [1, 2]) { cx.moveTo(p.x + p.w * i / 3, p.y); cx.lineTo(p.x + p.w * i / 3, p.y + p.h); cx.moveTo(p.x, p.y + p.h * i / 3); cx.lineTo(p.x + p.w, p.y + p.h * i / 3); }

@@ -29,13 +29,16 @@ const bdHugs = p => p.kind === 'text' && bdLines(p).length === p.text.split('\n'
 // высота по тексту; auto — предел ширины, пока её не задали рукой; min — ниже стикер не сжимать
 function bdTextFit(p, auto, min = p.h) {
   if (bdIsSec(p) || bdIsInk(p) || bdIsStp(p)) return;
+  const was = {x: p.x, y: p.y, w: p.w, h: p.h};
   if (auto && !bdIsNote(p)) p.w = Math.min(auto, bdAutoW(p));
   p.h = bdIsNote(p) ? Math.max(min, bdTextH(p)) : bdTextH(p);
+  bdRepin(p, was);
 }
 const bdTextClean = s => s.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[\0-\x08\x0b-\x1f]/g, '').replace(/\s+$/, '');
 
 // ----- рисование. k — точек холста в единице поля, px — точек холста в точке экрана (0 — без названий разделов) -----
-function bdDrawItem(g, p, k, px) { bdIsSec(p) ? bdDrawSec(g, p, k, px) : bdIsArr(p) ? bdDrawArr(g, p, k) : bdIsInk(p) ? bdDrawInk(g, p, k) : bdIsStp(p) ? bdDrawStp(g, p) : bdDrawText(g, p, k); }
+function bdDrawItem(g, p, k, px) { bdTurned(g, p, () => bdDrawOne(g, p, k, px)); }
+function bdDrawOne(g, p, k, px) { bdIsSec(p) ? bdDrawSec(g, p, k, px) : bdIsArr(p) ? bdDrawArr(g, p, k) : bdIsInk(p) ? bdDrawInk(g, p, k) : bdIsStp(p) ? bdDrawStp(g, p) : bdDrawText(g, p, k); }
 function bdDrawNote(g, p, k) {
   const r = p.fs * .25;
   if (p.h * k > 24) {   // тень обычным прямоугольником: размытая на слабой машине дорогая
@@ -79,7 +82,8 @@ function bdDrawSec(g, p, k, px) {
 // ----- что лежит в разделе -----
 const bdSort = () => { bd.items = [...bd.items.filter(bdIsSec).sort((a, b) => b.w * b.h - a.w * a.h), ...bd.items.filter(p => !bdIsSec(p))]; };
 // какая часть p внутри s
-function bdPart(p, s) {
+function bdPart(q, s) {
+  const p = bdAabb(q);
   const w = Math.min(p.x + p.w, s.x + s.w) - Math.max(p.x, s.x), h = Math.min(p.y + p.h, s.y + s.h) - Math.max(p.y, s.y);
   return w > 0 && h > 0 ? w * h / (p.w * p.h) : 0;
 }
@@ -127,6 +131,7 @@ function bdMake(kind, at) {
   const p = {kind, text: kind === 'sec' ? t('bd.secName') : '', col: kind === 'note' && bd.col !== BD_DEF.note ? bd.col : '', x: at.x, y: at.y - h / 2, w, h};
   if (kind !== 'sec') p.fs = 20 * k;
   if (at.w) Object.assign(p, at); else if (kind !== 'text') p.x -= w / 2;
+  if (at.w && kind === 'note') { p.w = Math.max(p.w, p.fs * 3); p.h = Math.max(p.h, p.fs * 3); }   // меньше стикер не бывает (bdFreeTo)
   bdBorn(p);
 }
 function bdBorn(p) {
@@ -180,7 +185,8 @@ function bdEditPlace() {
   s.fontFamily = font;
   s.width = (p.w - pad * 2) / u + .4 + 'px'; s.height = Math.max(20 * BD_LH, (p.h - pad * 2) / u) + 'px';
   s.background = 'none'; s.color = bdIsNote(p) ? BD_INK : bdCol(p.col, true);
-  s.transform = `translate(${X + pad * bdv.z}px,${Y + (pad + bdBase(font) * u) * bdv.z}px) scale(${u * bdv.z})`;
+  const hw = p.w * bdv.z / 2, hh = p.h * bdv.z / 2;   // вокруг середины предмета, как на холсте
+  s.transform = `translate(${X + hw}px,${Y + hh}px) rotate(${p.turn || 0}deg) translate(${pad * bdv.z - hw}px,${(pad + bdBase(font) * u) * bdv.z - hh}px) scale(${u * bdv.z})`;
 }
 bdTa.addEventListener('input', () => {
   const E = bd.edit;

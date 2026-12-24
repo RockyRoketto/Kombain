@@ -20,11 +20,19 @@ function bdZoomText() { $('bdPct').textContent = Math.round(bdv.z * 100) + '%'; 
 // размер в точках файла под единственной выбранной картинкой, с обрезкой
 function bdSizeTag() {
   const p = bd.sel.size === 1 && !bdv.guides && bd.act?.k !== 'band' ? bd.items.find(q => bd.sel.has(q.id) && bdIsImg(q)) : null, el = $('bdSz');
-  el.classList.toggle('hide', !p);
+  const turning = bd.act?.k === 'turn' && bd.act.deg !== undefined;
+  el.classList.toggle('hide', !p && !turning);
+  if (turning) {
+    const k = bdKnob();
+    el.textContent = bd.act.deg + '°';
+    if (k) el.style.transform = `translate(${(k.x - bdv.x) * bdv.z}px,${(k.y - bdv.y) * bdv.z - 30}px) translateX(-50%)`;
+    return;
+  }
   if (!p) return;
   const c = bdCropOf(p), d = [Math.round(p.pw * c[2]), Math.round(p.ph * c[3])], s = (bdRot(p) & 1 ? d.reverse() : d).join(' × ');
   if (el.textContent !== s) el.textContent = s;
-  el.style.transform = `translate(${(p.x + p.w / 2 - bdv.x) * bdv.z}px,${(p.y + p.h - bdv.y) * bdv.z + 9}px) translateX(-50%)`;
+  const r = bdAabb(p);
+  el.style.transform = `translate(${(r.x + r.w / 2 - bdv.x) * bdv.z}px,${(r.y + r.h - bdv.y) * bdv.z + 9}px) translateX(-50%)`;
 }
 
 // at — точка экрана {px, py}, куда бросили; без неё в середину, не поверх других

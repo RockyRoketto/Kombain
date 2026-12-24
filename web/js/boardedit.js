@@ -91,7 +91,7 @@ function bdBlock(l, pill) {
   const p = l.length === 1 ? l[0] : null, c = bdBox(l), g = l[0].grp;
   if (pill && l.some(bdIsSec)) c.y0 -= BD_SEC_UP;
   const ids = new Set((p ? l : bd.items.filter(q => q.grp === g)).map(q => q.id));
-  return {x: c.x0, y: c.y0, w: c.x1 - c.x0, h: c.y1 - c.y0, ox: c.x0, oy: c.y0, pic: p && bdIsImg(p) ? p : null, own: p && !bdIsSec(p) ? l : bdWith(ids)};
+  return {x: c.x0, y: c.y0, w: c.x1 - c.x0, h: c.y1 - c.y0, ox: c.x0, oy: c.y0, pic: p && bdIsImg(p) && !p.turn ? p : null, own: p && !bdIsSec(p) ? l : bdWith(ids)};
 }
 // сдвинуть содержимое блоков на то, на сколько сдвинули сами блоки; dx, dy — ещё и всех вместе
 function bdBlocksMove(blocks, dx = 0, dy = 0) {
@@ -149,7 +149,7 @@ function bdCopy(cut) {
 }
 async function bdCopyPic(n, list) {
   let png = '';
-  try { if (list.length > 1 ? list.some(bdIsImg) : bdIsImg(list[0]) && bdPicEdited(list[0])) png = await bdShot(list); } catch (e) { return; }
+  try { if (list.length > 1 ? list.some(bdIsImg) : bdIsImg(list[0]) && (bdPicEdited(list[0]) || list[0].turn)) png = await bdShot(list); } catch (e) { return; }
   const r = await api('board-copy-pic', {n, png});
   if (r.error) say('warn', t('bd.copyPic'), r.error);
 }

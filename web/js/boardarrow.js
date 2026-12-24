@@ -18,7 +18,7 @@ function bdLinks() {
     p.w = Math.max(BD_THIN, p.w); p.h = Math.max(BD_THIN, p.h);
     if (!p.from && !p.to) continue;
     at ||= new Map(bd.items.map(q => [q.id, q]));
-    const to = [at.get(p.from), at.get(p.to)], end = bdEnds(p);
+    const to = [at.get(p.from), at.get(p.to)].map(q => q?.turn ? {...bdAabb(q), shape: q.shape} : q), end = bdEnds(p);
     if (!to[0]) p.from = 0;   // предмет удалили: конец остаётся, где был
     if (!to[1]) p.to = 0;
     const mid = to.map((q, i) => q ? [q.x + q.w / 2, q.y + q.h / 2] : end[i]);
@@ -84,7 +84,7 @@ function bdEndAt(px, py) {
 // к чему прилипнет конец в этой точке. К разделу и закреплённому — только у края: внутри стрелки ставят на них, а не к ним
 function bdLinkAt(x, y) {
   const m = 8 / bdv.z;
-  const at = p => !bdIsLine(p) && x >= p.x - m && y >= p.y - m && x <= p.x + p.w + m && y <= p.y + p.h + m && (!(p.lock || bdIsSec(p)) || bdSecGrab(p, x, y));
+  const at = p => { const r = bdAabb(p); return !bdIsLine(p) && x >= r.x - m && y >= r.y - m && x <= r.x + r.w + m && y <= r.y + r.h + m && (!(p.lock || bdIsSec(p)) || bdSecGrab(p, x, y)); };
   const p = bd.items.findLast(at);
   return p && bdHollow(p) && !bdSecGrab(p, x, y) && bd.items.findLast(q => at(q) && !bdHollow(q)) || p;   // внутри контура — то, что он обводит
 }

@@ -48,10 +48,10 @@ function bdRemove(ids) {
 function bdDelete() { if (!bd.act && bd.sel.size) bdRemove(bd.sel); }
 function bdBox(list) {
   const b = {x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity};
-  for (const p of list) { b.x0 = Math.min(b.x0, p.x); b.y0 = Math.min(b.y0, p.y); b.x1 = Math.max(b.x1, p.x + p.w); b.y1 = Math.max(b.y1, p.y + p.h); }
+  for (const q of list) { const p = bdAabb(q); b.x0 = Math.min(b.x0, p.x); b.y0 = Math.min(b.y0, p.y); b.x1 = Math.max(b.x1, p.x + p.w); b.y1 = Math.max(b.y1, p.y + p.h); }
   return b;
 }
-const bdCross = (p, b) => p.x < b.x1 && p.y < b.y1 && p.x + p.w > b.x0 && p.y + p.h > b.y0;
+const bdCross = (p, b) => { const r = bdAabb(p); return r.x < b.x1 && r.y < b.y1 && r.x + r.w > b.x0 && r.y + r.h > b.y0; };
 
 const BD_ROW = 480, BD_GAP = 24;
 // ровные ряды от точки (0, 0) не шире wide, порядок списка сохраняется
@@ -67,7 +67,7 @@ function bdRows(list, wide = Math.sqrt(list.reduce((a, p) => a + (p.w + BD_GAP) 
 function bdSpot(w, h, x, y, among = bd.items) {
   const X = x - w / 2, Y = y - h / 2, G = BD_GAP, far = (a, b) => Math.hypot(a - X, b - Y), xs = [X], ys = [Y];
   const all = among.filter(p => !bdIsArr(p) && !((bdIsSec(p) || p.lock) && p.w > w && p.h > h && x > p.x && y > p.y && x < p.x + p.w && y < p.y + p.h));
-  const near = all.map(p => [far(p.x + (p.w - w) / 2, p.y + (p.h - h) / 2), p]).sort((a, b) => a[0] - b[0]).slice(0, 60);
+  const near = all.map(bdAabb).map(p => [far(p.x + (p.w - w) / 2, p.y + (p.h - h) / 2), p]).sort((a, b) => a[0] - b[0]).slice(0, 60);
   for (const [, p] of near) { xs.push(p.x + p.w + G, p.x - G - w); ys.push(p.y + p.h + G, p.y - G - h); }
   const at = xs.flatMap(a => ys.map(b => [a, b])).sort((p, q) => far(...p) - far(...q)), g = G - .01;
   return at.find(([a, b]) => { const r = {x0: a - g, y0: b - g, x1: a + w + g, y1: b + h + g}; return !all.some(p => bdCross(p, r)); })

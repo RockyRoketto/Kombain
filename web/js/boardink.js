@@ -238,7 +238,7 @@ function bdInkHit(p, x, y) {
 }
 function bdInkCross(p, b) {
   if (!bdCross(p, b)) return false;
-  const l = bdInkPts(p);
+  const l = p.turn ? bdInkPts(p).map(q => bdSpin(q[0], q[1], p.x + p.w / 2, p.y + p.h / 2, p.turn)) : bdInkPts(p);
   return !!p.fill && bdInside(l, b.x0, b.y0) || l.some((q, i) => i > 0 && bdSegCross(l[i - 1], q, b));
 }
 
@@ -276,7 +276,7 @@ function bdInkUp(a) {
 }
 
 // ----- ластик: стирает целиком линии карандаша, маркера, скотч и штампы; один проход — одна отмена. Закреплённое и всё остальное не трогает -----
-const bdErased = (p, x, y) => !p.lock && (bdIsPen(p) ? bdInkHit(p, x, y) : bdIsStp(p) && bdStpHit(p, x, y));
+const bdErased = (p, x, y) => !p.lock && (bdIsPen(p) ? bdInkHit(p, ...bdLocal(p, x, y)) : bdIsStp(p) && bdStpHit(p, x, y));
 function bdEraDown(x, y) { bd.act = {k: 'era', x, y, on: false, snap: bdSnap()}; bdEraTo(bd.act, [[x, y]]); }
 function bdEraTo(a, list) {
   const was = bd.items.length;

@@ -6,10 +6,10 @@ const bdCv = bdv.cv;
 const bdXY = e => { const r = bdCv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const bdWorld = (px, py) => [bdv.x + px / bdv.z, bdv.y + py / bdv.z];
 const bdInRect = (p, x, y) => x >= p.x && y >= p.y && x <= p.x + p.w && y <= p.y + p.h;
-const bdHit = (x, y) => bd.items.findLast(p => bdIsArr(p) ? bdArrHit(p, x, y) : bdIsInk(p) ? bdInkHit(p, x, y) : bdIsStp(p) ? bdStpHit(p, x, y) : bdInRect(p, x, y) || bdIsSec(p) && bdOnPill(p, x, y));
+const bdHit = (x, y) => bd.items.findLast(p => { const [u, v] = bdLocal(p, x, y); return bdIsArr(p) ? bdArrHit(p, u, v) : bdIsInk(p) ? bdInkHit(p, u, v) : bdIsStp(p) ? bdStpHit(p, u, v) : bdInRect(p, u, v) || bdIsSec(p) && bdOnPill(p, u, v); });
 // рамка с углами вокруг выбранного; нет её, пока предмет на экране слишком мелкий
 function bdGrips() {
-  if (!bd.sel.size || bd.crop || bd.tool !== 'select' || bd.act && bd.act.k !== 'size' && bd.act.k !== 'pan') return null;
+  if (!bd.sel.size || bd.crop || bd.tool !== 'select' || bd.act && !/^(size|pan|turn)$/.test(bd.act.k)) return null;
   const list = bdFreePicked();
   if (!list.length || list.length === 1 && bdIsArr(list[0])) return null;
   const b = bdBox(list);
@@ -20,8 +20,13 @@ const bdCorners = b => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
 const bdLone = () => { const p = bdOne(); return p && !bdIsImg(p) && !bdIsLine(p) && !p.lock ? p : null; };
 // угол под курсором: 0…3 по кругу от левого верхнего; сторона: 4…7 — верх, право, низ, лево; -1 — мимо. При обрезке — углы и стороны её рамки
 function bdGripAt(px, py) {
-  const g = bdSpace ? null : bd.crop ? bdRect(bd.crop.p) : bdGrips();
+  let g = bdSpace ? null : bd.crop ? bdRect(bd.crop.p) : bdGrips();
   if (!g) return -1;
+  const tilted = bd.crop ? bd.crop.p : bdTiltedOne();
+  if (tilted?.turn) {   // считаем в координатах предмета
+    const [x, y] = bdLocal(tilted, ...bdWorld(px, py));
+    px = (x - bdv.x) * bdv.z; py = (y - bdv.y) * bdv.z; g = bdRect(tilted);
+  }
   const n = bdCorners(g).findIndex(([x, y]) => Math.abs((x - bdv.x) * bdv.z - px) < 8 && Math.abs((y - bdv.y) * bdv.z - py) < 8), p = n < 0 && (bd.crop?.p || bdLone());
   if (!p) return n;
   const x0 = (g.x0 - bdv.x) * bdv.z, y0 = (g.y0 - bdv.y) * bdv.z, x1 = (g.x1 - bdv.x) * bdv.z, y1 = (g.y1 - bdv.y) * bdv.z, on = (a, b) => Math.abs(a - b) < 5;
@@ -29,7 +34,10 @@ function bdGripAt(px, py) {
   if (px > x0 && px < x1 && y1 - y0 > 24 && p.kind !== 'text') { if (on(py, y0)) return 4; if (on(py, y1)) return 6; }
   return -1;
 }
-const bdGripCursor = n => { bdCv.style.cursor = n < 0 ? '' : ['nwse', 'nesw', 'nwse', 'nesw', 'ns', 'ew', 'ns', 'ew'][n] + '-resize'; };
+function bdGripCursor(n) {
+  const turn = (bd.crop ? bd.crop.p : bdTiltedOne())?.turn || 0, at = [315, 45, 135, 225, 0, 90, 180, 270][n] + turn;   // куда смотрит угол или сторона
+  bdCv.style.cursor = n < 0 ? '' : ['ns', 'nesw', 'ew', 'nwse'][((Math.round(at / 45) % 4) + 4) % 4] + '-resize';
+}
 // предметы до начала движения: id → прежнее место. Разделы берут с собой содержимое, закреплённое стоит
 const bdFrom = (list = bdLoose()) => new Map(list.map(p => [p.id, {...p}]));
 function bdCursor() {
@@ -38,8 +46,27 @@ function bdCursor() {
   bdCv.classList.toggle('grab', bd.act?.k === 'pan');
   bdCv.classList.toggle('era', !bdSpace && bd.tool === 'era');
   bdCv.classList.toggle('cross', !bdSpace && !/^(select|hand|era)$/.test(bd.tool));
+  bdToolCursor(bd.tool);
   bdCv.classList.toggle('stp', !bdSpace && bd.tool === 'stamp' && bd.act?.k !== 'pan');
   if (bd.tool === 'stamp') bdStpRedraw();   // пробел и перетаскивание доски прячут штамп под курсором
+}
+// курсор поставленного инструмента — его значок из дока: у карандаша, маркера и пипетки остриём в точку, у остальных стрелка и значок рядом
+const BD_TIPS = {pen: [8, 24], mark: [12, 22], pick: [7, 26]};
+const bdCurs = new Map();
+function bdToolCursor(k) {
+  if (/^(select|hand|era|stamp)$/.test(k)) return;
+  let u = bdCurs.get(k);
+  if (!u) {
+    const svg = BD_PENS[k] ? null : document.querySelector(`#bdTools button[data-tool=${k}] svg`);
+    const icon = BD_PENS[k] ? BD_PENS[k][1] : svg?.innerHTML, box = svg?.viewBox.baseVal.width || 24, tip = BD_TIPS[k];
+    if (!icon) return;
+    const [x, y, side] = tip ? [4, 4, 24] : [12, 12, 19], at = `<g transform='translate(${x} ${y}) scale(${side / box})'`;
+    const art = icon.replace(/currentColor/g, '#201706'), w = 1.8 * box / 24;
+    const arrow = tip ? '' : `<path d='M3 3l4.5 13 2.4-5.6L15.5 8z' fill='#201706' stroke='#fff' stroke-width='1.6'/>`;
+    u = bdCursorUrl(`${at} stroke='#fff' stroke-width='${w * 2.8}' color='#fff'>${icon.replace(/currentColor/g, '#fff')}</g>${at} stroke='#201706' stroke-width='${w}'>${art}</g>${arrow}`, ...(tip || [3, 3]), 'crosshair');
+    bdCurs.set(k, u);
+  }
+  bdCv.style.setProperty('--bd-cur', u);
 }
 function bdBand(a, b) {
   const el = $('bdBand');
@@ -64,17 +91,18 @@ bdCv.addEventListener('pointerdown', e => {
   if (bd.tool !== 'select') { bd.act = {k: 'new', x, y, px, py, on: false}; return; }
   const end = bdEndAt(px, py);
   if (end >= 0) { const p = bdArrOne(); bd.act = {k: 'end', p, i: end, far: bdEnds(p)[1 - end], px, py, on: false, snap: bdSnap()}; return; }
-  const n = bdGripAt(px, py), one = n >= 0 && bdLone();
+  if (bdKnobAt(px, py)) { bdTurnDown(px, py, x, y); return; }
+  const n = bdGripAt(px, py), one = n >= 0 && bdLone(), spin = n >= 0 ? bdTiltedOne() : null, [lx, ly] = spin ? bdLocal(spin, x, y) : [x, y];
   if (one && (n > 3 || one.kind !== 'text')) {   // свободный размер; текст за угол растёт вместе с буквами, как картинка
     const sx = BD_SX[n], sy = BD_SY[n], b = bdRect(one);
-    bd.act = {k: 'size', free: one, px, py, on: false, snap: bdSnap(), from: bdFrom([one]), sx, sy, b, ox: x - (sx < 0 ? b.x0 : b.x1), oy: y - (sy < 0 ? b.y0 : b.y1)};
+    bd.act = {k: 'size', free: one, spin: spin && {...spin}, px, py, on: false, snap: bdSnap(), from: bdFrom([one]), sx, sy, b, ox: lx - (sx < 0 ? b.x0 : b.x1), oy: ly - (sy < 0 ? b.y0 : b.y1)};
     bdGripCursor(n);
     return;
   }
   if (n >= 0) {
-    const b = bdGrips(), at = bdCorners(b), [cx, cy] = at[n], [ax, ay] = at[(n + 2) % 4], from = bdFrom(), all = [...from.values()];
-    bd.act = {k: 'size', px, py, on: false, snap: bdSnap(), from, ax, ay, sx: Math.sign(cx - ax), sy: Math.sign(cy - ay), w: b.x1 - b.x0, h: b.y1 - b.y0,
-      ox: x - cx, oy: y - cy,   // взяли чуть мимо угла: он не должен прыгнуть
+    const b = spin ? bdRect(spin) : bdGrips(), at = bdCorners(b), [cx, cy] = at[n], [ax, ay] = at[(n + 2) % 4], from = bdFrom(), all = [...from.values()];
+    bd.act = {k: 'size', spin: spin && {...spin}, px, py, on: false, snap: bdSnap(), from, ax, ay, sx: Math.sign(cx - ax), sy: Math.sign(cy - ay), w: b.x1 - b.x0, h: b.y1 - b.y0,
+      ox: lx - cx, oy: ly - cy,   // взяли чуть мимо угла: он не должен прыгнуть
       min: Math.min(1, 8 / Math.min(...all.map(p => Math.max(p.w, p.h)))), max: Math.max(1, 1e5 / Math.max(b.x1 - b.x0, b.y1 - b.y0))};
     bdGripCursor(n);
     return;
@@ -151,6 +179,7 @@ bdCv.addEventListener('pointermove', e => {
   if (!a) {
     if (bd.tool === 'pick') { bdPickShow(bdSpace ? -1 : px, py); return; }
     if (bd.tool === 'arr') { bdAim(bdSpace || e.ctrlKey || e.metaKey ? 0 : bdLinkAt(x, y)?.id || 0); return; }
+    if (bdKnobAt(px, py)) { bdCv.style.cursor = BD_SPIN_CURSOR; return; }
     const n = bdGripAt(px, py);
     bdGripCursor(n);
     if (n < 0 && !bdSpace && (bd.crop ? bdInRect(bd.crop.p, x, y) : bd.tool === 'select' && (bdEndAt(px, py) >= 0 || bd.items.some(p => bdIsSec(p) && !p.lock && bdOnPill(p, x, y))))) bdCv.style.cursor = 'move';
@@ -170,10 +199,15 @@ bdCv.addEventListener('pointermove', e => {
   if (!a.on && Math.hypot(px - a.px, py - a.py) < 4) return;   // дрогнула рука при щелчке
   a.on = true;
   bdv.mot = performance.now();
-  if (a.k === 'new') { if (bd.tool === 'sec') bdBand([(a.x - bdv.x) * bdv.z, (a.y - bdv.y) * bdv.z], [px, py]); }
+  if (a.k === 'new') { if (/^(sec|note)$/.test(bd.tool)) bdBand([(a.x - bdv.x) * bdv.z, (a.y - bdv.y) * bdv.z], [px, py]); }
   else if (a.k === 'ink') bdInkTo(a, [[x, y]], e.shiftKey);
   else if (a.k !== 'band') {
-    ({move: bdMoveTo, end: bdEndTo, crop: bdCropTo}[a.k] || (a.free ? bdFreeTo : bdSizeTo))(a, x, y, e.ctrlKey || e.metaKey, e.shiftKey);
+    const free = e.ctrlKey || e.metaKey;
+    if (a.spin) {   // повёрнутый тянут в его координатах, без магнита
+      const [u, v] = bdLocal(a.spin, x, y), p = bd.items.find(q => q.id === a.spin.id);
+      (a.free ? bdFreeTo : bdSizeTo)(a, u, v, true, e.shiftKey);
+      bdRepin(p, a.spin);
+    } else ({move: bdMoveTo, end: bdEndTo, crop: bdCropTo, turn: bdTurnTo}[a.k] || (a.free ? bdFreeTo : bdSizeTo))(a, x, y, free, e.shiftKey);
     bdPaint();
   } else {
     const b = {x0: Math.min(x, a.x), y0: Math.min(y, a.y), x1: Math.max(x, a.x), y1: Math.max(y, a.y)};
@@ -190,7 +224,7 @@ bdCv.addEventListener('pointerup', e => {
   if (a.k === 'era') { bdEraUp(a); return; }
   if (a.k === 'new') {
     if (bd.tool === 'stamp') { bdStpPut(a.x, a.y); return; }
-    const [x, y] = bdWorld(...bdXY(e)), w = Math.abs(x - a.x), h = Math.abs(y - a.y), drawn = bd.tool === 'sec' && a.on && Math.min(w, h) * bdv.z > 16;
+    const [x, y] = bdWorld(...bdXY(e)), w = Math.abs(x - a.x), h = Math.abs(y - a.y), drawn = /^(sec|note)$/.test(bd.tool) && a.on && Math.min(w, h) * bdv.z > 16;
     bdMake(bd.tool, drawn ? {x: Math.min(x, a.x), y: Math.min(y, a.y), w, h} : a);
     return;
   }
@@ -199,6 +233,7 @@ bdCv.addEventListener('pointerup', e => {
     bdPanels();
   }
   if (a.k === 'end' && a.on) { bdMark(a.snap); if (a.born) bdTool('select'); else bdPanels(); }
+  if (a.k === 'turn' && a.on) { bdMark(a.snap); bdSort(); bdPanels(); }
   if (a.k === 'move' || a.k === 'size') {
     if (a.on) { bdMark(a.snap); bdSort(); bdPanels(); }
     else if (e.ctrlKey || e.metaKey) bdSelect([a.id], true);   // один предмет в группе
@@ -213,13 +248,14 @@ function bdActCancel() {
   if (!a) return;
   bd.act = null; bdv.guides = null; bdv.aim = 0;
   bdBand(null); bdCursor();
-  if (/^(move|size|end|era)$/.test(a.k) && a.on) bdRestore(a.snap);
+  if (/^(move|size|turn|end|era)$/.test(a.k) && a.on) bdRestore(a.snap);
   else if (a.k === 'band') bdSelect(a.was);
   else if (a.k === 'ink') bdPaint();
 }
 bdCv.addEventListener('pointercancel', bdActCancel);
 bdCv.addEventListener('dblclick', e => {
   if (e.button || e.shiftKey || bdSpace || bd.act || bd.crop || bd.tool !== 'select') return;
+  if (bdKnobAt(...bdXY(e))) { bdTurnReset(); return; }
   const [x, y] = bdWorld(...bdXY(e)), p = bdHit(x, y);
   if (!p) return;
   if (bdIsImg(p)) bdLook(p); else if (!bdIsSec(p) || y <= p.y) bdEdit(p);

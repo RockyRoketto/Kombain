@@ -27,6 +27,11 @@ bd.stamp = 'like';   // какой ставим
 // ----- рисование -----
 const bdStpPaths = new Map();   // путь строкой → Path2D
 const bdStpPath = d => { let m = bdStpPaths.get(d); if (!m) bdStpPaths.set(d, m = new Path2D(d)); return m; };
+// ----- тень: на сколько ниже штампа и каким цветом на тёмном и светлом поле -----
+const BD_STP_DROP = 3, BD_STP_SHADE = ['rgba(0,0,0,.28)', 'rgba(60,45,20,.18)'];
+// всегда вниз, как бы ни был повёрнут сам предмет (turn)
+const bdStpDown = (d, p) => bdSpin(0, d, 0, 0, -(p.turn || 0));
+
 // ----- эмодзи -----
 // обвести цветной знак шрифта линией нельзя, поэтому силуэт с обводкой и тенью собирается из его же копий, сдвинутых по кругу.
 // Поле картинки — 120 единиц, больший размер знака — 66: вместе с обводкой и тенью он не выходит из круга в прямоугольнике под любым углом
@@ -52,21 +57,21 @@ function bdEmo(ch, px) {   // px — точек на единицу поля; р
     x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
     return c;
   };
-  bdEmoWas.set(key, e = {face, edge: around(BD_EMO_EDGE, '#fff'), dark: around(BD_EMO_EDGE + 1.5, 'rgba(0,0,0,.4)'), light: around(BD_EMO_EDGE + 1.5, 'rgba(60,45,20,.3)')});
+  bdEmoWas.set(key, e = {face, edge: around(BD_EMO_EDGE, '#fff'), dark: around(BD_EMO_EDGE, BD_STP_SHADE[0]), light: around(BD_EMO_EDGE, BD_STP_SHADE[1])});
   if (bdEmoWas.size > 48) bdEmoWas.delete(bdEmoWas.keys().next().value);
   return e;
 }
 function bdDrawEmo(g, p) {
   const s = Math.min(p.w, p.h) / 100 * .88, t = g.getTransform(), e = bdEmo(p.stamp, s * Math.hypot(t.a, t.b));
-  const put = (img, dy) => {
-    g.save(); g.translate(0, dy); g.rotate((p.ang || 0) * Math.PI / 180);
+  const put = (img, dy = 0) => {
+    g.save(); g.translate(...bdStpDown(dy, p)); g.rotate((p.ang || 0) * Math.PI / 180);
     g.drawImage(img, -BD_EMO_BOX / 2, -BD_EMO_BOX / 2, BD_EMO_BOX, BD_EMO_BOX);
     g.restore();
   };
   g.save();
   g.translate(p.x + p.w / 2, p.y + p.h / 2); g.scale(s, s);
   g.imageSmoothingQuality = 'high';
-  put(bdv.light ? e.light : e.dark, 2.5); put(e.edge, 0); put(e.face, 0);
+  put(bdv.light ? e.light : e.dark, BD_STP_DROP); put(e.edge); put(e.face);
   g.restore();
 }
 
@@ -77,9 +82,9 @@ function bdDrawStp(g, p) {
   g.save();
   g.translate(p.x + p.w / 2, p.y + p.h / 2); g.scale(s, s);
   g.lineJoin = g.lineCap = 'round';
-  g.save();   // тень — тот же силуэт чуть ниже и шире, без размытия: оно на слабой машине дорогое. Падает вниз при любом наклоне
-  g.translate(0, 2.5); turn();
-  g.strokeStyle = bdv.light ? 'rgba(60,45,20,.3)' : 'rgba(0,0,0,.4)'; g.lineWidth = 15; g.stroke(body);
+  g.save();   // тень — тот же силуэт чуть ниже, чёткий и еле заметный, как у наклейки
+  g.translate(...bdStpDown(BD_STP_DROP, p)); turn();
+  g.strokeStyle = BD_STP_SHADE[+!!bdv.light]; g.lineWidth = 12; g.stroke(body);
   g.restore();
   turn();
   g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 12; g.stroke(body); g.fill(body);
@@ -103,8 +108,13 @@ function bdStpUrl(key) {
 }
 
 // ----- штамп под курсором и чёрточки: только на экране, в файл и выгрузку не идут -----
-const BD_STP_TILT = 15, BD_STP_BURST = 400;   // наклон нового штампа в обе стороны, градусы; сколько расходятся чёрточки, мс
-const bdStpRoll = () => Math.round((Math.random() * 2 - 1) * BD_STP_TILT);
+const BD_STP_TILT = 15, BD_STP_STEP = 10, BD_STP_BURST = 400;   // наклон нового штампа в обе стороны, градусы; сколько расходятся чёрточки, мс
+// каждый следующий наклонён заметно иначе, чем прошлый (was): случайные подряд часто выходили почти одинаковыми
+function bdStpRoll(was) {
+  let a;
+  do a = Math.round((Math.random() * 2 - 1) * BD_STP_TILT); while (was !== undefined && Math.abs(a - was) < BD_STP_STEP);
+  return a;
+}
 const bdStp = {
   ang: bdStpRoll(),   // с этим наклоном встанет следующий
   at: null,           // где курсор над полем, точки холста
@@ -154,7 +164,7 @@ function bdStpPut(x, y) {
   const p = {kind: 'stamp', stamp: bd.stamp, ang: bdStp.ang, x: x - s / 2, y: y - s / 2, w: s, h: s};
   bdPut([p]);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) bdStp.bursts.push({id: p.id, x, y, r: s / 2, t0: performance.now()});
-  bdStp.ang = bdStpRoll();
+  bdStp.ang = bdStpRoll(bdStp.ang);
   bdStp.from = bdStp.at; bdStp.at = null;
   bd.sel = new Set();
   bdChanged();
@@ -169,8 +179,11 @@ function bdStpSector(i, n, S) {
   const at = (q, side) => { const a = mid + side * (half - Math.asin(gap / q)); return `${(S / 2 + Math.sin(a) * q).toFixed(2)} ${(S / 2 - Math.cos(a) * q).toFixed(2)}`; };
   return `M${at(R, -1)}A${R} ${R} 0 0 1 ${at(R, 1)}L${at(r, 1)}A${r} ${r} 0 0 0 ${at(r, -1)}Z`;
 }
+// кнопка по бокам, док сверху и снизу: от кнопки круг касался бы его края
+const bdStpFrom = r => { const d = $('bdTools').getBoundingClientRect(); return {left: r.left, right: r.right, top: d.top - 4, bottom: d.bottom + 4}; };
 // место по правилам clQPlace (color.js): над кнопкой, если влезает под шапку, иначе снизу, иначе где просторнее. Круг не прокрутить, поэтому он не обрезается, а становится меньше
 function bdStpPlace(el, r) {
+  r = bdStpFrom(r);
   const hero = document.querySelector('.hero'), min = (hero ? hero.getBoundingClientRect().bottom : 0) + 8;
   const above = r.top - 10 - min, below = innerHeight - r.bottom - 10 - 8, up = BD_STP_WHEEL <= above || BD_STP_WHEEL > below && above >= below;
   const S = Math.max(BD_STP_LEAST, Math.floor(Math.min(BD_STP_WHEEL, up ? above : below, innerWidth - 16)));
@@ -185,7 +198,7 @@ function bdEmoShow() {
   el.classList.add('emo');
   el.style.width = el.style.height = el.style.maxHeight = '';
   el.innerHTML = BD_EMOJI.map(c => `<button type="button" role="menuitem" data-stamp="${c}"${bd.tool === 'stamp' && c === bd.stamp ? ' class="on"' : ''} aria-label="${c}"><img src="${bdStpUrl(c)}" alt="" draggable="false"></button>`).join('');
-  const r = $('bdStamp').getBoundingClientRect(), hero = document.querySelector('.hero'), min = (hero ? hero.getBoundingClientRect().bottom : 0) + 8;
+  const r = bdStpFrom($('bdStamp').getBoundingClientRect()), hero = document.querySelector('.hero'), min = (hero ? hero.getBoundingClientRect().bottom : 0) + 8;
   const above = r.top - 10 - min, below = innerHeight - r.bottom - 10 - 8, H = el.offsetHeight, up = H <= above || H > below && above >= below;
   const h = Math.min(H, Math.max(80, up ? above : below));
   el.style.maxHeight = h + 'px';
@@ -205,7 +218,7 @@ function bdStpShow(on) {
   const S = bdStpPlace(el, b.getBoundingClientRect()), keys = Object.keys(BD_STAMPS), ico = Math.round(S * .21), far = S * .335;
   el.innerHTML = keys.map((k, i) => {
     const a = i * 2 * Math.PI / keys.length, n = esc(t(`bd.stp.${k}`)), at = v => (S / 2 + v * far - ico / 2).toFixed(1) + 'px';
-    return `<button type="button" role="menuitem" data-stamp="${k}"${bd.tool === 'stamp' && k === bd.stamp ? ' class="on"' : ''} title="${n}" aria-label="${n}" style="clip-path:path('${bdStpSector(i, keys.length, S)}')"><img src="${bdStpUrl(k)}" alt="" draggable="false" style="width:${ico}px;left:${at(Math.sin(a))};top:${at(-Math.cos(a))}"></button>`;
+    return `<button type="button" role="menuitem" data-stamp="${k}"${bd.tool === 'stamp' && k === bd.stamp ? ' class="on"' : ''} title="${n}" aria-label="${n}" style="--i:${i};clip-path:path('${bdStpSector(i, keys.length, S)}')"><img src="${bdStpUrl(k)}" alt="" draggable="false" style="width:${ico}px;left:${at(Math.sin(a))};top:${at(-Math.cos(a))}"></button>`;
   }).join('') + bdStpMid();
 }
 // середина колеса: на кнопке эмодзи, который ставим, иначе улыбка

@@ -11,17 +11,18 @@ async function bdGiveFile(p, want) {
   let ext = p.path.split('.').pop().toLowerCase();
   if (ext === 'jfif') ext = 'jpg';
   const name = () => `${bdf.name || 'board'} ${base(p.path).slice(0, 6)}.${ext}`;
-  const edited = bdPicEdited(p);
+  const edited = bdPicEdited(p) || !!p.turn;
   if (edited || want && !want.test('.' + ext)) {
     let m = await createImageBitmap(blob);
     if (p.bw) m = bdGrayOf(m);
     const [cx, cy, cw, ch] = bdCropOf(p);
     const w = Math.max(1, Math.round(m.width * cw)), h = Math.max(1, Math.round(m.height * ch)), side = bdRot(p) & 1;
-    const c = new OffscreenCanvas(side ? h : w, side ? w : h), g = c.getContext('2d');
-    const jpg = ext === 'jpg' || ext === 'jpeg';
+    const box = bdAabb({x: 0, y: 0, w: side ? h : w, h: side ? w : h, turn: p.turn});
+    const c = new OffscreenCanvas(Math.max(1, Math.round(box.w)), Math.max(1, Math.round(box.h))), g = c.getContext('2d');
+    const jpg = (ext === 'jpg' || ext === 'jpeg') && !p.turn;   // углы повёрнутой прозрачные
     g.imageSmoothingQuality = 'high';
     if (p.op) g.globalAlpha = p.op;
-    if (p.rot) { g.translate(c.width / 2, c.height / 2); g.rotate(p.rot * Math.PI / 2); g.translate(-w / 2, -h / 2); }
+    g.translate(c.width / 2, c.height / 2); g.rotate(((p.turn || 0) + (p.rot || 0) * 90) * Math.PI / 180); g.translate(-w / 2, -h / 2);
     if (p.fx || p.fy) { g.translate(p.fx ? w : 0, p.fy ? h : 0); g.scale(p.fx ? -1 : 1, p.fy ? -1 : 1); }
     g.drawImage(m, cx * m.width, cy * m.height, cw * m.width, ch * m.height, 0, 0, w, h);
     m.close();
