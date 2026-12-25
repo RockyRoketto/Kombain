@@ -13,7 +13,7 @@ function mtSecOn(sec, on) {
 }
 
 // сегменты вместо короткого списка: значение хранит скрытый select
-function mtSegSync() {
+function mtSegsShow() {
   for (const box of $('mtPanel').querySelectorAll('.mt-segs')) {
     const v = $(box.dataset.for).value;
     for (const b of box.children) { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); }
@@ -128,7 +128,7 @@ for (const box of $('mtPanel').querySelectorAll('.mt-segs')) box.onclick = e => 
   if (!b || sel.value === b.dataset.v) return;
   sel.value = b.dataset.v;
   sel.dispatchEvent(new Event('change', {bubbles: true}));
-  mtSegSync();
+  mtSegsShow();
 };
 
 // новые тумблеры: у размытия и обводок «выключено» — это ноль

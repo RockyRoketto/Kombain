@@ -376,7 +376,7 @@ function mtTabs() {
   $('mtNoClip').classList.toggle('hide', tkSelected().length > 0 || show === 'trans');
   const clipTab = !['subs', 'out', 'trans'].includes(show);
   $('mtClipName').classList.toggle('hide', !clipTab || !tkSelected().length);
-  mtSegSync();
+  mtSegsShow();
   mtResetSync();
 }
 function mtTabGo(id) {
@@ -765,7 +765,7 @@ function mtSubsFill() {
   $('mtSubsTrk').disabled = s.mode === 'track';
   mtFontPut($('mtSubsFont'), s.font);
   $('mtSubsPos').value = s.pos;
-  mtSegSync();
+  mtSegsShow();
   mtVal('mtSubsSize', mtRnd(s.size * 100, 1));
   $('mtSubsColor').value = s.color || '#ffffff';
   $('mtSubsBackOn').checked = !!s.back;
