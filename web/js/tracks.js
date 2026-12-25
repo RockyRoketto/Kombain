@@ -217,7 +217,7 @@ function tkPaint(el, c, tr) {
   const sig = [c.path, c.from, c.len, c.speed, c.reverse, first, last, wave, wave ? tkPps + '/' + tkRowH(tr) : 0].join('|');
   if (el.dataset.sig !== sig) tkPaintBody(el, c, sig, first, last, wave);
   tkPaintMarks(el, c);
-  if (c.kf || el.querySelector('.tk-kfs')) kfPaintClip(el, c);
+  tkLivePaint(el, c);   // плавность, ключи и полоски анимаций (clipfade.js)
   tkTrPaint(el, c);   // плашки переходов (trpanel.js)
 }
 function tkPaintBody(el, c, sig, first, last, wave) {
@@ -832,6 +832,7 @@ function tkTrimDrag(e, grab, side, alone) {
       el.style.width = tkLen(c) * tkPps + 'px';
       tkPaintMarks(el, c);
       tkWaveDraw(el, c);
+      tkLivePaint(el, c);
     }
     tkSize();
   }, () => {
@@ -942,7 +943,14 @@ $('tkScroll').addEventListener('pointerdown', e => {
   const kd = e.target.closest('.tk-kf');
   if (kd) {
     if (!tkSel.has(c.id)) { tkSel = new Set(tkIds(c)); tkSelChanged(); }
-    kfClipDrag(e, c, +kd.dataset.t);
+    const side = kfAnimGrip(c, +kd.dataset.t);   // дальний ромбик готовой анимации меняет её длину
+    if (side) kfAnimDrag(e, c, side); else kfClipDrag(e, c, +kd.dataset.t);
+    return;
+  }
+  const fd = e.target.closest('.tk-fdot');
+  if (fd) {
+    if (!tkSel.has(c.id)) { tkSel = new Set(tkIds(c)); tkSelChanged(); }
+    tkFadeDown(e, c, fd.dataset.side);
     return;
   }
   const ids = e.altKey ? [c.id] : tkIds(c);   // Alt берёт один клип из связанной пары

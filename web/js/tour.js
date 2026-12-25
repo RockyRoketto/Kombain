@@ -15,6 +15,7 @@ const TOURS = {
   ],
   mont: [
     {id: 'mt.anim', sel: '#mtTabs [data-tab="anim"]', kind: 'new'},
+    {id: 'mt.fade', sel: '#tkScroll', kind: 'new'},
     {id: 'mt.plate', sel: '#mtTabs [data-tab="trans"]', kind: 'new'},
     {id: 'mt.files', sel: '#mtDrop', kind: 'base'},
     {id: 'mt.tracks', sel: '#tkScroll', kind: 'base'},
@@ -571,7 +572,7 @@ function nbRender() {
         el = document.querySelector(`#bdDock [data-dock="${s.dock}"]`); id = '';
         if (el.disabled || live.some(x => x.id === 'bd.dock')) continue;
       }
-      if (el.id === 'bdCanvas') continue;   // новинка про жест на самой доске: рамкой весь холст не обводим, хватит шага тура
+      if (el.id === 'bdCanvas' || el.id === 'tkScroll') continue;   // новинка про жест на самой доске или на клипах: рамкой весь холст не обводим, хватит шага тура
       if (!want.has(el)) want.set(el, {id});
       if (!hereNew && nbBox(el)) hereNew = true;
     }

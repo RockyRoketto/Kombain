@@ -684,9 +684,9 @@
   .tk-lane{position:relative;flex:1;min-width:0}
   /* свой цвет у каждого типа клипа (фон и рамка): видео, фото, текст, фигура, субтитры, звук. Акцент — выбранному и переходам */
   :root{--tk-v-bg:#1c3550; --tk-v-br:#4a82b8; --tk-p-bg:#3a2a55; --tk-p-br:#8a6cc4; --tk-t-bg:#552a42; --tk-t-br:#c46a97;
-    --tk-f-bg:#553020; --tk-f-br:#cc7a55; --tk-s-bg:#4d4216; --tk-s-br:#b89c3a; --tk-a-bg:#143f38; --tk-a-br:#3f9a87; --tk-wave:#6fd0ba}
+    --tk-f-bg:#553020; --tk-f-br:#cc7a55; --tk-s-bg:#4d4216; --tk-s-br:#b89c3a; --tk-a-bg:#143f38; --tk-a-br:#3f9a87; --tk-wave:#6fd0ba; --fd-sh:rgba(0,0,0,.5); --an-bg:rgba(12,12,14,.78)}
   :root[data-theme="light"]{--tk-v-bg:#c6dcf4; --tk-v-br:#3f7cbc; --tk-p-bg:#ddd0f4; --tk-p-br:#7d5abc; --tk-t-bg:#f5cddf; --tk-t-br:#b4487a;
-    --tk-f-bg:#f6d3c0; --tk-f-br:#bb5f37; --tk-s-bg:#f2e295; --tk-s-br:#94780f; --tk-a-bg:#c2e7dd; --tk-a-br:#25826d; --tk-wave:#187562}
+    --tk-f-bg:#f6d3c0; --tk-f-br:#bb5f37; --tk-s-bg:#f2e295; --tk-s-br:#94780f; --tk-a-bg:#c2e7dd; --tk-a-br:#25826d; --tk-wave:#187562; --fd-sh:rgba(0,0,0,.32); --an-bg:rgba(255,255,255,.86)}
   .tk-clip{--tkbg:var(--tk-v-bg);--tkbr:var(--tk-v-br);position:absolute;top:1px;bottom:1px;display:flex;align-items:stretch;overflow:hidden;border-radius:6px;background:var(--tkbg);border:1px solid var(--tkbr);cursor:grab;box-sizing:border-box;will-change:transform}
   .tk-clip.photo{--tkbg:var(--tk-p-bg);--tkbr:var(--tk-p-br)}
   .tk-clip.text{--tkbg:var(--tk-t-bg);--tkbr:var(--tk-t-br)}
@@ -735,6 +735,37 @@
   .tk-tre.l::after{left:min(3px,20%)}
   .tk-tre.r::after{right:min(3px,20%)}
   .tk-tre:hover::after{opacity:1}
+  /* плавное появление и исчезание: затемнение над линией, кружок на её верхнем конце (clipfade.js) */
+  .tk-fds,.tk-ans{position:absolute;inset:0;pointer-events:none}
+  .tk-fds{z-index:2;--fd-top:16px}
+  .tk-clip.a .tk-fds{--fd-top:18px}
+  .tk-row.thin .tk-fds{--fd-top:0px}
+  .tk-fd{position:absolute;top:0;bottom:0}
+  .tk-fd.left{left:0}
+  .tk-fd.right{right:0}
+  .tk-fd svg{position:absolute;left:0;top:var(--fd-top);width:100%;height:calc(100% - var(--fd-top));overflow:visible;fill:none}
+  .tk-clip.a .tk-fd::before{content:"";position:absolute;left:0;right:0;top:0;height:var(--fd-top);background:var(--fd-sh)}
+  .tk-fd path{vector-effect:non-scaling-stroke}
+  .tk-fd .s{fill:var(--fd-sh)}
+  .tk-fd .b{stroke:rgba(0,0,0,.6);stroke-width:4px}
+  .tk-fd .l{stroke:#fff;stroke-width:1.75px}
+  .tk-clip.a .tk-name{z-index:3}
+  .tk-fdot{position:absolute;top:var(--fd-top);width:18px;height:18px;display:grid;place-items:center;cursor:ew-resize;opacity:0;transition:opacity .12s}
+  .tk-fdot[data-side="i"]{margin-left:-9px}
+  .tk-fdot[data-side="o"]{margin-right:-9px}
+  .tk-fdot::before{content:"";box-sizing:border-box;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.7);transition:transform .1s}
+  .tk-fdot.zero::before{background:rgba(0,0,0,.35);border:2px solid #fff}
+  .tk-clip:hover .tk-fdot,.tk-clip.sel .tk-fdot{opacity:1;pointer-events:auto}
+  .tk-scroll.razor .tk-fdot{opacity:0;pointer-events:none}
+  .tk-fdot:hover::before,.tk-fdot.act::before{transform:scale(1.25);background:var(--acc)}
+  /* готовая анимация: полоска под её ромбиками */
+  .tk-ans{z-index:2}
+  .tk-an{position:absolute;bottom:0;height:16px;box-sizing:border-box;overflow:hidden;background:var(--an-bg);border:0 solid var(--acc);border-top-width:1px;color:var(--tx);font-size:10.5px;font-style:normal;line-height:15px;white-space:nowrap}
+  .tk-an.left{border-right-width:1px;border-radius:0 5px 0 0}
+  .tk-an.right{border-left-width:1px;border-radius:5px 0 0 0}
+  .tk-an span{position:absolute;top:0;transform:translateX(-50%)}
+  .tk-row.thin .tk-an{height:4px;border:0;border-radius:0;background:var(--acc)}
+  #tkDragTip{position:fixed;z-index:60;padding:3px 8px;border-radius:6px;background:#000;color:#fff;font-size:12px;white-space:nowrap;pointer-events:none}
   /* курсоры: чёрная обводка под белым, чтобы были видны на любом фоне. У ножниц точка реза в шарнире, на линии разреза */
   .tk-scroll.razor .tk-clip,.tk-scroll.razor .tk-edge{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-width='4'%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Cpath d='M4 4l11.9 11.9M14.5 9.5 20 4M8.1 15.9 12 12'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2'%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Cpath d='M4 4l11.9 11.9M14.5 9.5 20 4M8.1 15.9 12 12'/%3E%3C/g%3E%3C/svg%3E") 12 12,crosshair}
   .stage.mv-texting,.stage.mv-texting *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='4' d='M5 7V4h14v3M12 4v16M9 20h6'/%3E%3Cpath stroke='%23fff' stroke-width='2' d='M5 7V4h14v3M12 4v16M9 20h6'/%3E%3C/svg%3E") 12 12,text}
