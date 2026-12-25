@@ -214,7 +214,7 @@ function tkPaint(el, c, tr) {
   el.className = `tk-clip ${tr.kind}${type}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
   el.title = c.path;
   const pics = !tkSmall(tr) && tr.kind === 'v', first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
-  const sig = [c.path, c.from, c.len, c.speed, c.reverse, first, last, wave, wave ? tkPps + '/' + tkRowH(tr) : 0].join('|');
+  const sig = [c.path, c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src].join('|');
   if (el.dataset.sig !== sig) tkPaintBody(el, c, sig, first, last, wave);
   tkPaintMarks(el, c);
   tkLivePaint(el, c);   // плавность, ключи и полоски анимаций (clipfade.js)
@@ -224,45 +224,77 @@ function tkPaintBody(el, c, sig, first, last, wave) {
   el.dataset.sig = sig;
   const a = c.reverse ? c.from + c.len : c.from, b = c.reverse ? c.from : c.from + Math.max(c.len - .05, 0);
   const tag = (c.speed !== 1 ? `${String(c.speed).replace('.', lang === 'ru' ? ',' : '.')}× ` : '') + (c.reverse ? '⇄ ' : '');
-  el.innerHTML = (wave && c.src ? `<canvas class="tk-wave${c.reverse ? ' flip' : ''}"></canvas>` : '') +
+  el.innerHTML = (wave && c.src ? '<canvas class="tk-wave"></canvas>' : '') +
     (first ? `<img class="tk-pic" src="${tkThumb(c, a)}" alt="" draggable="false" onerror="this.remove()">` : '') +
     `<span class="tk-name">${esc(tag)}${esc(tkClipName(c))}</span>` +
     (last ? `<img class="tk-pic end" src="${tkThumb(c, b)}" alt="" draggable="false" onerror="this.remove()">` : '') +
     '<i class="tk-edge l"></i><i class="tk-edge r"></i><div class="tk-mks"></div>';
-  tkWaveDraw(el, c);
 }
-// Волна: настоящие пики звука (100 значений на секунду, makeWave в media.go), столбик на каждую точку экрана, поэтому чёткая на любом масштабе
-const TK_WAVE_RATE = 100, TK_WAVE_MAX = 4096;
-const tkWaves = new Map();   // путь файла → пики; null, пока они не готовы или звука нет
-function tkWavePeaks(path) {
-  if (tkWaves.has(path)) return tkWaves.get(path);
-  tkWaves.set(path, null);
-  fetch(`/wave?t=${TOKEN}&p=${encodeURIComponent(path)}`).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
+// Волна: настоящие пики звука (makeWave в media.go). Холст — только на видимый кусок клипа с запасом в экран по бокам,
+// столбик на каждую точку экрана, поэтому чёткая на любом масштабе. Когда на обычный пик приходится больше точки с половиной,
+// подгружаются подробные. Высота учитывает громкость клипа (и её ключи) и плавность. Реверс считается прямо здесь, без зеркала.
+const TK_WAVE_RATE = 100, TK_WAVE_FINE = 1000;   // пиков в секунду: waveBin и waveFineBin в media.go
+const tkWaves = new Map();   // частота и путь файла → пики; null, пока они не готовы или звука нет
+function tkWavePeaks(path, rate) {
+  const key = rate + '|' + path;
+  if (tkWaves.has(key)) return tkWaves.get(key);
+  tkWaves.set(key, null);
+  fetch(`/wave?t=${TOKEN}&p=${encodeURIComponent(path)}${rate === TK_WAVE_FINE ? '&fine=1' : ''}`).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
     if (!buf) return;
-    tkWaves.set(path, new Uint8Array(buf));
-    for (const [id, el] of tkEls) { const c = tkById(id); if (c && c.path === path) tkWaveDraw(el, c); }
+    tkWaves.set(key, new Uint8Array(buf));
+    tkWavesView();
   }).catch(() => {});
   return null;
 }
-function tkWaveDraw(el, c) {
-  const cv = el.querySelector('canvas.tk-wave'), peaks = cv && tkWavePeaks(c.path);
-  if (!peaks) return;
-  const dpr = devicePixelRatio || 1, W = Math.min(Math.ceil(Math.max(tkLen(c) * tkPps, 2) * dpr), TK_WAVE_MAX), H = Math.max(Math.round((tkRowH(tkTrackOf(c)) - 4) * dpr), 1);
-  cv.width = W;
+function tkWaveDraw(el, c, tr = tkTrackOf(c)) {
+  const cv = el.querySelector('canvas.tk-wave'), coarse = cv && tkWavePeaks(c.path, TK_WAVE_RATE);
+  if (!coarse) return;
+  const dpr = devicePixelRatio || 1, pps = tkPps;
+  const fine = pps * dpr > TK_WAVE_RATE * 1.5 && tkWavePeaks(c.path, TK_WAVE_FINE);
+  const peaks = fine || coarse, rate = fine ? TK_WAVE_FINE : TK_WAVE_RATE;
+  // всё в точках от левого края клипа: сколько его есть, что видно сейчас и что рисуем
+  const sc = $('tkScroll'), view = sc.clientWidth ? sc.clientWidth - TK_HEAD : innerWidth, left = sc.scrollLeft - c.at * pps;
+  const W = Math.max(tkLen(c) * pps, 2) - 2, want0 = Math.max(left - view, 0), want1 = Math.min(left + 2 * view, W);
+  if (want1 <= want0) { if (cv.width) { cv.width = 0; cv.dataset.sig = ''; } return; }
+  const H = Math.max(Math.round((tkRowH(tr) - 4) * dpr), 1), len = tkLen(c), vol = c.vol ?? 1;
+  const keys = kfOn(c, 'v') ? kfList(c, 'v') : null, fi = tkFdLen(c, 'i'), fo = tkFdLen(c, 'o');
+  const sig = [peaks.length, c.from, c.len, c.speed, c.reverse, pps, H, dpr, vol, fi, fo,
+    keys ? keys.map(k => `${k.t}:${k.v}:${k.e}`) : '', document.documentElement.dataset.theme].join();
+  if (cv.dataset.sig === sig && +cv.dataset.a <= Math.max(left, 0) && +cv.dataset.b >= Math.min(left + view, W)) return;
+  const a = Math.floor(want0 * dpr) / dpr, n = Math.max(Math.ceil((want1 - a) * dpr), 1);
+  cv.width = n;
   cv.height = H;
-  const g = cv.getContext('2d'), a = c.from * TK_WAVE_RATE, step = c.len * TK_WAVE_RATE / W;
+  cv.style.left = a + 'px';
+  cv.style.width = n / dpr + 'px';
+  Object.assign(cv.dataset, {sig, a, b: want1});
+  const g = cv.getContext('2d'), from = c.reverse ? c.from + c.len : c.from, step = (c.reverse ? -c.speed : c.speed) * rate;
   g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--tk-wave');
-  for (let x = 0; x < W; x++) {
-    const i0 = Math.floor(a + x * step), i1 = Math.max(i0 + 1, Math.floor(a + (x + 1) * step));
+  for (let x = 0; x < n; x++) {
+    // +1: холст начинается за рамкой клипа
+    const t0 = (a + 1 + x / dpr) / pps, t1 = t0 + 1 / dpr / pps, t = (t0 + t1) / 2;
+    const s0 = from * rate + t0 * step, s1 = from * rate + t1 * step;
+    const i0 = Math.max(Math.floor(Math.min(s0, s1)), 0), i1 = Math.min(Math.max(i0 + 1, Math.floor(Math.max(s0, s1))), peaks.length);
     let p = 0;
-    for (let i = i0; i < i1 && i < peaks.length; i++) if (peaks[i] > p) p = peaks[i];
-    const h = Math.max(p / 255 * H, 1);
+    for (let i = i0; i < i1; i++) if (peaks[i] > p) p = peaks[i];
+    let gain = keys ? kfAt(keys, t) : vol;
+    if (fi > 0 && t < fi) gain *= t / fi;
+    if (fo > 0 && len - t < fo) gain *= Math.max((len - t) / fo, 0);
+    const h = Math.min(Math.max(p / 255 * gain * H, 1), H);
     g.fillRect(x, (H - h) / 2, 1, h);
   }
 }
+// все видимые волны: после прокрутки, масштаба, смены темы, прихода пиков и правки громкости
+function tkWavesView() {
+  for (const tr of tkTracks) {
+    if (tr.kind !== 'a') continue;
+    for (const c of tr.clips) {
+      const el = tkEls.get(c.id);
+      if (el && !el.classList.contains('tk-lift')) tkWaveDraw(el, c, tr);   // несомый клип нарисуется, когда ляжет
+    }
+  }
+}
 // цвет волны зашит в холст, поэтому при смене темы холсты рисуются заново
-new MutationObserver(() => { for (const [id, el] of tkEls) { const c = tkById(id); if (c) tkWaveDraw(el, c); } })
-  .observe(document.documentElement, {attributeFilter: ['data-theme']});
+new MutationObserver(tkWavesView).observe(document.documentElement, {attributeFilter: ['data-theme']});
 // Какие метки клипа видны и где: кадр из обрезанного куска скрыт, но метка помнится и вернётся вместе с ним.
 function tkClipMarks(c) {
   return (c.marks || []).filter(s => s >= c.from - TK_EPS && s <= c.from + c.len + TK_EPS)
@@ -479,6 +511,7 @@ function tkRuler() {
   for (const m of tkMarkers) html += `<em style="left:${m * tkPps}px" title="${esc(t('tk.marker'))}"></em>`;
   if (tkRulerHtml !== html) { tkRulerHtml = html; $('tkRuler').innerHTML = html; }
   tkBars();
+  tkWavesView();   // прокрутка, масштаб и размер окна меняют видимый кусок волны
 }
 let tkRulerHtml = '';
 // Три полоски посередине области. Считаются в пикселях экрана от целого пикселя: при масштабе Windows 125% и 150% и дробном положении области
@@ -831,7 +864,6 @@ function tkTrimDrag(e, grab, side, alone) {
       el.style.left = c.at * tkPps + 'px';
       el.style.width = tkLen(c) * tkPps + 'px';
       tkPaintMarks(el, c);
-      tkWaveDraw(el, c);
       tkLivePaint(el, c);
     }
     tkSize();

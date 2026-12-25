@@ -20,7 +20,12 @@ func TestWavePeaks(t *testing.T) {
 		t.Errorf("пики: %v", got)
 	}
 	// звук приходит из ffmpeg кусками, отсчёт может разрезаться между чтениями
-	if byOne := wavePeaksFrom(iotest.OneByteReader(bytes.NewReader(pcm))); !bytes.Equal(byOne, got) {
+	if byOne := wavePeaksFrom(iotest.OneByteReader(bytes.NewReader(pcm)), waveBin); !bytes.Equal(byOne, got) {
 		t.Errorf("по байту: %v, целиком: %v", byOne, got)
+	}
+	// подробные пики: значение на 8 отсчётов, шкала та же
+	fine := wavePeaksFrom(bytes.NewReader(pcm), waveFineBin)
+	if len(fine) != 25 || fine[12] != 255 || fine[21] != 127 || fine[0] != 0 {
+		t.Errorf("подробные пики: %v", fine)
 	}
 }

@@ -36,6 +36,7 @@ function tkLivePaint(el, c) {
   tkFadePaint(el, c, tkTrackOf(c));
   if (c.kf || el.querySelector('.tk-kfs')) kfPaintClip(el, c);
   tkAnimPaint(el, c, tkTrackOf(c));
+  tkWaveDraw(el, c);   // высота волны зависит от громкости и плавности
 }
 
 // ---------- тяга кружка ----------
@@ -53,6 +54,7 @@ function tkFadeDown(e, c, side) {
     x += tkSnapBy([x], pts);
     const d = tkRound(Math.min(Math.max(side === 'i' ? x - c.at : tkEnd(c) - x, 0), lim));
     mtPut(c, key, mtRnd(Math.min(d, lim), 2), 0);
+    tkWaveDraw(el, c);
     tkFadePaint(el, c, tkTrackOf(c));
     tkDragTip(el, ev.clientX, `${tkFdName(side)} ${tkTrSecs(c[key] || 0)}`);
     mtLive();

@@ -536,7 +536,7 @@ function mtSoundFill() {
 function mtVal(id, v) { $(id).value = v; $(id + 'R').value = v === '' ? +$(id + 'R').min || 0 : v; }
 function mtBounds(id, a, b) { $(id).min = $(id + 'R').min = a; $(id).max = $(id + 'R').max = b; }
 function mtFadeMax(clips, ...ids) { const m = mtRnd(Math.max(...clips.map(tkLen)), 2); ids.forEach(id => { $(id).max = $(id + 'R').max = m; }); }
-const mtLive = () => { mvShow(); mtFramePanel(); mtSoundPanel(); };
+const mtLive = () => { mvShow(); mtFramePanel(); mtSoundPanel(); tkWavesView(); };   // громкость и плавность видно на волне сразу
 // Ряд панели: ползунок и число двигают одно значение, Alt с мышью влево-вправо тоже (k: сколько единиц на пиксель).
 // set меняет клипы без отмены; всё движение отменяется одним шагом.
 const mtRows = new Map();

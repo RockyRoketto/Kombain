@@ -244,14 +244,16 @@ func makeThumb(ffm, p string, at float64, w int) []byte {
 	return b
 }
 
-// wavePeaks: из звука s16le, 8000 Гц, моно делает по байту на каждые 10 мс: самая громкая точка отрезка, 255 — самая громкая в файле.
+// Отсчётов на значение при 8000 Гц: обычные пики — 100 в секунду, подробные (для крупного масштаба таймлайна) — 1000.
+const waveBin, waveFineBin = 80, 8
+
+// wavePeaks: из звука s16le, 8000 Гц, моно делает по байту на каждые bin отсчётов: самая громкая точка отрезка, 255 — самая громкая в файле.
 func wavePeaks(pcm []byte) []byte {
-	return wavePeaksFrom(bytes.NewReader(pcm))
+	return wavePeaksFrom(bytes.NewReader(pcm), waveBin)
 }
 
 // wavePeaksFrom: то же, но читает звук по ходу, не держа его целиком в памяти (час звука — 57 МБ)
-func wavePeaksFrom(r io.Reader) []byte {
-	const bin = 80 // отсчётов на значение: 8000 / 100
+func wavePeaksFrom(r io.Reader, bin int) []byte {
 	var peaks []int
 	top, cur, k := 1, 0, 0 // cur — пик текущего отрезка, k — отсчётов в нём
 	buf := make([]byte, 64<<10)
@@ -294,12 +296,12 @@ func wavePeaksFrom(r io.Reader) []byte {
 }
 
 // makeWave: пики первой звуковой дорожки файла для волны на таймлайне
-func makeWave(ffm, p string) []byte {
+func makeWave(ffm, p string, bin int) []byte {
 	key, ok := fileKey(p)
 	if !ok {
 		return nil
 	}
-	key += "|wave"
+	key += "|wave" + strconv.Itoa(bin)
 	mcache.mu.Lock()
 	b, hit := mcache.thumb[key]
 	mcache.mu.Unlock()
@@ -317,7 +319,7 @@ func makeWave(ffm, p string) []byte {
 		"-map", "0:a:0", "-ac", "1", "-ar", "8000", "-c:a", "pcm_s16le", "-f", "s16le", "-")
 	hide(cmd)
 	if out, err := cmd.StdoutPipe(); err == nil && cmd.Start() == nil {
-		b = wavePeaksFrom(out)
+		b = wavePeaksFrom(out, bin)
 		cmd.Wait()
 	}
 	if ctx.Err() != nil { // не успели — неполная волна не нужна
@@ -341,7 +343,11 @@ func (s *Server) waveHandler(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	b := makeWave(ffm, p)
+	bin := waveBin
+	if q.Get("fine") == "1" {
+		bin = waveFineBin
+	}
+	b := makeWave(ffm, p, bin)
 	if len(b) == 0 {
 		http.NotFound(w, r)
 		return
