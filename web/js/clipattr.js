@@ -1,7 +1,7 @@
 // ---------- вставка только свойств клипа (Ctrl+Alt+V) и стоп-кадр в месте курсора (Ctrl+Shift+K) ----------
 // Свойства берутся из того же буфера, что и обычная вставка (tkBoard, Ctrl+C). Длина, скорость и переходы не переносятся.
 const CA_GROUPS = {
-  color: {fields: ['cBri', 'cCon', 'cMid', 'cSat', 'cTemp', 'cTint', 'key', 'keySim', 'keyBlend', 'keySpill'], kf: ['gb', 'gc', 'gm', 'gs', 'gt', 'gn']},
+  color: {fields: ['cBri', 'cCon', 'cMid', 'cSat', 'cTemp', 'cTint', 'lut', 'lutA', 'key', 'keySim', 'keyBlend', 'keySpill'], kf: ['gb', 'gc', 'gm', 'gs', 'gt', 'gn']},
   fx: {fields: ['blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'blend'], kf: ['b', 'sa', 'sx', 'sy', 'sb']},
   frame: {fields: ['rot', 'op', 'cl', 'ct', 'cr', 'cb'], kf: ['x', 'y', 'w', 'r', 'o', 'kl', 'kr', 'kt', 'kb']},
   anim: {fields: [], kf: []},   // анимация и ключи: всё, что на картинке меняется со временем

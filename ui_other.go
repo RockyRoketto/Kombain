@@ -44,6 +44,10 @@ func runUI(s *Server) {
 	s.idleExit()
 }
 
+func pickLut() (string, error) {
+	return "", errT("dlg.onlyWindows")
+}
+
 func pickSubs() (string, error) {
 	return "", errT("dlg.onlyWindows")
 }

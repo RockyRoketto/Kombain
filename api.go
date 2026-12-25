@@ -1040,5 +1040,6 @@ func (s *Server) routes() *http.ServeMux {
 	s.genRoutes(mux)
 	s.aiRoutes(mux)
 	s.sepRoutes(mux)
+	s.lutRoutes(mux)
 	return mux
 }

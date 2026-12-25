@@ -1,15 +1,32 @@
 // Удаление фона и цветокоррекция в просмотре. Поверх слоя кладётся canvas с WebGL, сам слой становится невидимым, но продолжает играть.
-// Формулы те же, что у ffmpeg (tlKeyChain и tlGradeChain в timeline.go): просмотр и результат совпадают.
+// Формулы те же, что у ffmpeg (tlKeyChain и tlGradeChain в timeline.go, LUT — lut3d с таблицей из lutBake в lut.go): просмотр и результат совпадают.
 const chromaLayers = new Map();   // элемент-источник → {cv, gl, u}
-const CHROMA_FRAG = `precision mediump float;
-varying vec2 v;
+const CHROMA_FRAG = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+in vec2 v;
+out vec4 frag;
 uniform sampler2D tex;
 uniform vec3 key;
 uniform float sim, soft, spill, mode, keyed;
 uniform vec3 gain;
 uniform float mid, con, bri, sat;
+uniform sampler3D lut;
+uniform float lutN, lutA;
+// между точками таблицы по тетраэдрам, как lut3d: от ближнего угла к дальнему, сначала по оси с большей дробной частью
+vec3 lutAt(vec3 c) {
+  vec3 p = c * (lutN - 1.0);
+  ivec3 a = ivec3(min(floor(p), lutN - 2.0));
+  vec3 d = p - vec3(a);
+  ivec3 x = ivec3(1, 0, 0), y = ivec3(0, 1, 0), z = ivec3(0, 0, 1), i, j;
+  if (d.r >= d.g) { if (d.g >= d.b) { i = x; j = y; } else if (d.r >= d.b) { i = x; j = z; } else { i = z; j = x; } }
+  else { if (d.r >= d.b) { i = y; j = x; } else if (d.g >= d.b) { i = y; j = z; } else { i = z; j = y; } }
+  float hi = max(d.r, max(d.g, d.b)), lo = min(d.r, min(d.g, d.b)), me = d.r + d.g + d.b - hi - lo;
+  return (1.0 - hi) * texelFetch(lut, a, 0).rgb + (hi - me) * texelFetch(lut, a + i, 0).rgb
+    + (me - lo) * texelFetch(lut, a + i + j, 0).rgb + lo * texelFetch(lut, a + 1, 0).rgb;
+}
 void main() {
-  vec4 s = texture2D(tex, v);
+  vec4 s = texture(tex, v);
   vec3 c = s.rgb;
   float a = 1.0;
   if (keyed > 0.5) {
@@ -22,15 +39,19 @@ void main() {
   c = clamp((c - 0.5) * con + 0.5 + bri, 0.0, 1.0);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = clamp(l + (c - l) * sat, 0.0, 1.0);
-  gl_FragColor = vec4(c, a * s.a);
+  if (lutA > 0.0) c = clamp(mix(c, lutAt(c), lutA), 0.0, 1.0);
+  frag = vec4(c, a * s.a);
 }`;
-const CHROMA_VERT = 'attribute vec2 p; varying vec2 v; void main() { v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
+const CHROMA_VERT = `#version 300 es
+in vec2 p;
+out vec2 v;
+void main() { v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
 function chromaLayer(src) {
   let l = chromaLayers.get(src);
   if (l) return l;
   const cv = document.createElement('canvas');
   cv.className = 'mv-layer';
-  const gl = cv.getContext('webgl', {premultipliedAlpha: false, antialias: false});
+  const gl = cv.getContext('webgl2', {premultipliedAlpha: false, antialias: false});
   if (!gl) return null;
   const prog = gl.createProgram();
   [[gl.VERTEX_SHADER, CHROMA_VERT], [gl.FRAGMENT_SHADER, CHROMA_FRAG]].forEach(([kind, text]) => {
@@ -52,18 +73,56 @@ function chromaLayer(src) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const u = {};
-  ['key', 'sim', 'soft', 'spill', 'mode', 'keyed', 'gain', 'mid', 'con', 'bri', 'sat'].forEach(n => { u[n] = gl.getUniformLocation(prog, n); });
-  l = {cv, gl, u};
+  ['key', 'sim', 'soft', 'spill', 'mode', 'keyed', 'gain', 'mid', 'con', 'bri', 'sat', 'lut', 'lutN', 'lutA'].forEach(n => { u[n] = gl.getUniformLocation(prog, n); });
+  gl.uniform1i(u.lut, 1);   // таблица на своём месте: две текстуры разного вида на одном нельзя
+  l = {cv, gl, u, lut: null};
   chromaLayers.set(src, l);
   mvCv.appendChild(cv);
   // на паузе кадр меняется только после перемотки или загрузки
   ['seeked', 'loadeddata', 'load'].forEach(n => src.addEventListener(n, () => mvLook()));
   return l;
 }
+
+// ---------- LUT: таблицы цвета из файлов .cube ----------
+// Файл читает программа (lut.go), сюда приходят готовые числа. Пока таблица едет или файла нет, клип виден без LUT.
+const lutTables = new Map();   // путь → {n, data, error}
+const lutOn = c => !!c.lut && (c.lutA ?? 1) > 0;
+function lutTable(path) {
+  let e = lutTables.get(path);
+  if (e) return e;
+  e = {n: 0, data: null, error: ''};
+  lutTables.set(path, e);
+  e.ready = api('lut', {path}).then(r => {
+    if (r.data) {
+      e.n = r.n;
+      e.data = new Float32Array(Uint8Array.from(atob(r.data), x => x.charCodeAt(0)).buffer);
+    } else e.error = r.error || t('net.err');
+    mvLook();
+    mtFramePanel();
+  });
+  return e;
+}
+// таблица в видеокарту; у каждого слоя свой WebGL, поэтому и текстура своя
+function lutBind(l, tab) {
+  if (l.lut === tab) return;
+  const {gl, u} = l;
+  gl.activeTexture(gl.TEXTURE1);
+  if (!l.lutTex) {
+    l.lutTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, l.lutTex);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.NEAREST);
+  }
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);   // с переворотом трёхмерную текстуру не загрузить
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB32F, tab.n, tab.n, tab.n, 0, gl.RGB, gl.FLOAT, tab.data);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1f(u.lutN, tab.n);
+  l.lut = tab;
+}
 const chromaRGB = hex => [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255);
 // Какой канал освобождать от отсвета: 1 зелёный, 2 синий, 0 никакой. Как в tlKeyChain
 const chromaMode = ([r, g, b]) => g >= r && g >= b ? 1 : b >= r ? 2 : 0;
-const chromaGraded = c => !!(c.cBri || c.cCon || c.cMid || c.cSat || c.cTemp || c.cTint);
+const chromaGraded = c => !!(c.cBri || c.cCon || c.cMid || c.cSat || c.cTemp || c.cTint || lutOn(c));
 function chromaShow(src, c, used) {
   if ((!c.key && !chromaGraded(c)) || mv.file) return;
   const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight, l = w && h ? chromaLayer(src) : null;
@@ -84,6 +143,9 @@ function chromaShow(src, c, used) {
   gl.uniform1f(u.soft, c.keyBlend || 0);
   gl.uniform1f(u.spill, c.keySpill || 0);
   gl.uniform1f(u.mode, chromaMode(rgb));
+  const tab = lutOn(c) ? lutTable(c.lut) : null;
+  if (tab && tab.data) lutBind(l, tab);
+  gl.uniform1f(u.lutA, tab && tab.data ? c.lutA ?? 1 : 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   mvPlace(cv, c);
   cv.style.zIndex = src.style.zIndex;

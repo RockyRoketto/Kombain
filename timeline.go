@@ -74,7 +74,10 @@ type Clip struct {
 	ColSat  float64 `json:"cSat,omitempty"`  // насыщенность
 	ColTemp float64 `json:"cTemp,omitempty"` // температура: больше нуля теплее
 	ColTint float64 `json:"cTint,omitempty"` // оттенок: больше нуля в пурпурный, меньше в зелёный
-	Blend   string  `json:"blend,omitempty"` // режим наложения, см. tlBlends; пусто: обычный
+	// LUT после цветокоррекции (lut.go): файл .cube и сила 0…1, без значения 1. Указатель, потому что 0 это выключенный LUT
+	Lut   string   `json:"lut,omitempty"`
+	LutA  *float64 `json:"lutA,omitempty"`
+	Blend string   `json:"blend,omitempty"` // режим наложения, см. tlBlends; пусто: обычный
 	// Размытие и тень. Длины в долях высоты кадра: σ гауссианы и смещение. Просмотр: mvFx в web/js/viewport.js
 	Blur    float64 `json:"blur,omitempty"`
 	ShadowA float64 `json:"shA,omitempty"` // непрозрачность тени, 0 — тени нет
@@ -196,6 +199,10 @@ func (p *Project) fit() {
 			for _, v := range []*float64{&c.ColBri, &c.ColCon, &c.ColMid, &c.ColSat, &c.ColTemp, &c.ColTint} {
 				*v = min(max(*v, -1), 1)
 			}
+			if c.LutA != nil {
+				a := min(max(*c.LutA, 0), 1)
+				c.LutA = &a
+			}
 			if c.Keys != nil {
 				c.Keys.fit()
 				if !c.Keys.any() {
@@ -251,7 +258,15 @@ type tlClip struct {
 	tin, tout  tlEdge       // переходы на краях, см. tlTransitions
 	pad        int          // сколько кадров стоп-кадра в начале: на стык не хватило файла
 	noise      noiseProfile // шум файла, если у клипа включено «Убрать шум»
+	lut        string       // временный .cube для ffmpeg с учтённой силой (tlLuts)
 }
+
+// deepColor: цвет клипа считается в 16 битах. Удаление фона считается в 8, больше тут не сохранить.
+func (c tlClip) deepColor() bool { return c.si.deep && c.KeyColor == "" }
+
+// gradeDeep: коррекция считается в 16 битах. С LUT и для 8-битных файлов: крутая таблица усилила бы ошибку округления
+// при переводе в RGB, и ролик вышел бы темнее просмотра. С ключами цвета нет: таблицы 16 бит слишком долго пересчитывать на ходу.
+func (c tlClip) gradeDeep() bool { return c.deepColor() || (c.hasLut() && !c.Keys.gradeKeyed()) }
 
 func (c tlClip) frames() int { return c.end - c.start }
 
@@ -533,6 +548,9 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 	}
 	var graph []string
 	if wantV {
+		if err := tlLuts(tracks); err != nil {
+			return srcInfo{}, err
+		}
 		graph = append(graph, tlVideoGraph(tracks, w, h, fps, total, alpha, deep, keep)...)
 	}
 	if wantA {
@@ -799,15 +817,15 @@ func tlBlendGraph(under, top, base, out string, l int, pix, rgb, mode string) []
 func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) string {
 	var chain []string
 	keyed, graded := c.KeyColor != "", c.graded()
-	deep := c.si.deep && !keyed // удаление фона считается в 8 битах, больше тут не сохранить
-	if c.si.matrix != "" {      // до всех переводов в RGB
+	deep := c.deepColor()
+	if c.si.matrix != "" { // до всех переводов в RGB
 		chain = append(chain, "setparams=colorspace="+c.si.matrix)
 	}
 	if keyed {
 		chain = append(chain, tlKeyChain(c.Clip)...)
 	}
 	if graded { // после удаления фона: ключ смотрит на цвета файла, как в просмотре
-		chain = append(chain, tlGradeChain(c, fps, deep)...)
+		chain = append(chain, tlGradeChain(c, fps, c.gradeDeep())...)
 	}
 	// ключи кадрирования тоже требуют слоя с прозрачностью: полосы встают с точностью до точки, без огрубления цвета 4:2:0
 	fx := c.Blur > 0 || c.ShadowA > 0 || c.Keys.fxKeyed() || c.Keys.cropKeyed()
@@ -1086,11 +1104,11 @@ func tlKeyChain(c Clip) []string {
 }
 
 func (c Clip) graded() bool {
-	return c.ColBri != 0 || c.ColCon != 0 || c.ColMid != 0 || c.ColSat != 0 || c.ColTemp != 0 || c.ColTint != 0 || c.Keys.gradeKeyed()
+	return c.ColBri != 0 || c.ColCon != 0 || c.ColMid != 0 || c.ColSat != 0 || c.ColTemp != 0 || c.ColTint != 0 || c.Keys.gradeKeyed() || c.hasLut()
 }
 
 // tlGradeChain: цветокоррекция в RGB, те же формулы и тот же порядок в просмотре (CHROMA_FRAG в web/js/chroma.js):
-// баланс белого, средние тона, контраст, яркость, насыщенность. Прозрачность не трогается.
+// баланс белого, средние тона, контраст, яркость, насыщенность, в конце LUT (tlLuts). Прозрачность не трогается.
 // С ключами (Keys.GB…GN) значения меняются по времени: lutrgb и colorchannelmixer принимают новые выражения и числа на ходу,
 // sendcmd шлёт их с шагом по времени файла (tlGradeCmds). Цвет считается до скорости и реверса, где время кадра — время файла.
 func tlGradeChain(c tlClip, fps float64, deep bool) []string {
@@ -1182,6 +1200,9 @@ func tlGradeChain(c tlClip, fps float64, deep bool) []string {
 			name = fmt.Sprintf("colorchannelmixer@g%d", c.input)
 		}
 		chain = append(chain, fmt.Sprintf("%s=rr=%s:rg=%s:rb=%s:gr=%s:gg=%s:gb=%s:br=%s:bg=%s:bb=%s", name, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]))
+	}
+	if c.lut != "" {
+		chain = append(chain, "lut3d=file="+subsFilterPath(c.lut)+":interp=tetrahedral")
 	}
 	return chain
 }

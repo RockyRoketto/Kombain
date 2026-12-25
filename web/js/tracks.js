@@ -133,6 +133,7 @@ function tkLoad(o, path) {
   if (!o || !Array.isArray(o.tracks)) return false;
   const num = (x, d) => Number.isFinite(x) && x >= 0 ? x : d;
   tkNext = 1;
+  lutTables.clear();   // файлы .cube могли поправить или вернуть на место
   // номера связей из файла заменяются своими: они не должны совпасть с теми, что позже выдаст tkNext
   const links = new Map(), linkOf = x => { if (!links.has(x)) links.set(x, tkNext++); return links.get(x); };
   const times = list => (Array.isArray(list) ? list : []).filter(x => Number.isFinite(x) && x >= 0).sort((a, b) => a - b);
@@ -160,6 +161,7 @@ function tkLoad(o, path) {
       ...more(c, 'blur'),
       ...((c.shA > 0 && c.shA <= 1) || (c.kf && Array.isArray(c.kf.sa) && c.kf.sa.length) ? {...(c.shA > 0 && c.shA <= 1 ? {shA: c.shA} : {}), ...more(c, 'shB'), shC: /^#[0-9a-f]{6}$/i.test(c.shC) ? c.shC : '#000000', ...(Number.isFinite(c.shX) && c.shX ? {shX: c.shX} : {}), ...(Number.isFinite(c.shY) && c.shY ? {shY: c.shY} : {})} : {}),
       ...grade(c, 'cBri'), ...grade(c, 'cCon'), ...grade(c, 'cMid'), ...grade(c, 'cSat'), ...grade(c, 'cTemp'), ...grade(c, 'cTint'),
+      ...(typeof c.lut === 'string' && /\.cube$/i.test(c.lut) ? {lut: c.lut, ...(c.lutA >= 0 && c.lutA < 1 ? {lutA: c.lutA} : {})} : {}),
       ...(c.part === 'v' || c.part === 'a' ? {part: c.part} : {}),
       ...(TK_LABELS.includes(c.label) ? {label: c.label} : {}),
       ...(c.link ? {link: linkOf(c.link)} : {}),

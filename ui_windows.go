@@ -800,6 +800,15 @@ func pickSound() (string, error) {
 	return p[0], nil
 }
 
+// pickLut: таблица цвета .cube для клипа монтажа
+func pickLut() (string, error) {
+	p, err := dialogOnUI(false, false, tr("dlg.pickLut"), tr("dlg.lutFiles"), "*"+lutExt)
+	if err != nil || len(p) == 0 {
+		return "", err
+	}
+	return p[0], nil
+}
+
 func pickSubs() (string, error) {
 	p, err := dialogOnUI(false, false, tr("dlg.pickSubs"), tr("dlg.subsFiles"), "*.srt")
 	if err != nil || len(p) == 0 {

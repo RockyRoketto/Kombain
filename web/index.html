@@ -455,6 +455,12 @@ __CSS__
           <div class="mt-row" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.colTemp"></span><input type="range" class="vol" id="mtColTempR" data-fill="mid" data-origin="0" min="-100" max="100" step="1" data-i18n-aria="mt.colTemp"><input type="number" id="mtColTemp" min="-100" max="100" step="1" data-i18n-aria="mt.colTemp"></div>
           <div class="mt-row" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.colTint"></span><input type="range" class="vol" id="mtColTintR" data-fill="mid" data-origin="0" min="-100" max="100" step="1" data-i18n-aria="mt.colTint"><input type="number" id="mtColTint" min="-100" max="100" step="1" data-i18n-aria="mt.colTint"></div>
         </details>
+        <details class="mt-sec" data-sec="lut" open>
+          <summary><span data-i18n="mt.secLut"></span><em id="mtSumLut"></em><button type="button" class="mt-reset hide" data-reset="lut" data-i18n-title="mt.resetSec" data-i18n-aria="mt.resetSec">↺</button></summary>
+          <div class="mt-btns"><button type="button" class="btn sm" id="mtLutPick" data-i18n-title="mt.lutTip"></button></div>
+          <div class="mt-lut-err hide" id="mtLutErr"></div>
+          <div class="mt-row" id="mtLutRow" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.lutA"></span><input type="range" class="vol" id="mtLutAR" data-fill="left" min="0" max="100" step="1" data-i18n-aria="mt.lutA"><input type="number" id="mtLutA" min="0" max="100" step="1" data-i18n-aria="mt.lutA"></div>
+        </details>
         </div>
         <div class="mt-pane" data-tab="fx">
         <details class="mt-sec mt-tg mt-off" data-sec="key">

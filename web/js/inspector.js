@@ -81,6 +81,7 @@ function mtResetList() {
     },
     light: grade(['cBri', 'cCon', 'cMid'], ['gb', 'gc', 'gm']),
     tone: grade(['cSat', 'cTemp', 'cTint'], ['gs', 'gt', 'gn']),
+    lut: {changed: () => frame().some(c => c.lut), run: () => frame().forEach(c => { delete c.lut; delete c.lutA; })},
     key: {
       changed: () => frame().some(c => c.key && off(c, KEY_DEF)),
       run: () => frame().forEach(c => { if (c.key) Object.assign(c, KEY_DEF); }),

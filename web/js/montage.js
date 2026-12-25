@@ -505,6 +505,7 @@ function mtFrameFill() {
   const graded = (fields, props) => clips.some(c => fields.some(f => c[f]) || props.some(p => kfOn(c, p))) ? '●' : '';
   mtSum('mtSumColor', graded(['cBri', 'cCon', 'cMid'], ['gb', 'gc', 'gm']));
   mtSum('mtSumTone', graded(['cSat', 'cTemp', 'cTint'], ['gs', 'gt', 'gn']));
+  mtLutFill(clips);
   const blends = new Set(clips.map(c => c.blend || '')), sel = $('mtBlend');
   if (blends.size === 1) sel.value = clips[0].blend || ''; else sel.selectedIndex = -1;   // у выбранных клипов режимы разные
   const alpha = one && one.op !== undefined ? mtRnd(one.op * 100, 0) + '%' : '';
@@ -679,6 +680,29 @@ mtColor('mtKeyColor', v => mtFrameClips().forEach(c => { if (c.key) c.key = v; }
 $('mtKeyPick').addEventListener('click', () => { chromaPickToggle(); mtFramePanel(); });
 // цветокоррекция: в панели от -100 до 100, в клипе доли
 MT_COLOR.forEach(([id, key]) => mtRow(id, .5, v => mtFrameClips().forEach(c => mtPut(c, key, mtRnd(Math.min(Math.max(v, -100), 100) / 100, 3), 0))));
+// LUT: файл .cube на выбранные клипы, сила в панели в процентах, в клипе доля (1 не пишется)
+const lutName = path => path.split(/[\\/]/).pop();
+function mtLutFill(clips) {
+  const path = mtSame(clips, c => c.lut || ''), some = clips.some(c => c.lut), mixed = some && !path;
+  $('mtLutPick').textContent = path ? lutName(path) : mixed ? t('mt.lutMixed') : t('mt.lutPick');
+  $('mtLutRow').classList.toggle('hide', !some);
+  if (some) mtVal('mtLutA', mtSame(clips.filter(c => c.lut), c => mtRnd((c.lutA ?? 1) * 100, 0)));
+  const err = [...new Set(clips.filter(c => c.lut).map(c => lutTable(c.lut).error).filter(Boolean))].join(' ');
+  $('mtLutErr').textContent = err;
+  $('mtLutErr').classList.toggle('hide', !err);
+  mtSum('mtSumLut', some ? '●' : '');
+}
+$('mtLutPick').onclick = () => dialog(async () => {
+  const ids = mtFrameClips().map(c => c.id), r = await api('pick-lut');
+  if (r.error) { say('warn', t('mt.secLut'), r.error); return; }
+  if (!r.path) return;
+  lutTables.delete(r.path);   // файл могли поправить: читается заново
+  const e = lutTable(r.path);
+  await e.ready;
+  if (e.error) { say('warn', t('mt.secLut'), e.error); return; }
+  tkDo(() => ids.map(tkById).filter(Boolean).forEach(c => { c.lut = r.path; }));
+});
+mtRow('mtLutA', .5, v => mtFrameClips().forEach(c => { if (c.lut) mtPut(c, 'lutA', mtRnd(Math.min(Math.max(v, 0), 100) / 100, 3), 1); }));
 $('mtBlend').addEventListener('change', e => { const v = e.target.value; tkDo(() => mtFrameClips().forEach(c => mtPut(c, 'blend', v, ''))); });
 // размытие и тень: в панели проценты высоты кадра, в клипе доли; предел как tlMaxBlur в timeline.go
 const mtFxRow = (id, key, lo, hi, on) => mtRow(id, .05, v => mtFrameClips().forEach(c => { if (!on || c.shA || kfOn(c, 'sa')) mtPut(c, key, mtRnd(Math.min(Math.max(v, lo), hi) / 100, 4), 0); }));
@@ -964,7 +988,7 @@ $('mtSaveProject').onclick = () => dialog(() => mtProjectSave(false));
 
 // ---------- в конвертер ----------
 const mtClipOut = (c, at) => ({path: c.path, at, from: c.from, len: c.len, speed: c.speed, reverse: c.reverse, ...(c.part ? {part: c.part} : {}), ...(c.w > 0 ? {x: c.x || 0, y: c.y || 0, w: c.w, h: c.h} : {}),
-  ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'dn', 'lvl', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'seq', 'seqN', 'seqFps', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
+  ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'dn', 'lvl', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'lut', 'lutA', 'seq', 'seqN', 'seqFps', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
 // область вывода: от метки до метки, без меток весь монтаж
 const mtRange = () => { const end = tkLive().reduce((a, c) => Math.max(a, tkEnd(c)), 0), a = tkIn !== null ? Math.min(tkIn, end) : 0; return [a, tkOut !== null ? Math.min(tkOut, end) : end]; };
 const mtInRange = c => { const [a, b] = mtRange(); return c.at < b - 1e-4 && tkEnd(c) > a + 1e-4; };
