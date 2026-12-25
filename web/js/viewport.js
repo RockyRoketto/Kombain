@@ -32,7 +32,7 @@ function mvFadeAt(c, x) {
   if (b > 0) k *= Math.min(Math.max((len - d) / b, 0), 1);
   return k;
 }
-// Весь звук просмотра: <video> → усилитель клипа → шина → общий ползунок → колонки. С шины снимает уровень индикатор.
+// Весь звук просмотра: <video> → («Выровнять громкость», sfNodes) → усилитель клипа → шина → общий ползунок → колонки. С шины снимает уровень индикатор.
 // Браузер запускает контекст только после действия пользователя, поэтому resume зовём при каждом запуске просмотра.
 function mvAudio() {
   if (!mv.audio) {
@@ -54,13 +54,16 @@ function mvGain(e) {
   if (!e.gain) {
     mvAudio();
     e.gain = mv.audio.createGain();
-    mv.audio.createMediaElementSource(e.el).connect(e.gain);
+    e.src = mv.audio.createMediaElementSource(e.el);
+    e.src.connect(e.gain);
     e.gain.connect(mv.bus);
   }
   return e.gain;
 }
 function mvLevel(e, c) {
-  const g = mvGain(e).gain, v = c ? (c.vol === undefined ? 1 : c.vol) * mvFadeAt(c, tkAt) * mvTrGain(c, tkAt) : 1;
+  mvGain(e);
+  sfNodes(e, c);
+  const g = mvGain(e).gain, v = c ? (c.vol === undefined ? 1 : c.vol) * mvFadeAt(c, tkAt) * mvTrGain(c, tkAt) * (c.lvl < 0 ? sfGain(c) : 1) : 1;
   if (v === e.vol) return;
   e.vol = v;
   g.setTargetAtTime(v, mv.audio.currentTime, .012);   // ступеньки громкости от кадра к кадру слышны как треск
@@ -246,6 +249,8 @@ const mvTime = (c, x) => c.reverse ? (x - c.at) * c.speed : mvSrc(c, x);
 const mvUnder = (c, x) => x >= c.at - 1e-4 && x < tkEnd(c) - 1e-4;
 const mvRev = c => c.reverse ? {from: +c.from.toFixed(3), len: +c.len.toFixed(3)} : null;
 const mvKey = c => {
+  const fix = sfKey(c);
+  if (fix) return fix;
   if (c.reverse) return `${mtKey(c.path)}|${c.from.toFixed(3)}|${c.len.toFixed(3)}`;
   const low = mvLowOf(c);
   return low ? mvLowId(c.path, low) : mtKey(c.path);
@@ -300,6 +305,7 @@ function mvLowPrep() {
 function mvLowReset() {
   for (const j of mvLow.busy.values()) clearTimeout(j.timer);
   mvLow.busy.clear(); mvLow.ready.clear(); mvLow.bad.clear();
+  sfReset();
 }
 function mvQualBtn() {
   const b = $('mvQualBtn'), jobs = [...mvLow.busy.values()];
@@ -411,6 +417,7 @@ function mvCanvasApply(next) {
 // ---------- проверка файлов: что окно играет само, а для чего нужна копия. Идёт заранее, чтобы копия была готова к своему месту ----------
 function mvPrep() {
   mvLowPrep();
+  sfPrep();
   const want = new Map();
   for (const tr of tkTracks) for (const c of tr.clips) {
     const it = mtFile(c.path);
@@ -425,9 +432,9 @@ function mvPrep() {
     mv.state.set(key, st);
     el.preload = 'metadata'; el.muted = true;
     const done = () => { const stop = mv.probes.get(key); mv.probes.delete(key); if (stop) stop(); mvShow(); };
-    const low = mvLowOf(c);
+    const from = sfSource(c);
     mv.probes.set(key, attachMedia(el, c.path, mtFile(c.path).kind !== 'a', {
-      rev: mvRev(c), proxy: !!low, scale: low,
+      ...from, proxy: !!(from.proxy || from.scale),
       ready(proxy) { st.ok = true; st.proxy = !!proxy; done(); mtCopies(); },
       wait(pct) { st.proxy = true; st.pct = pct; mvNotes(); },
       fail(text) { st.fail = text || t('pv.cantPlay'); done(); },
@@ -469,7 +476,7 @@ function mvBind(c) {
     const st = mv.state.get(key), me = e, it = mtFile(c.path);
     e.key = key;
     e.stop = attachMedia(e.el, c.path, !it || it.kind !== 'a', {
-      proxy: st.proxy, rev: mvRev(c), scale: mvLowOf(c),
+      ...sfSource(c), proxy: st.proxy,
       ready() { if (me.key === key) { me.ready = true; mvShow(); } },
       wait() {},
       fail() {},

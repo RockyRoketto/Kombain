@@ -153,6 +153,7 @@ function tkLoad(o, path) {
       ...(c.op >= 0 && c.op < 1 ? {op: c.op} : {}),
       ...share(c, 'cl'), ...share(c, 'ct'), ...share(c, 'cr'), ...share(c, 'cb'),
       ...(c.vol >= 0 && c.vol <= 2 && c.vol !== 1 ? {vol: c.vol} : {}),
+      ...([1, 2, 3].includes(c.dn) ? {dn: c.dn} : {}), ...(Number.isFinite(c.lvl) ? {lvl: Math.min(Math.max(c.lvl, -30), 30)} : {}),
       ...more(c, 'fadeIn'), ...more(c, 'fadeOut'), ...trans(c, 'trIn'), ...trans(c, 'trOut'),
       ...(/^#[0-9a-f]{6}$/i.test(c.key) ? {key: c.key, ...more(c, 'keySim'), ...more(c, 'keyBlend'), ...more(c, 'keySpill')} : {}),
       ...(['screen', 'plus-lighter', 'lighten', 'multiply', 'darken', 'overlay', 'hard-light', 'difference'].includes(c.blend) ? {blend: c.blend} : {}),
@@ -239,12 +240,12 @@ function tkPaintBody(el, c, sig, first, last, wave) {
 // столбик на каждую точку экрана, поэтому чёткая на любом масштабе. Когда на обычный пик приходится больше точки с половиной,
 // подгружаются подробные. Высота учитывает громкость клипа (и её ключи) и плавность. Реверс считается прямо здесь, без зеркала.
 const TK_WAVE_RATE = 100, TK_WAVE_FINE = 1000;   // пиков в секунду: waveBin и waveFineBin в media.go
-const tkWaves = new Map();   // частота и путь файла → пики; null, пока они не готовы или звука нет
-function tkWavePeaks(path, rate) {
-  const key = rate + '|' + path;
+const tkWaves = new Map();   // частота, ступень «Убрать шум» и путь файла → пики; null, пока они не готовы или звука нет
+function tkWavePeaks(path, rate, dn) {
+  const key = `${rate}|${dn}|${path}`;
   if (tkWaves.has(key)) return tkWaves.get(key);
   tkWaves.set(key, null);
-  fetch(`/wave?t=${TOKEN}&p=${encodeURIComponent(path)}${rate === TK_WAVE_FINE ? '&fine=1' : ''}`).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
+  fetch(`/wave?t=${TOKEN}&p=${encodeURIComponent(path)}${rate === TK_WAVE_FINE ? '&fine=1' : ''}${dn ? `&dn=${dn}` : ''}`).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
     if (!buf) return;
     tkWaves.set(key, new Uint8Array(buf));
     tkWavesView();
@@ -252,18 +253,19 @@ function tkWavePeaks(path, rate) {
   return null;
 }
 function tkWaveDraw(el, c, tr = tkTrackOf(c)) {
-  const cv = el.querySelector('canvas.tk-wave'), coarse = cv && tkWavePeaks(c.path, TK_WAVE_RATE);
+  const cv = el.querySelector('canvas.tk-wave'), clean = sfWave(c), dn = clean && cv && tkWavePeaks(c.path, TK_WAVE_RATE, clean) ? clean : 0;   // пока пиков чистого звука нет, рисуется исходный
+  const coarse = cv && tkWavePeaks(c.path, TK_WAVE_RATE, dn);
   if (!coarse) return;
   const dpr = devicePixelRatio || 1, pps = tkPps;
-  const fine = pps * dpr > TK_WAVE_RATE * 1.5 && tkWavePeaks(c.path, TK_WAVE_FINE);
+  const fine = pps * dpr > TK_WAVE_RATE * 1.5 && tkWavePeaks(c.path, TK_WAVE_FINE, dn);
   const peaks = fine || coarse, rate = fine ? TK_WAVE_FINE : TK_WAVE_RATE;
   // всё в точках от левого края клипа: сколько его есть, что видно сейчас и что рисуем
   const sc = $('tkScroll'), view = sc.clientWidth ? sc.clientWidth - TK_HEAD : innerWidth, left = sc.scrollLeft - c.at * pps;
   const W = Math.max(tkLen(c) * pps, 2) - 2, want0 = Math.max(left - view, 0), want1 = Math.min(left + 2 * view, W);
   if (want1 <= want0) { if (cv.width) { cv.width = 0; cv.dataset.sig = ''; } return; }
-  const H = Math.max(Math.round((tkRowH(tr) - 4) * dpr), 1), len = tkLen(c), vol = c.vol ?? 1;
+  const H = Math.max(Math.round((tkRowH(tr) - 4) * dpr), 1), len = tkLen(c), lvl = sfGain(c), vol = (c.vol ?? 1) * lvl;
   const keys = kfOn(c, 'v') ? kfList(c, 'v') : null, fi = tkFdLen(c, 'i'), fo = tkFdLen(c, 'o');
-  const sig = [peaks.length, c.from, c.len, c.speed, c.reverse, pps, H, dpr, vol, fi, fo,
+  const sig = [peaks.length, dn, c.from, c.len, c.speed, c.reverse, pps, H, dpr, vol, lvl, fi, fo,
     keys ? keys.map(k => `${k.t}:${k.v}:${k.e}`) : '', c.label, document.documentElement.dataset.theme].join();
   if (cv.dataset.sig === sig && +cv.dataset.a <= Math.max(left, 0) && +cv.dataset.b >= Math.min(left + view, W)) return;
   const a = Math.floor(want0 * dpr) / dpr, n = Math.max(Math.ceil((want1 - a) * dpr), 1);
@@ -281,7 +283,7 @@ function tkWaveDraw(el, c, tr = tkTrackOf(c)) {
     const i0 = Math.max(Math.floor(Math.min(s0, s1)), 0), i1 = Math.min(Math.max(i0 + 1, Math.floor(Math.max(s0, s1))), peaks.length);
     let p = 0;
     for (let i = i0; i < i1; i++) if (peaks[i] > p) p = peaks[i];
-    let gain = keys ? kfAt(keys, t) : vol;
+    let gain = keys ? kfAt(keys, t) * lvl : vol;
     if (fi > 0 && t < fi) gain *= t / fi;
     if (fo > 0 && len - t < fo) gain *= Math.max((len - t) / fo, 0);
     const h = Math.min(Math.max(p / 255 * gain * H, 1), H);

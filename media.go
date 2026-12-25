@@ -347,6 +347,14 @@ func (s *Server) waveHandler(w http.ResponseWriter, r *http.Request) {
 	if q.Get("fine") == "1" {
 		bin = waveFineBin
 	}
+	if dn, _ := strconv.Atoi(q.Get("dn")); noiseLevel(dn) > 0 { // волна очищенного звука: по его копии (soundfix.go)
+		out, ok := proxyPiecePath(p, proxyPiece{Dn: dn, Snd: true})
+		if !ok || !fileExists(out) {
+			http.NotFound(w, r)
+			return
+		}
+		p = out
+	}
 	b := makeWave(ffm, p, bin)
 	if len(b) == 0 {
 		http.NotFound(w, r)
@@ -377,6 +385,8 @@ func (s *Server) mediaHandler(w http.ResponseWriter, r *http.Request) {
 			piece.Len, _ = strconv.ParseFloat(q.Get("len"), 64)
 		}
 		piece.Scale, _ = strconv.Atoi(q.Get("scale"))
+		piece.Dn, _ = strconv.Atoi(q.Get("dn"))
+		piece.Snd = q.Get("snd") == "1"
 		out, ok := proxyPiecePath(p, piece)
 		if !ok {
 			http.NotFound(w, r)

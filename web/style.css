@@ -465,6 +465,7 @@
   .mt-anim-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:6px}
   .mt-anim-t{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:5px 2px 3px;background:var(--s2);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:10.5px;color:var(--tx2);cursor:pointer}
   #mtLiveTiles{grid-template-columns:repeat(auto-fill,minmax(50px,1fr))}
+  #mtDnTiles{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}   /* в узком инспекторе по две в ряд */
   .mt-anim-t span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt-anim-t svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .mt-anim-t:hover{color:var(--tx);border-color:var(--line2)}

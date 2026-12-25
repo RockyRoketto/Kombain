@@ -1,17 +1,18 @@
 // ---------- общее для окна просмотра и окна обрезки ----------
-const mediaUrl = (p, proxy, rev, scale) => `/media?t=${TOKEN}&p=${encodeURIComponent(p)}${proxy ? '&proxy=1' : ''}${rev ? `&rev=1&from=${rev.from}&len=${rev.len}` : ''}${scale ? `&scale=${scale}` : ''}`;
+const mediaUrl = (p, proxy, rev, scale, fix) => `/media?t=${TOKEN}&p=${encodeURIComponent(p)}${proxy ? '&proxy=1' : ''}${rev ? `&rev=1&from=${rev.from}&len=${rev.len}` : ''}${scale ? `&scale=${scale}` : ''}${fix ? `&dn=${fix.dn}${fix.snd ? '&snd=1' : ''}` : ''}`;
 
 // Показать файл в <video>: сначала как есть, а если проигрыватель не умеет, то копию от ffmpeg (proxy.go).
 // cb.ready(копия ли) — можно играть, cb.wait(процент) — копия готовится, cb.fail(текст) — не вышло.
 // cb.proxy — уже известно, что нужна копия; cb.rev {from, len} — нужен кусок задом наперёд; cb.scale — копия в 2 или 4 раза меньше.
+// cb.fix {dn, snd} — копия с убранным шумом, snd — без картинки (soundfix.js).
 // Возвращает функцию, которая всё останавливает.
 function attachMedia(v, path, needPicture, cb) {
   let usingProxy = false, alive = true, timer = 0;
-  const piece = cb.rev ? {rev: true, from: cb.rev.from, len: cb.rev.len} : cb.scale ? {scale: cb.scale} : {};
+  const piece = {...(cb.rev ? {rev: true, from: cb.rev.from, len: cb.rev.len} : {}), ...(cb.scale && !cb.rev ? {scale: cb.scale} : {}), ...(cb.fix || {})};
   const poll = async () => {
     const r = await api('proxy', {path, ...piece});
     if (!alive) return;
-    if (r.ready) { v.src = mediaUrl(path, true, cb.rev, cb.scale); return; }
+    if (r.ready) { v.src = mediaUrl(path, true, cb.rev, cb.scale, cb.fix); return; }
     if (r.error) { cb.fail(r.error); return; }
     cb.wait(r.pct || 0);
     timer = setTimeout(poll, 500);
@@ -32,7 +33,7 @@ function attachMedia(v, path, needPicture, cb) {
   };
   v.addEventListener('error', onError);
   v.addEventListener('loadedmetadata', onMeta);
-  if (cb.proxy || cb.rev) { usingProxy = true; poll(); }
+  if (cb.proxy || cb.rev || cb.fix) { usingProxy = true; poll(); }
   else v.src = mediaUrl(path);
   return () => {
     alive = false;

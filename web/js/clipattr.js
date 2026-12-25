@@ -5,7 +5,7 @@ const CA_GROUPS = {
   fx: {fields: ['blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'blend'], kf: ['b', 'sa', 'sx', 'sy', 'sb']},
   frame: {fields: ['rot', 'op', 'cl', 'ct', 'cr', 'cb'], kf: ['x', 'y', 'w', 'r', 'o', 'kl', 'kr', 'kt', 'kb']},
   anim: {fields: [], kf: []},   // анимация и ключи: всё, что на картинке меняется со временем
-  sound: {fields: ['vol', 'fadeIn', 'fadeOut'], kf: ['v']},
+  sound: {fields: ['vol', 'dn', 'lvl', 'fadeIn', 'fadeOut'], kf: ['v']},
 };
 const caVisual = () => KF_PROPS.filter(p => p !== 'v');   // KF_PROPS объявлен в keyframes.js, он грузится позже
 // из буфера: первый клип с картинкой и первый со звуком

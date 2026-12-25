@@ -109,7 +109,7 @@ const vertMedia = c => { const it = !c.text && !c.shape && !c.bg && mtFile(c.pat
 const vertTrack = () => tkTracks.find(x => x.kind === 'v' && !x.off && x.clips.some(vertMedia));
 function vertCopy(c) {
   const o = Object.assign({}, c, {id: tkNext++, part: 'v', bg: true, blur: VERT_BLUR});
-  ['link', 'marks', 'label', 'live', 'x', 'y', 'w', 'h', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'blend', 'key', 'keySim', 'keyBlend', 'keySpill', 'shA', 'shX', 'shY', 'shB', 'shC', 'kf', 'anim'].forEach(k => delete o[k]);
+  ['link', 'marks', 'label', 'live', 'x', 'y', 'w', 'h', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'dn', 'lvl', 'blend', 'key', 'keySim', 'keyBlend', 'keySpill', 'shA', 'shX', 'shY', 'shB', 'shC', 'kf', 'anim'].forEach(k => delete o[k]);
   // от движения фону остаётся только проявление и затухание
   if (kfOn(c, 'o')) o.kf = {o: c.kf.o.map(k => ({...k}))};
   const fade = {};

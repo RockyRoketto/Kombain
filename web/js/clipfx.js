@@ -16,15 +16,19 @@ const TK_FX_ICON = {
   key: '<path class="solid" d="M4 4h8v8H4zM12 12h8v8h-8z"/><rect x="4" y="4" width="16" height="16"/>',
   blur: '<circle class="solid" cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3.7"/>',
   blend: '<circle cx="9" cy="12" r="6.5"/><circle cx="15" cy="12" r="6.5"/>',
+  noise: '<path d="M3 12h3l2-6 3 12 3-9 2 3h5"/>',
+  level: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
 };
 // вкладка и раздел инспектора для каждого значка
-const TK_FX_AT = {speed: ['clip', 'time'], color: ['color', 'color'], key: ['color', 'key'], blur: ['fx', 'blur'], blend: ['fx', 'blend']};
+const TK_FX_AT = {speed: ['clip', 'time'], color: ['color', 'color'], key: ['color', 'key'], blur: ['fx', 'blur'], blend: ['fx', 'blend'], noise: ['sound', 'noise'], level: ['sound', 'volume']};
 const TK_BLEND_KEY = {screen: 'mt.blendScreen', 'plus-lighter': 'mt.blendAdd', lighten: 'mt.blendLighten', multiply: 'mt.blendMultiply', darken: 'mt.blendDarken', overlay: 'mt.blendOverlay', 'hard-light': 'mt.blendHard', difference: 'mt.blendDiff'};
 const tkSpeedText = c => String(c.speed).replace('.', lang === 'ru' ? ',' : '.') + '×';
 // что на клипе включено: имя значка и подпись
 function tkFxList(c, tr) {
   const list = [];
   if (c.speed !== 1) list.push(['speed', `${t('mt.speed')} ${tkSpeedText(c)}`]);
+  if (sfOn(c)) list.push(['noise', `${t('mt.secNoise')}: ${sfName(c.dn)}`]);
+  if (c.lvl !== undefined && sfHeard(c)) list.push(['level', `${t('sf.level')}: ${sfDb(c.lvl)}`]);
   if (tr.kind !== 'v') return list;
   if (chromaGraded(c) || ['gb', 'gc', 'gm', 'gs', 'gt', 'gn'].some(p => kfOn(c, p))) list.push(['color', t('mt.secColor')]);
   if (c.key) list.push(['key', t('mt.secKey')]);

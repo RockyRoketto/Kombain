@@ -496,6 +496,13 @@ __CSS__
         <details class="mt-sec" data-sec="volume">
           <summary><span data-i18n="mt.secVolume"></span><em id="mtSumSound"></em></summary>
           <div class="mt-row" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.volume"></span><input type="range" class="vol" id="mtVolumeR" data-origin="100" min="0" max="200" step="1" data-i18n-aria="mt.volume"><input type="number" id="mtVolume" min="0" max="200" step="1" data-i18n-aria="mt.volume"></div>
+          <label class="sw mt-each" data-i18n-title="sf.levelTip"><span data-i18n="sf.level"></span><input type="checkbox" id="mtLevel"><i></i></label>
+          <div class="note hide" id="mtLevelNote" role="status"></div>
+        </details>
+        <details class="mt-sec" data-sec="noise">
+          <summary><span data-i18n="mt.secNoise"></span><em id="mtSumNoise"></em></summary>
+          <div class="mt-anim-tiles" id="mtDnTiles" role="group" data-i18n-aria="mt.secNoise" data-i18n-title="sf.noiseTip"><button type="button" class="mt-anim-t" data-n="0"><span data-i18n="anim.none"></span></button><button type="button" class="mt-anim-t" data-n="1"><span data-i18n="sf.n1"></span></button><button type="button" class="mt-anim-t" data-n="2"><span data-i18n="sf.n2"></span></button><button type="button" class="mt-anim-t" data-n="3"><span data-i18n="sf.n3"></span></button></div>
+          <div class="note hide" id="mtDnNote" role="status"></div>
         </details>
         <details class="mt-sec" data-sec="afade">
           <summary><span data-i18n="mt.secFade"></span><em id="mtSumAFade"></em></summary>

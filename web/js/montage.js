@@ -537,7 +537,9 @@ function mtSoundFill() {
   mtVal('mtAFadeIn', fadeIn);
   mtVal('mtAFadeOut', fadeOut);
   mtFadeMax(clips, 'mtAFadeIn', 'mtAFadeOut');
-  mtSum('mtSumSound', v !== '' && v !== 1 ? Math.round(v * 100) + '%' : '');
+  const lvl = mtSame(clips, c => c.lvl === undefined ? 'no' : c.lvl);
+  mtSum('mtSumSound', [v !== '' && v !== 1 ? Math.round(v * 100) + '%' : '', typeof lvl === 'number' ? sfDb(lvl) : ''].filter(Boolean).join(' · '));
+  sfFill();
   mtSum('mtSumAFade', mtFadeSum(fadeIn, fadeOut));
 }
 // число и ползунок одного ряда; разные значения у нескольких клипов: поле пустое, ползунок в начале
@@ -929,7 +931,7 @@ $('mtSaveProject').onclick = () => dialog(() => mtProjectSave(false));
 
 // ---------- в конвертер ----------
 const mtClipOut = (c, at) => ({path: c.path, at, from: c.from, len: c.len, speed: c.speed, reverse: c.reverse, ...(c.part ? {part: c.part} : {}), ...(c.w > 0 ? {x: c.x || 0, y: c.y || 0, w: c.w, h: c.h} : {}),
-  ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'seq', 'seqN', 'seqFps', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
+  ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'dn', 'lvl', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'seq', 'seqN', 'seqFps', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
 // область вывода: от метки до метки, без меток весь монтаж
 const mtRange = () => { const end = tkLive().reduce((a, c) => Math.max(a, tkEnd(c)), 0), a = tkIn !== null ? Math.min(tkIn, end) : 0; return [a, tkOut !== null ? Math.min(tkOut, end) : end]; };
 const mtInRange = c => { const [a, b] = mtRange(); return c.at < b - 1e-4 && tkEnd(c) > a + 1e-4; };

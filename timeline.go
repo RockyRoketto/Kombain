@@ -56,6 +56,9 @@ type Clip struct {
 	CropB float64 `json:"cb,omitempty"`
 	// Громкость, 1 — как в файле; без значения тоже 1. Указатель, потому что 0 это тишина.
 	Vol *float64 `json:"vol,omitempty"`
+	// Обработка звука (soundfix.go): ступень «Убрать шум» 0…3 и прибавка «Выровнять громкость» в децибелах
+	Denoise int     `json:"dn,omitempty"`
+	Level   float64 `json:"lvl,omitempty"`
 	// Плавное появление и исчезание, секунды на дорожке: у картинки прозрачность, у звука громкость
 	FadeIn  float64 `json:"fadeIn,omitempty"`
 	FadeOut float64 `json:"fadeOut,omitempty"`
@@ -168,6 +171,8 @@ func (p *Project) fit() {
 				v := min(max(*c.Vol, 0), tlMaxVol)
 				c.Vol = &v
 			}
+			c.Denoise = noiseLevel(c.Denoise)
+			c.Level = min(max(c.Level, -levelMax), levelMax)
 			c.FadeIn, c.FadeOut = max(c.FadeIn, 0), max(c.FadeOut, 0)
 			if c.Op != nil {
 				op := min(max(*c.Op, 0), 1)
@@ -239,12 +244,13 @@ type tlClip struct {
 	Clip
 	montClip
 	photo      bool
-	start, end int    // границы на дорожке, в кадрах
-	whole      int    // длина клипа в кадрах до меток вывода: плавность считается от неё
-	head       int    // сколько кадров клипа срезала метка начала
-	input      int    // номер входа ffmpeg
-	tin, tout  tlEdge // переходы на краях, см. tlTransitions
-	pad        int    // сколько кадров стоп-кадра в начале: на стык не хватило файла
+	start, end int          // границы на дорожке, в кадрах
+	whole      int          // длина клипа в кадрах до меток вывода: плавность считается от неё
+	head       int          // сколько кадров клипа срезала метка начала
+	input      int          // номер входа ffmpeg
+	tin, tout  tlEdge       // переходы на краях, см. tlTransitions
+	pad        int          // сколько кадров стоп-кадра в начале: на стык не хватило файла
+	noise      noiseProfile // шум файла, если у клипа включено «Убрать шум»
 }
 
 func (c tlClip) frames() int { return c.end - c.start }
@@ -446,7 +452,29 @@ func timelineInfo(ctx context.Context, ffm string, p Project, f Format) (srcInfo
 	if err != nil {
 		return srcInfo{}, err
 	}
+	if f.Kind != "anim" { // гифке и кадру звук не нужен
+		if err := tlNoise(ctx, ffm, tracks); err != nil {
+			return srcInfo{}, err
+		}
+	}
 	return tlPlan(tracks, p, f)
+}
+
+// tlNoise измеряет шум файлов, у клипов которых включено «Убрать шум»
+func tlNoise(ctx context.Context, ffm string, tracks [][]tlClip) error {
+	for _, list := range tracks {
+		for i := range list {
+			c := &list[i]
+			if c.Denoise == 0 || !c.si.audio {
+				continue
+			}
+			var err error
+			if c.noise, err = noiseOf(ctx, ffm, c.Path); err != nil {
+				return errT("mont.unreadable", filepath.Base(c.Path))
+			}
+		}
+	}
+	return nil
 }
 
 // tlPlan собирает входы и граф. На выходе те же метки [v] и [a], что у montPlan.
@@ -1263,6 +1291,9 @@ func tlAudioGraph(tracks [][]tlClip, fps float64, total int) []string {
 			}
 			sounds = append(sounds, c)
 			chain := []string{"asetpts=PTS-STARTPTS", fmt.Sprintf("aformat=sample_rates=%d:channel_layouts=stereo", tlAudioHz)}
+			if fix := c.noise.chain(c.Denoise); fix != nil { // до реверса и скорости: профиль снят с файла как есть
+				chain = append(append(chain, soundFormat), fix...)
+			}
 			if c.Reverse {
 				chain = append(chain, "areverse")
 			}
@@ -1273,6 +1304,7 @@ func tlAudioGraph(tracks [][]tlClip, fps float64, total int) []string {
 			if c.pad > 0 { // начало стыка, на которое не хватило файла: тишина
 				chain = append(chain, fmt.Sprintf("adelay=delays=%dS:all=1", samples(c.pad)))
 			}
+			chain = append(chain, levelChain(c.Level)...)
 			if c.Keys != nil && len(c.Keys.V) > 0 {
 				chain = append(chain, tlVolKeys(c, fps)...)
 			} else if v := c.volume(); v != 1 {

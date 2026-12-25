@@ -41,6 +41,9 @@ type proxyPiece struct {
 	Len  float64 `json:"len"`
 	// Scale: копия для просмотра в 2 или 4 раза меньше оригинала (качество просмотра во вьюпорте)
 	Scale int `json:"scale"`
+	// Dn: ступень «Убрать шум» (soundfix.go). Snd: копия без картинки, у звукового клипа из видеофайла
+	Dn  int  `json:"dn"`
+	Snd bool `json:"snd"`
 }
 
 // size: допустимый делитель размера, всё прочее считается обычной копией
@@ -83,6 +86,12 @@ func proxyStem(p string, piece proxyPiece) (string, bool) {
 	if s := piece.size(); s > 0 {
 		key += fmt.Sprintf("|scale|%d", s)
 	}
+	if n := noiseLevel(piece.Dn); n > 0 {
+		key += fmt.Sprintf("|dn1|%d", n) // 1: версия цепочки, при её смене старые копии не годятся
+	}
+	if piece.Snd {
+		key += "|snd"
+	}
 	sum := sha256.Sum256([]byte(key))
 	return filepath.Join(proxyDir(), hex.EncodeToString(sum[:12])), true
 }
@@ -113,6 +122,7 @@ type proxyOpts struct {
 	scale             int
 	decoder           string
 	from, cut         float64
+	fix               []string // фильтры «Убрать шум»
 }
 
 // proxyArgs: копия начинается с нуля и длится столько же, поэтому время на шкале совпадает с оригиналом
@@ -125,13 +135,20 @@ func proxyArgs(src, dst string, o proxyOpts) []string {
 		args = append(args, "-ss", secs(o.from), "-t", secs(o.cut))
 	}
 	args = append(args, "-i", src)
-	var flip []string
+	af, rate := o.fix, "128k"
+	if af != nil {
+		af, rate = append([]string{soundFormat}, af...), "192k"
+	}
 	if o.rev {
-		flip = []string{"-af", "areverse"}
+		af = append(af, "areverse")
+	}
+	var flip []string
+	if af != nil {
+		flip = []string{"-af", strings.Join(af, ",")}
 	}
 	if !o.video {
 		args = append(append(args, "-map", "0:a:0", "-vn"), flip...)
-		return append(args, "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", "-f", "mp4", dst)
+		return append(args, "-c:a", "aac", "-b:a", rate, "-ac", "2", "-movflags", "+faststart", "-f", "mp4", dst)
 	}
 	width := "iw"
 	if o.scale > 0 {
@@ -149,10 +166,10 @@ func proxyArgs(src, dst string, o proxyOpts) []string {
 	// частые опорные кадры: перемотка и шаг по кадрам без задержки
 	if o.alpha {
 		args = append(args, "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", "-b:v", "0", "-crf", "36", "-g", "15", "-auto-alt-ref", "0")
-		return append(args, "-c:a", "libopus", "-b:a", "128k", "-ac", "2", "-f", "webm", dst)
+		return append(args, "-c:a", "libopus", "-b:a", rate, "-ac", "2", "-f", "webm", dst)
 	}
 	args = append(args, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-g", "15")
-	return append(args, "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", "-f", "mp4", dst)
+	return append(args, "-c:a", "aac", "-b:a", rate, "-ac", "2", "-movflags", "+faststart", "-f", "mp4", dst)
 }
 
 // proxyStatus: первый вызов запускает копию, следующие сообщают, как идут дела
@@ -211,7 +228,14 @@ func (j *proxyJob) make(ctx context.Context, ffm string) error {
 		return err
 	}
 	mi := getMediaInfo(ffm, j.src)
-	o := proxyOpts{video: mi.VCodec != "" && !mi.Cover, rev: j.piece.Rev, from: j.piece.From, cut: j.piece.Len, scale: j.piece.size()}
+	o := proxyOpts{video: mi.VCodec != "" && !mi.Cover && !j.piece.Snd, rev: j.piece.Rev, from: j.piece.From, cut: j.piece.Len, scale: j.piece.size()}
+	if noiseLevel(j.piece.Dn) > 0 {
+		p, err := noiseOf(ctx, ffm, j.src)
+		if err != nil {
+			return err
+		}
+		o.fix = p.chain(j.piece.Dn)
+	}
 	ext := ".mp4"
 	if o.video {
 		si := probe(ctx, ffm, j.src)
