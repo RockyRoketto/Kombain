@@ -614,7 +614,8 @@ function mvSync(e, c, now) {
   if (!mv.playing || mv.holding) {
     if (!el.paused) el.pause();
     if (el.playbackRate !== c.speed) el.defaultPlaybackRate = el.playbackRate = c.speed;
-    if (Math.abs(el.currentTime - Math.max(want, 0)) > .5 / mvFps(c)) videoSeek(el, Math.min(Math.max(want, 0), dur));
+    // +1 мс: ровно на границе кадра браузер округляет время вниз и показывает предыдущий кадр, а в результате будет этот
+    if (Math.abs(el.currentTime - Math.max(want, 0)) > .5 / mvFps(c)) videoSeek(el, Math.min(Math.max(want, 0) + .001, dur));
     return;
   }
   if (want >= dur - .02) {   // картинка в файле кончилась раньше клипа: держится последний кадр, как в результате

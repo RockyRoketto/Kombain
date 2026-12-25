@@ -214,7 +214,7 @@ function tkPaint(el, c, tr) {
   el.className = `tk-clip ${tr.kind}${type}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
   el.title = c.path;
   const pics = !tkSmall(tr) && tr.kind === 'v', first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
-  const sig = [c.path, c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src].join('|');
+  const sig = [c.path, tkClipName(c), c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src].join('|');   // имя фигуры зависит от языка
   if (el.dataset.sig !== sig) tkPaintBody(el, c, sig, first, last, wave);
   tkPaintMarks(el, c);
   tkLivePaint(el, c);   // плавность, ключи и полоски анимаций (clipfade.js)

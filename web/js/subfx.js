@@ -460,9 +460,12 @@ function subFxPopPaint(span, cues, line, fx, at, s) {
         set(k.el, `translate(${(amp * subFxHash(j, i * 5 + 1)).toFixed(1)}px,${(amp * .6 * subFxHash(j, i * 5 + 2)).toFixed(1)}px) rotate(${(-10 * str * f * subFxHash(j, i * 5 + 3)).toFixed(1)}deg)`);
       });
     } else if (fx.k === 'flip') {
+      // как при вжигании: ось посередине слова, перспектива libass — 312,5 точки кадра
+      const far = 312.5 * mvCv.clientHeight / mvCanvasDims().h;
       for (const k of ch) {
         const d = Math.min(fx.dur || SUBFX_DUR, dur - k.t), p = u < k.t ? 0 : d > 0 ? Math.min((u - k.t) / d, 1) : 1;
-        set(k.el, p < 1 ? `perspective(2000px) rotateX(${90 * (1 - p)}deg)` : '');
+        k.el.style.transformOrigin = '50% 50%';
+        set(k.el, p < 1 ? `perspective(${far}px) rotateX(${90 * (1 - p)}deg)` : '');
         k.el.style.opacity = p < 1 ? p : '';
         if (u < k.t) k.el.style.visibility = 'hidden';
       }

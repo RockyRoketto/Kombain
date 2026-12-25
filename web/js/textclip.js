@@ -54,10 +54,18 @@ function mtTextMask(g, cv, geo, rev, m) {
       let x0 = r.rtl ? left + r.w - b : left + a, x1 = r.rtl ? left + r.w - a : left + b;
       if (i === 0) { if (r.rtl) x1 += m.pad; else x0 -= m.pad; }
       if (i === chars.length - 1) { if (r.rtl) x0 -= m.pad; else x1 += m.pad; }
-      if (al <= 0) return;
-      q.fillStyle = `rgba(0,0,0,${al})`;
-      const rx0 = Math.round(x0), rx1 = Math.round(x1);
-      q.fillRect(rx0, y0, rx1 - rx0, y1 - y0);
+      const fill = (from, to, al) => {
+        if (al <= 0) return;
+        q.fillStyle = `rgba(0,0,0,${al})`;
+        const rx0 = Math.round(from), rx1 = Math.round(to);
+        q.fillRect(rx0, y0, rx1 - rx0, y1 - y0);
+      };
+      // пробел перед буквой делится пополам: половина у её стороны открывается вместе с ней, иначе виден край её обводки
+      if (!inWord && /\S/.test(chars[i + 1] || '')) {
+        const mid = (x0 + x1) / 2, next = rev(li, wi + 1);
+        fill(x0, mid, r.rtl ? next : al);
+        fill(mid, x1, r.rtl ? al : next);
+      } else fill(x0, x1, al);
     });
   });
   g.globalCompositeOperation = 'destination-in';
