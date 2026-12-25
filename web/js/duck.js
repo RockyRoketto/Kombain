@@ -140,11 +140,16 @@ function dkOpen() {
   dk.off = new Set(tkTracks.filter(tr => tr.off));
   dkList();
   dkShow();
-  $('dkMusic').textContent = tn(dk.music.length, 'dk.clips');
+  // имя файла: видно, если вместо музыки выбран сам голос
+  const names = [...new Set(dk.music.map(c => base(c.path)))];
+  $('dkMusic').textContent = names.length === 1 ? names[0] : tn(dk.music.length, 'dk.clips');
+  $('dkMusic').title = names.slice(0, 12).join('\n');
+  const alone = !dkTracks().length;   // кроме выбранного ничего не звучит: настраивать нечего
+  document.querySelector('.dk-card').classList.toggle('alone', alone);
   $('dkWarn').classList.toggle('hide', !dk.music.some(dkEdited));
   $('dkClear').classList.toggle('hide', !dk.music.some(c => kfOn(c, 'v')));
   $('duckBox').classList.remove('hide');
-  $('dkGo').focus();
+  $(alone ? 'dkNo' : 'dkGo').focus();
   dkFind();
 }
 const dkSave = () => storeSet(DK_KEY, JSON.stringify(dk.set));
