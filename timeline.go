@@ -823,7 +823,7 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 	}
 	late := anim || c.Keys.fxKeyed() // эффекты с ключами считаются после выбора кадров клипа: у них время в кадрах клипа
 	effects := func() {
-		chain = append(chain, tlFxChain(c, w, h, fps, work)...)
+		chain = append(chain, tlFxChain(c, w, h, fps, work, !anim && box.W > 0)...)
 		if bg == "black" { // под слоем ничего нет: прозрачное становится чёрным
 			chain = append(chain, "premultiply=inplace=1")
 		}
@@ -896,7 +896,8 @@ const tlMaxBlur = 0.2 // размытие и мягкость тени: σ не 
 // Поля вокруг кадра нужны, чтобы край размывался в прозрачность, как в браузере: gblur сам повторил бы крайние точки.
 // Ключи (Keys.B, SA, SX, SY, SB): смещение тени — выражение в crop (x и y он считает на каждом кадре), σ размытия и непрозрачность
 // тени шлёт sendcmd на ходу (gblur и lutrgb принимают новые значения), см. tlFxCmds. Фильтры с командами названы через @, чтобы команды не задели чужие.
-func tlFxChain(c tlClip, w, h int, fps float64, pix string) []string {
+// still — рамка слоя на месте (без ключей): с тех сторон, где он выходит за кадр, край не тает, как в просмотре.
+func tlFxChain(c tlClip, w, h int, fps float64, pix string, still bool) []string {
 	var chain []string
 	k := c.Keys
 	sigma := func(v float64) string { return strconv.FormatFloat(max(v*float64(h), 0.01), 'f', 3, 64) } // нулевое σ gblur считает ошибкой
@@ -924,15 +925,32 @@ func tlFxChain(c tlClip, w, h int, fps float64, pix string) []string {
 	if c.Blur > 0 || len(k.blur()) > 0 {
 		f := track(k.blur(), c.Blur)
 		m := margin(top(k.blur(), c.Blur), 0)
+		// без поля gblur повторяет крайние точки: для слоя, уходящего за кадр дальше 2σ, это и есть вид из браузера
+		ml, mr, mt, mb := m, m, m, m
+		if over := 2 * c.Blur; still && len(k.blur()) == 0 && c.Rot == 0 && c.CropL+c.CropT+c.CropR+c.CropB == 0 {
+			ox := over * float64(h) / float64(w) // σ считается от высоты кадра
+			if c.X <= -ox {
+				ml = 0
+			}
+			if c.X+c.W >= 1+ox {
+				mr = 0
+			}
+			if c.Y <= -over {
+				mt = 0
+			}
+			if c.Y+c.H >= 1+over {
+				mb = 0
+			}
+		}
 		name := "gblur"
 		if len(k.blur()) > 0 {
 			name = fmt.Sprintf("gblur@b%d", c.input)
 			cmds = append(cmds, fxCmd{name, []string{"sigma", "sigmaV"}, func(n int) string { return sigma(f(n)) }})
 		}
 		chain = append(chain, "premultiply=inplace=1", // иначе цвет прозрачных полей затемняет край
-			fmt.Sprintf("pad=%d:%d:%d:%d:color=black@0", w+2*m, h+2*m, m, m),
+			fmt.Sprintf("pad=%d:%d:%d:%d:color=black@0", w+ml+mr, h+mt+mb, ml, mt),
 			name+"=sigma="+sigma(f(0))+":sigmaV="+sigma(f(0))+":steps=3",
-			fmt.Sprintf("crop=%d:%d:%d:%d", w, h, m, m),
+			fmt.Sprintf("crop=%d:%d:%d:%d", w, h, ml, mt),
 			"unpremultiply=inplace=1")
 	}
 	if c.ShadowA > 0 || len(k.shadowA()) > 0 {

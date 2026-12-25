@@ -22,6 +22,8 @@ const TOURS = {
     {id: 'mt.slip', sel: '#tkToolY', kind: 'new'},
     {id: 'mt.gap', sel: '#tkScroll', kind: 'new'},
     {id: 'mt.plate', sel: '#mtTabs [data-tab="trans"]', kind: 'new'},
+    {id: 'mt.vert', sel: '#mvCanvasBtn', kind: 'new'},
+    {id: 'mt.live', sel: '#mtTabs [data-tab="anim"]', kind: 'new'},
     {id: 'mt.files', sel: '#mtDrop', kind: 'base'},
     {id: 'mt.tracks', sel: '#tkScroll', kind: 'base'},
     {id: 'mt.tools', sel: ['#tkToolV', '#tkToolC'], kind: 'base'},

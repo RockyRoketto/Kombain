@@ -84,6 +84,7 @@ function tkTidyLinks() {
 }
 function tkCommit(before) {
   tkTidyLinks();
+  liveRefit();   // длину «живого» фото поменяли: движение снова на весь клип
   if (before !== tkState()) {
     tkUndoList.push(before);
     if (tkUndoList.length > TK_UNDO) tkUndoList.shift();
@@ -162,7 +163,7 @@ function tkLoad(o, path) {
       ...(TK_LABELS.includes(c.label) ? {label: c.label} : {}),
       ...(c.link ? {link: linkOf(c.link)} : {}),
       ...(times(c.marks).length ? {marks: times(c.marks)} : {}),
-      ...kfLoad(c.kf), ...kfAnimLoad(c.anim),
+      ...kfLoad(c.kf), ...kfAnimLoad(c.anim), ...liveLoad(c.live), ...(c.bg ? {bg: true} : {}),
       ...(c.text && typeof c.text.s === 'string' ? {text: {...MT_TEXT_DEF, ...c.text, color: cpValidG(c.text.color, MT_TEXT_DEF.color), strokeColor: cpValidG(c.text.strokeColor, MT_TEXT_DEF.strokeColor), back: cpValid(c.text.back, ''), backA: Number.isFinite(c.text.backA) ? Math.min(Math.max(c.text.backA, .05), 1) : MT_TEXT_DEF.backA, fx: tkTextFx(c.text.fx)}, ...more(c, 'nw'), ...(c.text.fx && typeof c.seq === 'string' && c.seqN > 0 && c.seqFps > 0 ? {seq: c.seq, seqN: c.seqN, seqFps: c.seqFps} : {})} : {}),
       ...(tkShapeLoad(c.shape) ? {shape: tkShapeLoad(c.shape), ...(typeof c.seq === 'string' && c.seqN > 0 && c.seqFps > 0 ? {seq: c.seq, seqN: c.seqN, seqFps: c.seqFps} : {})} : {}),
     }))}));
@@ -656,6 +657,7 @@ function tkSplit(c, x, tr) {
   const setMarks = (o, list) => { if (list.length) o.marks = list; else delete o.marks; };
   setMarks(c, c.reverse ? late : early);
   setMarks(right, tkPhoto(c) ? late.map(m => +(m - cut).toFixed(3)) : c.reverse ? early : late);
+  delete c.live; delete right.live;   // половины сохраняют ход движения обычными ключами
   kfSplit(right, cut);
   if (c.anim) { const {i, o} = c.anim; if (i) c.anim = {i}; else delete c.anim; if (o) right.anim = {o}; else delete right.anim; }   // появление у левой части, исчезание у правой
   delete c.fadeOut; delete right.fadeIn;   // на месте разреза плавности нет: появление остаётся у начала, исчезание у конца

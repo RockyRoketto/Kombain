@@ -392,18 +392,20 @@ function mvFx(c) {
   return out.join(' ');
 }
 // Новый размер холста: рамки не растягиваются, а уменьшаются или растут вместе с кадром
-function mvSetCanvas(next) {
-  const a = mvCanvasDims();
-  tkDo(() => {
-    tkCanvas = next;
-    const b = mvCanvasDims(), f = Math.min(b.w / a.w, b.h / a.h);
-    for (const c of tkClips()) {
-      if (!(c.w > 0)) continue;
-      const cx = (c.x || 0) + c.w / 2, cy = (c.y || 0) + c.h / 2, w = c.w * a.w * f / b.w, h = c.h * a.h * f / b.h;
-      if (kfOn(c, 'w')) kfSet(c, 'w', c.kf.w.map(k => ({...k, v: +(k.v * a.w * f / b.w).toFixed(6)})));   // ключи ширины вместе с рамкой
-      mvSetBox(c, cx - w / 2, cy - h / 2, w, h);
-    }
-  });
+const mvSetCanvas = next => tkDo(() => mvCanvasApply(next));
+// то же без шага отмены (vertGo в livephoto.js)
+function mvCanvasApply(next) {
+  const a = mvCanvasDims(), moving = tkClips().filter(liveIntact);
+  tkCanvas = next;
+  const b = mvCanvasDims(), f = Math.min(b.w / a.w, b.h / a.h);
+  for (const c of tkClips()) {
+    if (!(c.w > 0)) continue;
+    const cx = (c.x || 0) + c.w / 2, cy = (c.y || 0) + c.h / 2, w = c.w * a.w * f / b.w, h = c.h * a.h * f / b.h;
+    if (kfOn(c, 'w')) kfSet(c, 'w', c.kf.w.map(k => ({...k, v: +(k.v * a.w * f / b.w).toFixed(6)})));   // ключи ширины вместе с рамкой
+    mvSetBox(c, cx - w / 2, cy - h / 2, w, h);
+  }
+  // «живые» фото строятся заново от новой позы отдыха: размах проезда зависит от ширины
+  for (const c of moving) { c.live = {...c.live, w: c.live.w * a.w * f / b.w}; liveKeys(c); kfPosed.delete(c); }
 }
 
 // ---------- проверка файлов: что окно играет само, а для чего нужна копия. Идёт заранее, чтобы копия была готова к своему месту ----------
@@ -1103,7 +1105,8 @@ function mvCanvasMenu() {
   const cur = tkCanvas;
   const row = (w, h, name, on) => `<button class="mv-cm-row${on ? ' on' : ''}" data-w="${w}" data-h="${h}"><span>${esc(name)}</span><em>${w ? w + '×' + h : ''}</em></button>`;
   $('mvCanvasList').innerHTML = row(0, 0, t('mv.canvasAuto'), !cur) +
-    MV_SIZES().map(([w, h, name]) => row(w, h, name, cur && cur.w === w && cur.h === h)).join('');
+    MV_SIZES().map(([w, h, name]) => row(w, h, name, cur && cur.w === w && cur.h === h)).join('') +
+    `<button class="mv-cm-row mv-cm-vert" data-bg="1"><span>${esc(t('mv.vertBlur'))}</span><em>1080×1920</em></button>`;
   const d = mvCanvasDims();
   $('mvCanvasW').value = d.w;
   $('mvCanvasH').value = d.h;
@@ -1118,7 +1121,7 @@ $('mvCanvasBtn').onclick = e => {
 $('mvCanvasList').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  mvSetCanvas(+b.dataset.w ? {w: +b.dataset.w, h: +b.dataset.h} : null);
+  if (b.dataset.bg) vertGo(); else mvSetCanvas(+b.dataset.w ? {w: +b.dataset.w, h: +b.dataset.h} : null);
   mvCanvasClose();
 });
 const mvCanvasOwn = () => { mvSetCanvas({w: mvSideFit($('mvCanvasW').value), h: mvSideFit($('mvCanvasH').value)}); mvCanvasClose(); };

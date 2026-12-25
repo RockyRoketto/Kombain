@@ -352,6 +352,7 @@ function kfAnimSet(c, side, a) {
   const anim = {...(c.anim || {})};
   if (a) anim[side] = a; else delete anim[side];
   if (anim.i || anim.o) c.anim = anim; else delete c.anim;
+  if (kfAProps(a).some(p => LIVE_PROPS.includes(p))) delete c.live;   // движение рамки теперь от анимации, не от «Живого фото»
   kfPosed.delete(c);
   kfPose(c, tkAt);
 }

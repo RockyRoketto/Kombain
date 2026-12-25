@@ -72,6 +72,7 @@ function ctxClip(el) {
     {label: t('kh.cut'), key: 'Ctrl+K', off: !here, run: tkCutHere},
     {label: t('mt.freeze'), key: 'Ctrl+Shift+K', off: !fzClip(), run: fzGo},
     {label: t('kh.unlink'), key: 'Ctrl+L', run: tkLinkToggle},
+    ...(liveClips().length ? [{label: t('ctx.live'), run: () => tkDo(() => liveApply(liveClips(), 'mix'))}] : []),
     '-',
     tkLabelItem(),
     '-',
