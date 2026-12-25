@@ -644,7 +644,7 @@ func subsASS(cues []SubCue, s Subs, w, h int) string {
 		border, outlineCol, outline = 3, subsAssColor(s.Back, s.BackA), size*subsOutline*2
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "[Script Info]\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n", w, h)
+	fmt.Fprintf(&sb, "[Script Info]\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\nWrapStyle: 0\nScaledBorderAndShadow: yes\nYCbCr Matrix: None\n\n", w, h)
 	sb.WriteString("[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
 	col := subsAssColor(s.Color, 1)
 	fmt.Fprintf(&sb, "Style: Default,%s,%.2f,%s,%s,%s,&H00000000,0,0,0,0,100,100,0,0,%d,%.2f,0,%d,%d,%d,%d,-1\n\n",

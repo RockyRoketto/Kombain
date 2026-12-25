@@ -36,8 +36,9 @@ type srcInfo struct {
 	video   bool // есть настоящая картинка, а не обложка
 	ahz     int  // частота звука
 	ach     string
-	rotated bool // в файле метка поворота на 90°: кадр ляжет боком к тому, что написано в w и h
-	deep    bool // больше 8 бит на канал: кадр занимает больше памяти
+	rotated bool   // в файле метка поворота на 90°: кадр ляжет боком к тому, что написано в w и h
+	deep    bool   // больше 8 бит на канал: кадр занимает больше памяти
+	matrix  string // у файла нет метки матрицы: какую считать его цветом (matrixGuess)
 
 	inputs  []string // монтаж: все входы вместе с их параметрами вместо одного src (montPlan)
 	graph   string   // монтаж: граф фильтров с выходами [v] и [a]
@@ -55,6 +56,7 @@ func probe(ctx context.Context, ffm, src string) srcInfo {
 		if strings.Contains(line, "Stream #") && strings.Contains(line, "Video:") {
 			si.alpha = alphaRe.MatchString(line)
 			si.deep = deepRe.MatchString(line)
+			si.matrix = matrixGuess(line, mi.H)
 			break
 		}
 	}

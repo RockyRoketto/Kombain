@@ -294,6 +294,9 @@ func tlPrepare(c Clip, si srcInfo) (tlClip, error) {
 	item := tlClip{Clip: c, montClip: montClip{path: c.Path, si: si}}
 	if imageExt[strings.ToLower(filepath.Ext(c.Path))] {
 		item.photo, item.Speed, item.Reverse = true, 1, false
+		if item.si.matrix != "" { // картинки с YUV внутри (WebP) браузер читает как BT.601 при любом размере
+			item.si.matrix = "smpte170m"
+		}
 		item.si.dur = c.Len
 		if item.si.dur <= 0 {
 			item.si.dur = tlPhotoLen
@@ -613,6 +616,9 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 		empty := func(n int) string { // пустой кусок: фон дорожки
 			label := name("g")
 			chain := []string{fmt.Sprintf("color=c=%s:s=%dx%d:r=%s", bg, w, h, rateStr(fps))}
+			if h >= hdLines {
+				chain = append(chain, "setparams=colorspace=bt709")
+			}
 			if pix != "" {
 				chain = append(chain, "format="+pix)
 			}
@@ -687,6 +693,9 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 		}
 		graph = append(graph, under+out+"overlay=format=auto:eof_action=pass"+next)
 		under = next
+	}
+	if last := len(graph) - 1; h >= hdLines && last >= 0 {
+		graph[last] = strings.TrimSuffix(graph[last], "[v]") + "," + tlColorOut(alpha, deep) + "[v]"
 	}
 	return graph
 }
@@ -763,6 +772,9 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 	var chain []string
 	keyed, graded := c.KeyColor != "", c.graded()
 	deep := c.si.deep && !keyed // удаление фона считается в 8 битах, больше тут не сохранить
+	if c.si.matrix != "" {      // до всех переводов в RGB
+		chain = append(chain, "setparams=colorspace="+c.si.matrix)
+	}
 	if keyed {
 		chain = append(chain, tlKeyChain(c.Clip)...)
 	}
