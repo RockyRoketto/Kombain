@@ -281,7 +281,7 @@
   .f.cur{background:var(--accbg)}
   /* вкладка «Монтаж»: экран над настройками, справа список с кнопками порядка */
   /* ----- вкладка «Монтаж»: файлы, вьюпорт, панель, снизу дорожки ----- */
-  #montView{position:relative;grid-template-columns:clamp(220px,20vw,320px) minmax(0,1fr) var(--mt-right,clamp(250px,21vw,340px));grid-template-rows:minmax(0,1fr) auto auto;row-gap:0;margin-bottom:10px}
+  #montView{position:relative;grid-template-columns:clamp(220px,20vw,320px) minmax(0,1fr) var(--mt-right,clamp(260px,25.5vw,420px));grid-template-rows:minmax(0,1fr) auto auto;row-gap:0;margin-bottom:10px}
   .mt-split{grid-column:1/-1;height:12px;cursor:ns-resize;touch-action:none;position:relative}
   .mt-split::after{content:"";position:absolute;left:50%;top:4px;width:48px;height:4px;margin-left:-24px;border-radius:2px;background:var(--line3)}
   .mt-split:hover::after,.mt-split.on::after{background:var(--acc)}
@@ -587,6 +587,7 @@
     .mt-rail svg{width:14px;height:14px}
     .mt-hr{margin:1px auto}
   }
+  @container (max-height:250px){ .mt-tl{display:none} }   /* совсем низкая панель (минимальное окно): остаются одни значки, названия во всплывающей подсказке */
   .mt-tabname{font-size:13px;font-weight:700;color:var(--tx);margin:4px 0 6px}
   .mt-clipname{font-size:12px;color:var(--tx2);font-weight:600;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt-subshead{display:flex;align-items:center;gap:4px;margin-bottom:6px}
