@@ -371,7 +371,7 @@
   .mt-vsplit::after{content:"";position:absolute;top:50%;left:3px;width:4px;height:48px;margin-top:-24px;border-radius:2px;background:var(--line3)}
   .mt-vsplit:hover::after,.mt-vsplit.on::after{background:var(--acc)}
   .tk-row.s{height:30px}
-  .tk-cue{position:absolute;top:2px;bottom:2px;box-sizing:border-box;padding:0 6px;overflow:hidden;border-radius:4px;background:var(--accbg);border:1px solid rgba(var(--acl-rgb),.45);font-size:10.5px;line-height:24px;color:var(--tx);white-space:nowrap;text-overflow:ellipsis;cursor:grab}
+  .tk-cue{position:absolute;top:2px;bottom:2px;box-sizing:border-box;padding:0 6px;overflow:hidden;border-radius:4px;background:var(--tk-s-bg);border:1px solid var(--tk-s-br);font-size:10.5px;line-height:24px;color:var(--tx);white-space:nowrap;text-overflow:ellipsis;cursor:grab}
   .tk-cue.sel{border-color:var(--accs);box-shadow:0 0 0 1px var(--accs)}
   .ctx{position:fixed;z-index:1000;min-width:190px;padding:4px;box-sizing:border-box;background:var(--s2);border:1px solid var(--line2);border-radius:8px;box-shadow:0 12px 32px -8px var(--sh)}
   .ctx button{display:flex;justify-content:space-between;align-items:center;gap:22px;width:100%;box-sizing:border-box;padding:5px 9px;background:none;border:0;border-radius:6px;color:var(--tx);font:inherit;font-size:12.5px;text-align:left;cursor:default}
@@ -682,10 +682,18 @@
   .tk-mini:hover{background:var(--s4);color:var(--tx)}
   .tk-mini[data-a="del"]:hover{color:var(--err2)}
   .tk-lane{position:relative;flex:1;min-width:0}
-  .tk-clip{position:absolute;top:1px;bottom:1px;display:flex;align-items:stretch;overflow:hidden;border-radius:6px;background:var(--accbg);border:1px solid rgba(var(--acl-rgb),.45);cursor:grab;box-sizing:border-box;will-change:transform}
-  .tk-clip.a{background:var(--s4);border-color:var(--line3)}
+  /* свой цвет у каждого типа клипа (фон и рамка): видео, фото, текст, фигура, субтитры, звук. Акцент — выбранному и переходам */
+  :root{--tk-v-bg:#1c3550; --tk-v-br:#4a82b8; --tk-p-bg:#3a2a55; --tk-p-br:#8a6cc4; --tk-t-bg:#552a42; --tk-t-br:#c46a97;
+    --tk-f-bg:#553020; --tk-f-br:#cc7a55; --tk-s-bg:#4d4216; --tk-s-br:#b89c3a; --tk-a-bg:#143f38; --tk-a-br:#3f9a87; --tk-wave:#6fd0ba}
+  :root[data-theme="light"]{--tk-v-bg:#c6dcf4; --tk-v-br:#3f7cbc; --tk-p-bg:#ddd0f4; --tk-p-br:#7d5abc; --tk-t-bg:#f5cddf; --tk-t-br:#b4487a;
+    --tk-f-bg:#f6d3c0; --tk-f-br:#bb5f37; --tk-s-bg:#f2e295; --tk-s-br:#94780f; --tk-a-bg:#c2e7dd; --tk-a-br:#25826d; --tk-wave:#187562}
+  .tk-clip{--tkbg:var(--tk-v-bg);--tkbr:var(--tk-v-br);position:absolute;top:1px;bottom:1px;display:flex;align-items:stretch;overflow:hidden;border-radius:6px;background:var(--tkbg);border:1px solid var(--tkbr);cursor:grab;box-sizing:border-box;will-change:transform}
+  .tk-clip.photo{--tkbg:var(--tk-p-bg);--tkbr:var(--tk-p-br)}
+  .tk-clip.text{--tkbg:var(--tk-t-bg);--tkbr:var(--tk-t-br)}
+  .tk-clip.shape{--tkbg:var(--tk-f-bg);--tkbr:var(--tk-f-br)}
+  .tk-clip.a{--tkbg:var(--tk-a-bg);--tkbr:var(--tk-a-br)}
   .tk-clip.sel{border-color:var(--accs);box-shadow:0 0 0 1px var(--accs)}
-  .tk-clip.miss{background:rgba(var(--err-rgb),.16);border-color:var(--err)}
+  .tk-clip.miss{--tkbr:var(--err);background:rgba(var(--err-rgb),.16);border-color:var(--err)}
   .tk-clip.tk-lift{z-index:5;cursor:grabbing;box-shadow:0 8px 20px var(--sh),0 0 0 1px var(--accs)}
   .tk-pic{flex:none;height:100%;max-width:45%;object-fit:cover;pointer-events:none;background:var(--th-bg)}
   .tk-pic.end{margin-left:auto}
@@ -694,6 +702,9 @@
   .tk-name{position:relative;flex:0 1 auto;min-width:0;padding:2px 6px;font-size:11px;line-height:1.3;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-shadow:0 0 3px var(--bg)}
   .tk-clip.a .tk-name{align-self:flex-start;margin:2px;padding:1px 5px;border-radius:4px;background:var(--ex-bg);color:var(--ex-tx);text-shadow:none}
   .tk-row.thin .tk-name{padding:1px 5px;font-size:10px}
+  /* клип на видеодорожке: название на цветной полоске во всю ширину, кадры под ней — иначе миниатюры закрывают цвет типа */
+  .tk-row:not(.thin) .tk-clip.v .tk-name{position:absolute;left:0;right:0;top:0;height:16px;padding:0 6px;line-height:16px;background:color-mix(in srgb,var(--tkbr) 55%,var(--tkbg));text-shadow:none}
+  .tk-row:not(.thin) .tk-clip.v .tk-pic{align-self:flex-end;height:calc(100% - 16px)}
   .tk-edge{position:absolute;top:0;bottom:0;width:min(12px,30%);z-index:1;cursor:ew-resize}
   .tk-edge.l{left:0}
   .tk-edge.r{right:0}

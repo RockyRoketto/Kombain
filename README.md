@@ -60,7 +60,7 @@ Watch and listen right in the app: one file or a whole folder, with the queue on
 
 A timeline desk: files on the left, preview in the center, inspector on the right, tracks below.
 
-- Clips sit freely: move, cut, copy, up to 100 undo steps. Video with sound is placed as a linked pair.
+- Clips sit freely: move, cut, copy, up to 100 undo steps. Video with sound is placed as a linked pair. Video, photos, text, shapes, subtitles and audio each have their own color on the tracks.
 - Text and shapes (rectangle, ellipse, line, arrow, Bézier pen), transitions between clips.
 - Keyframes with easing curves, ready-made animations, speed 0.25–8×, reverse.
 - Color correction and chroma key, blur, shadow, blend modes, audio with a level meter.

@@ -210,7 +210,8 @@ function tkPaint(el, c, tr) {
   const w = Math.max(tkLen(c) * tkPps, 2), it = mtFile(c.path);
   el.style.left = c.at * tkPps + 'px';
   el.style.width = w + 'px';
-  el.className = `tk-clip ${tr.kind}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
+  const type = tr.kind === 'a' ? '' : c.text ? ' text' : c.shape ? ' shape' : tkPhoto(c) ? ' photo' : '';   // цвет по типу, style.css
+  el.className = `tk-clip ${tr.kind}${type}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
   el.title = c.path;
   const pics = !tkSmall(tr) && tr.kind === 'v', first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
   const sig = [c.path, c.from, c.len, c.speed, c.reverse, first, last, wave, wave ? tkPps + '/' + tkRowH(tr) : 0].join('|');
@@ -250,7 +251,7 @@ function tkWaveDraw(el, c) {
   cv.width = W;
   cv.height = H;
   const g = cv.getContext('2d'), a = c.from * TK_WAVE_RATE, step = c.len * TK_WAVE_RATE / W;
-  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--acc');
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--tk-wave');
   for (let x = 0; x < W; x++) {
     const i0 = Math.floor(a + x * step), i1 = Math.max(i0 + 1, Math.floor(a + (x + 1) * step));
     let p = 0;
@@ -259,6 +260,9 @@ function tkWaveDraw(el, c) {
     g.fillRect(x, (H - h) / 2, 1, h);
   }
 }
+// цвет волны зашит в холст, поэтому при смене темы холсты рисуются заново
+new MutationObserver(() => { for (const [id, el] of tkEls) { const c = tkById(id); if (c) tkWaveDraw(el, c); } })
+  .observe(document.documentElement, {attributeFilter: ['data-theme']});
 // Какие метки клипа видны и где: кадр из обрезанного куска скрыт, но метка помнится и вернётся вместе с ним.
 function tkClipMarks(c) {
   return (c.marks || []).filter(s => s >= c.from - TK_EPS && s <= c.from + c.len + TK_EPS)
