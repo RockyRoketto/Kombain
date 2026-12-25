@@ -13,7 +13,7 @@ func (s *Server) busy() bool {
 	s.mu.Lock()
 	b := s.running || s.dl.Active // конвертация, баннеры, PDF; скачивание ffmpeg
 	s.mu.Unlock()
-	if b || s.jobs.Load() > 0 || whisperState().Active || aiInstaller.state().Active {
+	if b || s.jobs.Load() > 0 || whisperState().Active || sepState().Active || aiInstaller.state().Active {
 		return true
 	}
 	q := genLive.Load()

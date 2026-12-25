@@ -66,7 +66,7 @@ func (f CatFile) diskName() string {
 }
 
 // aiRoles: роль файла → поле ModelSet (aiModelSet). mmproj — проектор картинок у LLM.
-var aiRoles = []string{"checkpoint", "diffusion", "vae", "clip_l", "clip_g", "t5xxl", "llm", "tae", "lora", "upscale", "mmproj", "bgremove", "controlnet"}
+var aiRoles = []string{"checkpoint", "diffusion", "vae", "clip_l", "clip_g", "t5xxl", "llm", "tae", "lora", "upscale", "mmproj", "bgremove", "controlnet", "separate"}
 
 // GenDefaults: настройки, с которыми модель рисует лучше всего
 type GenDefaults struct {
@@ -101,12 +101,12 @@ type CatModel struct {
 var aiBadges = []string{"default", "best", "quality", "fastest", "fast", "light", "heavy", "text", "art", "outpaint", "backup",
 	"needHelper", "needRefs", "needBg", "needUpscale"}
 
-var aiKinds = []string{"image", "lora", "tae", "upscale", "llm", "bgremove", "controlnet"}
+var aiKinds = []string{"image", "lora", "tae", "upscale", "llm", "bgremove", "controlnet", "separate"}
 
 // CatEngine: сборка движка под один вид видеокарт. Files — архивы zip, из них берутся exe и dll.
 type CatEngine struct {
 	ID     string    `json:"id"`
-	Kind   string    `json:"kind"`   // sd, llm, ort (ONNX Runtime: удаление фона)
+	Kind   string    `json:"kind"`   // sd, llm, ort (ONNX Runtime: удаление фона), audio (audio.cpp: голос и музыка)
 	Flavor string    `json:"flavor"` // cuda, vulkan, cpu, directml
 	Tag    string    `json:"tag"`    // версия сборки: другая — пора обновить
 	Exe    string    `json:"exe"`    // главный exe, без него архив не годится
@@ -155,7 +155,7 @@ func (c Catalog) validate() error {
 			return fmt.Errorf("engine id %q", e.ID)
 		}
 		ids[e.ID] = true
-		if !slices.Contains([]string{"sd", "llm", "ort"}, e.Kind) || !slices.Contains([]string{"cuda", "vulkan", "cpu", "directml"}, e.Flavor) || e.Tag == "" || e.Exe == "" || len(e.Files) == 0 {
+		if !slices.Contains([]string{"sd", "llm", "ort", "audio"}, e.Kind) || !slices.Contains([]string{"cuda", "vulkan", "cpu", "directml"}, e.Flavor) || e.Tag == "" || e.Exe == "" || len(e.Files) == 0 {
 			return fmt.Errorf("engine %s: kind, flavor, tag, exe or files", e.ID)
 		}
 		for _, f := range e.Files {

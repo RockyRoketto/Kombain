@@ -120,9 +120,11 @@ func aiSteps(c Catalog, in Installed, ids []string) ([]aiStep, error) {
 			kinds["llm"] = true
 		case "bgremove":
 			kinds["ort"] = true
+		case "separate":
+			kinds["audio"] = true
 		}
 	}
-	for _, k := range []string{"sd", "llm", "ort"} {
+	for _, k := range []string{"sd", "llm", "ort", "audio"} {
 		if !kinds[k] {
 			continue
 		}
@@ -358,7 +360,7 @@ func aiRemove(id string) error {
 	if aiInstaller.state().Active {
 		return errT("ai.jobBusy")
 	}
-	if q := genLive.Load(); q != nil && q.busy() { // модель может быть занята прямо сейчас
+	if q := genLive.Load(); sepState().Active || q != nil && q.busy() { // модель может быть занята прямо сейчас
 		return errT("ai.engineBusy")
 	}
 	if genEng != nil {

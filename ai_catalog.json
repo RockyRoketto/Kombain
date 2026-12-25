@@ -33,6 +33,12 @@
         {"name": "microsoft.ml.onnxruntime.directml.1.24.4.nupkg", "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg", "size": 12458649, "sha256": "57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681", "dir": "runtimes/win-x64/native/"},
         {"name": "microsoft.ai.directml.1.15.4.nupkg", "url": "https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg", "size": 202292617, "sha256": "4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9", "dir": "bin/x64-win/"}
       ]
+    },
+    {
+      "id": "audio-vulkan", "kind": "audio", "flavor": "vulkan", "tag": "v0.9.9", "exe": "audiocpp_cli.exe",
+      "files": [
+        {"name": "audio-v0.9.9-bin-windows-x64-vulkan-portable.zip", "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip", "size": 59411087, "sha256": "99e8a05111441e504b9c3df7a4f8c4a3d79abc3fd2c4ea14e50d09e11718295f"}
+      ]
     }
   ],
   "models": [
@@ -184,6 +190,30 @@
       "files": [
         {"name": "RealESRGAN_x4plus.pth", "cat": "upscale", "role": "upscale", "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth", "size": 67040989, "sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"},
         {"name": "RealESRGAN_x4plus_anime_6B.pth", "cat": "upscale", "role": "upscale", "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth", "size": 17938799, "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da"}
+      ]
+    },
+    {
+      "id": "sep-melband", "kind": "separate", "arch": "melband",
+      "badges": ["quality"],
+      "name": {"ru": "Голос и музыка, точная (Mel-Band RoFormer)", "en": "Voice and music, precise (Mel-Band RoFormer)"},
+      "purpose": {"ru": "Разделяет звук клипа на голос и музыку в «Монтаже». Чище лёгкой, но без видеокарты считает долго.", "en": "Splits a clip’s sound into voice and music in Montage. Cleaner than the light one, but slow without a graphics card."},
+      "license": {"ru": "MIT: можно всё, в том числе продавать готовые ролики.", "en": "MIT: no restrictions, you can sell the finished videos too."},
+      "licenseUrl": "https://huggingface.co/mlx-community/mel-roformer-mlx",
+      "commercial": true, "vram": 3, "good": 4,
+      "files": [
+        {"name": "mel-band-roformer-q8_0.gguf", "cat": "separate", "role": "separate", "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/Mel-Band-RoFormer-GGUF/mel-band-roformer-q8_0.gguf", "size": 251748928, "sha256": "2dd898ceb0e3812c18d6125dcd60174d35d3da22c94add76b029fbb21fc238fd"}
+      ]
+    },
+    {
+      "id": "sep-htdemucs", "kind": "separate", "arch": "htdemucs",
+      "badges": ["light"],
+      "name": {"ru": "Голос и музыка, лёгкая (HTDemucs)", "en": "Voice and music, light (HTDemucs)"},
+      "purpose": {"ru": "Разделяет звук клипа на голос и музыку в «Монтаже». Для компьютеров без мощной видеокарты.", "en": "Splits a clip’s sound into voice and music in Montage. For computers without a powerful graphics card."},
+      "license": {"ru": "MIT: можно всё, в том числе продавать готовые ролики.", "en": "MIT: no restrictions, you can sell the finished videos too."},
+      "licenseUrl": "https://github.com/facebookresearch/demucs/blob/main/LICENSE",
+      "commercial": true, "vram": 0,
+      "files": [
+        {"name": "htdemucs-q8_0.gguf", "cat": "separate", "role": "separate", "url": "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/HTDemucs-GGUF/htdemucs-q8_0.gguf", "size": 61940768, "sha256": "b0f532ac6e5f373aeb11fa0df73253251e133832d9c8b9942dc58f50bc5b4388"}
       ]
     }
   ]

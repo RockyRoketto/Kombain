@@ -145,6 +145,7 @@ const GM_IC = {
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
   chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 20.5l1.6-5A8.4 8.4 0 1 1 21 11.5z"/><path d="M12.5 7.5l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  wave: '<path d="M3 10v4M7 6v12M11 3v18M15 8v8M19 5v14"/>',
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   upscale: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
   cube: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
@@ -153,14 +154,14 @@ const GM_IC = {
 };
 const GM_ID_IC = {'flux2-klein-4b': 'bolt', 'qwen-image-2512': 'crown', 'ernie-image': 'textpic', 'chroma1-hd': 'palette', 'zimage-turbo': 'feather',
   'sdxl-base': 'layers', 'gemma3-4b': 'chat', 'gemma3-4b-eyes': 'eye', 'birefnet-matting': 'scissors', 'realesrgan': 'upscale'};
-const GM_KIND_IC = {image: 'image', llm: 'chat', bgremove: 'scissors', upscale: 'upscale'};
+const GM_KIND_IC = {image: 'image', llm: 'chat', bgremove: 'scissors', upscale: 'upscale', separate: 'wave'};
 const gmIcon = m => GM_SVG(GM_IC[(m.source !== 'user' && GM_ID_IC[m.id]) || GM_KIND_IC[m.kind] || 'cube']);
 
 // разделы списка: генераторы, помощники, обработка готовых картинок; всё прочее (свои LoRA и т. п.) — «Другое»
 const GM_CATS = [
   {id: 'gen', ic: 'sparks', kinds: ['image']},
   {id: 'help', ic: 'chat', kinds: ['llm']},
-  {id: 'tool', ic: 'tools', kinds: ['bgremove', 'upscale']},
+  {id: 'tool', ic: 'tools', kinds: ['bgremove', 'upscale', 'separate']},
   {id: 'other', ic: 'cube', kinds: null},
 ];
 

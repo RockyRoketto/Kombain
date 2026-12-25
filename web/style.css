@@ -550,6 +550,10 @@
   .dk-card.alone .dk-need,.dk-card.alone #dkGo{display:none}
   .dk-card.alone .dk-total{font-weight:400;white-space:pre-line}
   .dk-line b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dk-card:not(.alone) #dkSep{display:none}
+  .sp-line{margin:0 0 10px}
+  #spModels em{font-style:normal;font-size:12px;font-weight:600;color:var(--acct);margin-left:4px}
+  .sp-err{color:var(--warn);overflow-wrap:anywhere;white-space:pre-line}
   .mt-panel{min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
   .mt-panel input.mt-find{flex:none;width:100%;font-size:12px;margin-bottom:10px}
   .mt-hits{flex:none;max-height:45%;overflow:auto;margin:-2px 0 8px;padding:3px;background:var(--s2);border:1px solid var(--line);border-radius:10px}

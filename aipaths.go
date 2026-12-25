@@ -22,7 +22,7 @@ import (
 )
 
 // aiModelCats: папки моделей. Имена совпадают с категориями sd-server (--model-dir), чтобы он находил файлы сам.
-var aiModelCats = []string{"checkpoints", "diffusion_models", "loras", "vae", "text_encoders", "tae", "upscale", "bgremove", "llm", "controlnet"}
+var aiModelCats = []string{"checkpoints", "diffusion_models", "loras", "vae", "text_encoders", "tae", "upscale", "bgremove", "llm", "controlnet", "separate"}
 
 type aiConfig struct {
 	Root string `json:"root"`

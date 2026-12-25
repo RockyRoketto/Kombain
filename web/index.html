@@ -542,7 +542,7 @@ __CSS__
           <div class="mt-row" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.volume"></span><input type="range" class="vol" id="mtVolumeR" data-fill="left" data-origin="100" min="0" max="200" step="1" data-i18n-aria="mt.volume"><input type="number" id="mtVolume" min="0" max="200" step="1" data-i18n-aria="mt.volume"></div>
           <label class="sw mt-each" data-i18n-title="sf.levelTip"><span data-i18n="sf.level"></span><input type="checkbox" id="mtLevel"><i></i></label>
           <div class="note hide" id="mtLevelNote" role="status"></div>
-          <div class="mt-btns"><button type="button" class="btn sm" id="mtDuck" data-i18n="dk.open" data-i18n-title="dk.openTip"></button></div>
+          <div class="mt-btns"><button type="button" class="btn sm" id="mtSep" data-i18n="sp.btn" data-i18n-title="sp.openTip"></button><button type="button" class="btn sm" id="mtDuck" data-i18n="dk.open" data-i18n-title="dk.openTip"></button></div>
         </details>
         <details class="mt-sec" data-sec="noise">
           <summary><span data-i18n="mt.secNoise"></span><em id="mtSumNoise"></em><button type="button" class="mt-reset hide" data-reset="noise" data-i18n-title="mt.resetSec" data-i18n-aria="mt.resetSec">↺</button></summary>
@@ -2529,8 +2529,29 @@ __CSS__
     <div class="note hide" id="dkWarn" data-i18n="dk.warn"></div>
     <div class="mact">
       <button type="button" class="linkbtn dk-clear" id="dkClear" data-i18n="dk.clear"></button>
+      <button type="button" class="btn sm" id="dkSep" data-i18n="sp.open"></button>
       <button type="button" class="linkbtn" id="dkNo" data-i18n="close.cancel"></button>
       <button type="button" class="btn primary" id="dkGo" data-i18n="dk.go"></button>
+    </div>
+  </div>
+</div>
+
+<div id="sepBox" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="spTitle">
+  <div class="mcard attr-card">
+    <h3 id="spTitle" data-i18n="sp.title"></h3>
+    <p data-i18n="sp.note"></p>
+    <div class="dk-line sp-line"><span data-i18n="sp.clip"></span><b id="spName"></b></div>
+    <div id="spModels" role="radiogroup" data-i18n-aria="sp.model"></div>
+    <div class="gm-prog hide" id="spProg" role="status">
+      <div class="gm-prog-h"><b id="spText"></b><span id="spPct"></span></div>
+      <div class="gs-meter acc"><i id="spBar"></i></div>
+      <div class="note" data-i18n="sp.bg"></div>
+    </div>
+    <div class="note sp-err hide" id="spErr" role="alert"></div>
+    <div class="mact">
+      <button type="button" class="linkbtn dk-clear hide" id="spStop" data-i18n="sp.stop"></button>
+      <button type="button" class="linkbtn" id="spNo"></button>
+      <button type="button" class="btn primary" id="spGo"></button>
     </div>
   </div>
 </div>
