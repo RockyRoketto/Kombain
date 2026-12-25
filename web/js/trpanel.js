@@ -8,8 +8,8 @@ var tkTrNow = new Map();     // переходы всех дорожек на в
 var TK_TR_DEF = {k: 'fade', d: 1};   // клавиша D и звук рядом с картинкой
 function tkTrKey(side) { return side === 'i' ? 'trIn' : 'trOut'; }
 function tkTrOf(s) { const c = s && tkById(s.id), t = c && c[tkTrKey(s.side)]; return t ? {c, t} : null; }
-// вплотную, как tlMeet: картинка с картинкой одного режима наложения, звук со звуком
-function tkTrMeet(tr, a, b) { return Math.abs(tkEnd(a) - b.at) < TK_EPS && (tr.kind === 'a' || (a.blend || '') === (b.blend || '')); }
+// вплотную, как tlMeet и mvTrMap (щель короче кадра тоже стык): картинка с картинкой одного режима наложения, звук со звуком
+function tkTrMeet(tr, a, b) { return Math.abs(tkEnd(a) - b.at) < mvJoinGap() && (tr.kind === 'a' || (a.blend || '') === (b.blend || '')); }
 function tkTrPrev(c) { const tr = tkTrackOf(c); return tr.clips.find(o => o !== c && tkTrMeet(tr, o, c)) || null; }
 function tkTrNext(c) { const tr = tkTrackOf(c); return tr.clips.find(o => o !== c && tkTrMeet(tr, c, o)) || null; }
 // край клипа: конец перед соседом вплотную — это начало соседа (стык хранится у правого клипа)
@@ -44,6 +44,15 @@ function tkTrSpan(c, side, d) {
 
 // ---------- плашки: рисуются внутри клипов, поэтому едут вместе с ними при перетаскивании и обрезке ----------
 // У стыка две половинки: конец левого клипа и начало правого, обе про один переход правого клипа
+// Плашка лежит ниже полоски с названием: верх клипа остаётся обрезке края (.tk-edge). Что на ней написано, зависит от ширины:
+// у стыка название в левой половине, длина в правой, у свободного края всё вместе; узкой хватает значка, совсем узкой ничего
+const TK_TR_ICON = '<svg class="tk-tri" viewBox="0 0 12 12" aria-hidden="true"><path d="M0 1v10l6-5zM12 1v10L6 6z"/></svg>';
+function tkTrLabel(p, w, sound) {
+  const name = sound ? t('tr.soundShort') : trName(p.k), secs = tkTrSecs(p.d);
+  const full = p.cut ? name : `${name} · ${secs}`;   // целиком не помещается — значок, а не обрубок слова (буква около 5,2 точки)
+  if (w >= full.length * 5.2 + 16) return `<span>${esc(p.cut && p.at === 'left' ? secs : full)}</span>`;
+  return w >= (p.cut ? 13 : 26) ? TK_TR_ICON : '';
+}
 function tkTrPaint(el, c) {
   let box = el.querySelector('.tk-trs');
   const x = tkTrNow && tkTrNow.get(c.id), parts = [];
@@ -54,12 +63,15 @@ function tkTrPaint(el, c) {
   }
   const sound = tkTrSound(c);
   const html = parts.map(p => {
-    const tr = tkTrOf(p), on =tkTrSel && tkTrSel.id === p.id && tkTrSel.side === p.side;
-    const tip = `${sound ? t('tr.sound') : trName(p.k)} · ${tkTrSecs(tr ? tr.t.d : 0)}`;
+    const tr = tkTrOf(p), w = p.h * tkPps, on = tkTrSel && tkTrSel.id === p.id && tkTrSel.side === p.side;
+    p.d = tr ? tr.t.d : 0;
+    const tip = `${sound ? t('tr.sound') : trName(p.k)} · ${tkTrSecs(p.d)}`;
     const grip = p.at === 'left' ? 'r' : 'l';   // тянется край, который дальше от края клипа
-    return `<i class="tk-tr ${p.at}${p.cut ? ' cut' : ''}${on ? ' on' : ''}" data-id="${p.id}" data-side="${p.side}" title="${esc(tip)}" style="width:${(p.h * tkPps).toFixed(1)}px">` +
-      `<b class="tk-tre ${grip}"></b></i>`;
+    return `<i class="tk-tr ${p.at}${p.cut ? ' cut' : ''}${on ? ' on' : ''}" data-id="${p.id}" data-side="${p.side}" title="${esc(tip)}" style="width:${w.toFixed(1)}px">` +
+      `${tkTrLabel(p, w, sound)}<b class="tk-tre ${grip}"></b></i>`;
   }).join('');
+  const l = parts.find(p => p.at === 'left');
+  el.style.setProperty('--tk-trl', l ? (l.h * tkPps).toFixed(1) + 'px' : '0px');   // в низкой дорожке название встаёт правее плашки
   if (!html && !box) return;
   if (!box) { box = document.createElement('div'); box.className = 'tk-trs'; el.appendChild(box); }
   if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
@@ -86,12 +98,15 @@ function tkTrRemove() {
 function tkTrDown(e, el) {
   const s = {id: +el.dataset.id, side: el.dataset.side}, got = tkTrOf(s);
   if (!got) return;
+  // ручка внутри плашки: край идёт за мышью без скачка. Мерить до tkTrPick, он рисует плашки заново
+  const grip = e.target.closest('.tk-tre'), box = el.getBoundingClientRect();
+  const off = grip ? (e.clientX - (grip.classList.contains('r') ? box.right : box.left)) / tkPps : 0;
   if (!tkTrSel || tkTrSel.id !== s.id || tkTrSel.side !== s.side) tkTrPick(s);
-  if (!e.target.closest('.tk-tre')) { e.preventDefault(); return; }
+  if (!grip) { e.preventDefault(); return; }
   const before = tkState(), {c} = got, key = tkTrKey(s.side), cut = s.side === 'i' && !!tkTrPrev(c);
   const pts = tkSnapPts(new Set([c.id]));
   tkDrag(e, ev => {
-    const x0 = tkTimeAt(ev), x = x0 + tkSnapBy([x0], pts), d = cut ? 2 * Math.abs(x - c.at) : s.side === 'i' ? x - c.at : tkEnd(c) - x;
+    const x0 = tkTimeAt(ev) - off, x = x0 + tkSnapBy([x0], pts), d = cut ? 2 * Math.abs(x - c.at) : s.side === 'i' ? x - c.at : tkEnd(c) - x;
     c[key] = {...c[key], d: tkTrClamp(c, s.side, d)};
     tkRender(); mvShow(); trFill();
   }, () => { $('tkSnapLine').classList.add('hide'); tkCommit(before); });
