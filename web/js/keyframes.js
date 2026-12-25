@@ -291,7 +291,6 @@ const KF_ANIM_STR = ['shake', 'push'];   // у этих есть сила (a.s, 
 const kfAProps = a => (a && KF_ANIM_PROPS[a.k]) || [];
 const kfAStr = s => Number.isFinite(s) ? +Math.min(Math.max(s, .1), 1).toFixed(2) : .5;
 const kfADef = {i: {d: .5, e: 'out'}, o: {d: .5, e: 'in'}};   // длина и кривая для клипа без анимации этой стороны
-let kfASide = 'i';
 const kfAEnd = c => Math.max(tkLen(c) - 1 / tkFps(), 0);   // кадр, на котором исчезание кончается: последний кадр клипа
 const kfAMirror = e => ({in: 'out', out: 'in'})[e] || e;
 // ход анимации по свойствам: {p: [[t, v, e]]}, t — секунда клипа. Пишется как появление (доля отрезка, значение, кривая до
@@ -387,11 +386,11 @@ function kfAIcon(side, k) {
     : '<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/>';
   return `<svg viewBox="0 0 24 24">${body}</svg>`;
 }
-function kfATiles() {
-  const box = $('mtAnimTiles');
-  if (box.dataset.side === kfASide + lang) return;
-  box.dataset.side = kfASide + lang;
-  box.innerHTML = KF_ANIMS.map(k => { const n = esc(kfAName(kfASide, k)); return `<button type="button" class="mt-anim-t" data-k="${k}" title="${n}">${kfAIcon(kfASide, k)}<span>${n}</span></button>`; }).join('');
+function kfATiles(side) {
+  const box = $('mtAnimTiles' + side);
+  if (box.dataset.lang === lang) return;
+  box.dataset.lang = lang;
+  box.innerHTML = KF_ANIMS.map(k => { const n = esc(kfAName(side, k)); return `<button type="button" class="mt-anim-t" data-k="${k}" title="${n}">${kfAIcon(side, k)}<span>${n}</span></button>`; }).join('');
 }
 // Раздел работает с одним клипом и с несколькими выбранными. Показывает общее: одинаковое у всех — значение, разное — пусто.
 // У нескольких клипов выбор плитки меняет их все за один шаг отмены.
@@ -399,53 +398,59 @@ const kfAClips = () => mtFrameClips();
 const kfAOf = (c, side) => c.anim && c.anim[side];
 // общий вид и общее значение поля у всех клипов, где есть анимация этой стороны
 const kfACommon = (clips, side, f) => { const a0 = kfAOf(clips[0], side); if (!a0) return undefined; const v = f(a0); return clips.every(c => kfAOf(c, side) && f(kfAOf(c, side)) === v) ? v : undefined; };
+// «Появление» и «Исчезание» — два раздела: стороны 'i' и 'o' в id полей (mtAnimDi, mtAnimDo…)
 function kfAnimFill() {
   const clips = kfAClips();
   if (!clips.length) return;
-  const sel = $('mtAnimE'), kind = kfACommon(clips, kfASide, a => a.k);
-  const dd = kfACommon(clips, kfASide, a => a.d), ee = kfACommon(clips, kfASide, a => a.e || ''), ss = kfACommon(clips, kfASide, a => a.s ?? .5);
-  const cur = clips.every(c => kfAOf(c, kfASide)) ? {d: dd ?? '', e: ee ?? '', s: ss ?? ''} : {...kfADef[kfASide], s: kfADef[kfASide].s ?? .5};
-  kfATiles();
-  for (const b of $('mtAnimSides').children) { b.classList.toggle('on', b.dataset.side === kfASide); b.classList.toggle('mark', clips.some(c => kfAOf(c, b.dataset.side))); }
-  for (const b of $('mtAnimTiles').children) b.classList.toggle('on', b.dataset.k === (kind || ''));
+  for (const side of ['i', 'o']) kfASideFill(clips, side);
+}
+function kfASideFill(clips, side) {
+  const sel = $('mtAnimE' + side), kind = kfACommon(clips, side, a => a.k);
+  const dd = kfACommon(clips, side, a => a.d), ee = kfACommon(clips, side, a => a.e || ''), ss = kfACommon(clips, side, a => a.s ?? .5);
+  const cur = clips.every(c => kfAOf(c, side)) ? {d: dd ?? '', e: ee ?? '', s: ss ?? ''} : {...kfADef[side], s: kfADef[side].s ?? .5};
+  kfATiles(side);
+  for (const b of $('mtAnimTiles' + side).children) b.classList.toggle('on', b.dataset.k === (kind ?? (clips.some(c => kfAOf(c, side)) ? null : '')));
   if (sel.dataset.lang !== lang) { sel.dataset.lang = lang; sel.innerHTML = KF_EASES.map(e => `<option value="${e}">${esc(kfEaseName(e))}</option>`).join(''); }
   sel.value = cur.e || '';
   sel.disabled = kind === 'pop' || kind === 'shake';   // у отскока и тряски свои кривые
-  $('mtAnimSRow').classList.toggle('hide', !clips.every(c => KF_ANIM_STR.includes((kfAOf(c, kfASide) || {}).k)));
-  $('mtAnimD').max = $('mtAnimDR').max = Math.max(mtRnd(Math.min(...clips.map(kfAEnd)), 2), .1);
-  mtVal('mtAnimD', cur.d === '' ? '' : mtRnd(cur.d, 2));
-  mtVal('mtAnimS', cur.s === '' ? '' : Math.round(cur.s * 100));
-  const sum = clips.length === 1 ? ['i', 'o'].filter(s => kfAOf(clips[0], s)).map(s => (s === 'i' ? '↗' : '↘') + kfAName(s, kfAOf(clips[0], s).k)).join(' ')
-    : ['i', 'o'].filter(s => clips.some(c => kfAOf(c, s))).map(s => s === 'i' ? '↗' : '↘').join(' ');
-  mtSum('mtSumAnim', sum);
+  $('mtAnimMore' + side).classList.toggle('hide', !clips.some(c => kfAOf(c, side)));   // длина, сила и кривая — только при выбранной анимации
+  $('mtAnimSRow' + side).classList.toggle('hide', !clips.every(c => KF_ANIM_STR.includes((kfAOf(c, side) || {}).k)));
+  $('mtAnimD' + side).max = $('mtAnimD' + side + 'R').max = Math.max(mtRnd(Math.min(...clips.map(kfAEnd)), 2), .1);
+  mtVal('mtAnimD' + side, cur.d === '' ? '' : mtRnd(cur.d, 2));
+  mtVal('mtAnimS' + side, cur.s === '' ? '' : Math.round(cur.s * 100));
+  const one = tkOne(), fade = mtSame(clips, c => c[side === 'i' ? 'fadeIn' : 'fadeOut'] || 0);
+  const anim = clips.length === 1 && kfAOf(clips[0], side) ? kfAName(side, kfAOf(clips[0], side).k) : clips.some(c => kfAOf(c, side)) ? '●' : '';
+  const extra = side === 'i' && one && ((one.text && one.text.fx) || (one.shape && one.shape.on));
+  mtSum(side === 'i' ? 'mtSumAnimIn' : 'mtSumAnimOut', [anim || (extra ? '●' : ''), fade ? (side === 'i' ? '↗' : '↘') + fade : ''].filter(Boolean).join(' '));
 }
 // выбор в панели: у клипов с анимацией этой стороны меняется она, остальным ничего не ставится, а значение запоминается на следующую
-function kfAChange(ch) {
+function kfAChange(side, ch) {
   const clips = kfAClips();
   let plain = false;
   for (const c of clips) {
-    const a = kfAOf(c, kfASide);
-    if (a) kfAnimSet(c, kfASide, {...a, ...ch}); else plain = true;
+    const a = kfAOf(c, side);
+    if (a) kfAnimSet(c, side, {...a, ...ch}); else plain = true;
   }
-  if (plain) { const {s, ...rest} = ch; Object.assign(kfADef[kfASide], rest, s === undefined ? {} : {s}); }
+  if (plain) { const {s, ...rest} = ch; Object.assign(kfADef[side], rest, s === undefined ? {} : {s}); }
   kfAnimFill();
 }
-$('mtAnimSides').onclick = e => { const b = e.target.closest('[data-side]'); if (b) { kfASide = b.dataset.side; kfAnimFill(); } };
-$('mtAnimTiles').onclick = e => {
-  const b = e.target.closest('[data-k]'), clips = kfAClips();
-  if (!b || !clips.length) return;
-  const k = b.dataset.k, side = kfASide;
-  // общие длина, кривая и сила, если у всех клипов они одинаковые, иначе запомненные
-  const all = clips.every(c => kfAOf(c, side)), same = f => all ? kfACommon(clips, side, f) : undefined;
-  const base = {d: same(a => a.d) ?? kfADef[side].d, e: same(a => a.e || '') ?? kfADef[side].e, s: same(a => a.s ?? .5) ?? kfADef[side].s ?? .5};
-  tkDo(() => {
-    for (const c of clips) {
-      const cur = kfAOf(c, side);
-      const d = k === 'push' && !(cur && cur.k === 'push') ? kfAEnd(c) : base.d;   // наезд по умолчанию на весь клип
-      kfAnimSet(c, side, k ? {k, d, e: base.e, ...(KF_ANIM_STR.includes(k) ? {s: base.s} : {})} : null);
-    }
-  });
-};
-mtRow('mtAnimD', .02, v => kfAChange({d: v}));
-mtRow('mtAnimS', 1, v => kfAChange({s: v / 100}));
-$('mtAnimE').onchange = () => tkDo(() => kfAChange({e: $('mtAnimE').value}));
+for (const side of ['i', 'o']) {
+  $('mtAnimTiles' + side).onclick = e => {
+    const b = e.target.closest('[data-k]'), clips = kfAClips();
+    if (!b || !clips.length) return;
+    const k = b.dataset.k;
+    // общие длина, кривая и сила, если у всех клипов они одинаковые, иначе запомненные
+    const all = clips.every(c => kfAOf(c, side)), same = f => all ? kfACommon(clips, side, f) : undefined;
+    const base = {d: same(a => a.d) ?? kfADef[side].d, e: same(a => a.e || '') ?? kfADef[side].e, s: same(a => a.s ?? .5) ?? kfADef[side].s ?? .5};
+    tkDo(() => {
+      for (const c of clips) {
+        const cur = kfAOf(c, side);
+        const d = k === 'push' && !(cur && cur.k === 'push') ? kfAEnd(c) : base.d;   // наезд по умолчанию на весь клип
+        kfAnimSet(c, side, k ? {k, d, e: base.e, ...(KF_ANIM_STR.includes(k) ? {s: base.s} : {})} : null);
+      }
+    });
+  };
+  mtRow('mtAnimD' + side, .02, v => kfAChange(side, {d: v}));
+  mtRow('mtAnimS' + side, 1, v => kfAChange(side, {s: v / 100}));
+  $('mtAnimE' + side).onchange = () => tkDo(() => kfAChange(side, {e: $('mtAnimE' + side).value}));
+}

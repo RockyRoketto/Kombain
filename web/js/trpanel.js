@@ -267,7 +267,7 @@ function trFill() {
   $('trDur').max = $('trDurR').max = max;
   $('trDur').min = $('trDurR').min = +(1 / tkFps()).toFixed(3);
   if (document.activeElement !== $('trDur')) mtVal('trDur', s.t.d);
-  else $('trDurR').value = s.t.d;
+  else { $('trDurR').value = s.t.d; slFill($('trDurR')); }
   $('trWhere').textContent = t(tkTrSel.side === 'i' && tkTrPrev(s.c) ? 'tr.atCut' : tkTrSel.side === 'i' ? 'tr.atIn' : 'tr.atOut');
 }
 mtRow('trDur', .02, v => {

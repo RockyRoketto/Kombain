@@ -281,7 +281,7 @@
   .f.cur{background:var(--accbg)}
   /* вкладка «Монтаж»: экран над настройками, справа список с кнопками порядка */
   /* ----- вкладка «Монтаж»: файлы, вьюпорт, панель, снизу дорожки ----- */
-  #montView{position:relative;grid-template-columns:clamp(220px,20vw,320px) minmax(0,1fr) var(--mt-right,clamp(220px,20vw,320px));grid-template-rows:minmax(0,1fr) auto auto;row-gap:0;margin-bottom:10px}
+  #montView{position:relative;grid-template-columns:clamp(220px,20vw,320px) minmax(0,1fr) var(--mt-right,clamp(250px,21vw,340px));grid-template-rows:minmax(0,1fr) auto auto;row-gap:0;margin-bottom:10px}
   .mt-split{grid-column:1/-1;height:12px;cursor:ns-resize;touch-action:none;position:relative}
   .mt-split::after{content:"";position:absolute;left:50%;top:4px;width:48px;height:4px;margin-left:-24px;border-radius:2px;background:var(--line3)}
   .mt-split:hover::after,.mt-split.on::after{background:var(--acc)}
@@ -461,11 +461,8 @@
   .kf-d.some::before{background:linear-gradient(45deg,transparent 50%,var(--acc) 50%)}   /* ключ в этом месте есть не у всех выбранных клипов */
   .kf-d:hover:not(:disabled)::before{border-color:var(--acc)}
   .kf-d:disabled{opacity:.35;cursor:default}
-  .mt-anim-sides{margin:2px 0 6px}
   .mt-anim-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:6px}
   .mt-anim-t{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:5px 2px 3px;background:var(--s2);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:10.5px;color:var(--tx2);cursor:pointer}
-  #mtLiveTiles{grid-template-columns:repeat(auto-fill,minmax(50px,1fr))}
-  #mtDnTiles{grid-template-columns:repeat(auto-fit,minmax(50px,1fr))}   /* в узком инспекторе по две в ряд */
   .mt-anim-t span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt-anim-t svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .mt-anim-t:hover{color:var(--tx);border-color:var(--line2)}
@@ -543,33 +540,126 @@
   .mt-hit small{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap}
   .mt-hit:hover:not(:disabled){background:var(--accbg)}
   .mt-hit:disabled{opacity:.45;cursor:default}
-  /* вкладки как ярлычки папки: выбранная одного цвета с областью настроек и переходит в неё, вогнутые углы сверху и снизу */
-  .mt-body{flex:1;min-height:0;overflow:auto;display:flex;align-items:stretch;margin-left:-10px;padding-left:10px}   /* запас слева, чтобы подложка вкладки заезжала в отступ карточки и не обрезалась прокруткой */
-  .mt-main{flex:1;min-width:0;background:var(--s2);border-radius:12px;padding:8px 12px 10px}
-  .mt-railbox{flex:none;align-self:flex-start;width:36px;position:sticky;top:0;z-index:6}
-  .mt-tabs.mt-rail{width:max-content;flex-direction:column;gap:2px;padding:12px 0 0;background:none;border:0;border-radius:0}
-  .mt-rail .mt-tab{flex:none;position:relative;display:grid;place-items:center;width:44px;height:38px;margin-left:-8px;padding:0 14px 0 8px;border-radius:16px 0 0 16px;color:var(--dim)}   /* значок посередине между краем карточки (её отступ 14px) и областью настроек */
+  /* вкладки как ярлычки папки: выбранная одного цвета с областью настроек и переходит в неё, вогнутые углы сверху и снизу.
+     Полоса не прокручивается: кнопки сжимаются по высоте панели, прокручивается только область настроек. */
+  .mt-body{flex:1;min-height:0;display:flex;align-items:stretch;margin-left:-10px;padding-left:10px;overflow:hidden}   /* запас слева, чтобы полоса заезжала в отступ карточки и не обрезалась */
+  .mt-main{flex:1;min-width:0;min-height:0;overflow:hidden auto;scrollbar-width:thin;background:var(--s2);border-radius:12px;padding:8px 10px 10px 12px}
+  .mt-railbox{flex:none;width:54px;container-type:size;position:relative;z-index:6}
+  .mt-tabs.mt-rail{box-sizing:border-box;height:100%;width:64px;margin-left:-10px;flex-direction:column;gap:1px;padding:12px 0 0;background:none;border:0;border-radius:0}
+  .mt-rail .mt-tab{flex:0 1 48px;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border-radius:13px 0 0 13px;color:var(--dim);font-size:10px;font-weight:500;line-height:1.15}
   .mt-rail .mt-tab:hover:not(:disabled){color:var(--tx);background-color:rgba(127,127,127,.08)}
   .mt-rail .mt-tab.on,.mt-rail .mt-tab.on:hover{background-color:var(--s2);color:var(--acct2);box-shadow:none}
-  .mt-rail .mt-tab.on::before,.mt-rail .mt-tab.on::after{content:"";position:absolute;right:0;width:16px;height:16px;pointer-events:none}
-  .mt-rail .mt-tab.on::before{top:-16px;background:radial-gradient(circle at 0 0,transparent 15.5px,var(--s2) 16px)}
-  .mt-rail .mt-tab.on::after{bottom:-16px;background:radial-gradient(circle at 0 100%,transparent 15.5px,var(--s2) 16px)}
-  .mt-rail svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .mt-rail .mt-tab.on::before,.mt-rail .mt-tab.on::after{content:"";position:absolute;right:0;width:12px;height:12px;margin:0;border-radius:0;pointer-events:none}
+  .mt-rail .mt-tab.on::before{top:-12px;background:radial-gradient(circle at 0 0,transparent 11.5px,var(--s2) 12px)}
+  .mt-rail .mt-tab.on::after{bottom:-12px;background:radial-gradient(circle at 0 100%,transparent 11.5px,var(--s2) 12px)}
+  .mt-rail svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .mt-rail svg .solid{fill:currentColor;stroke:none}
-  .mt-rail .mt-tab.mark{background-image:radial-gradient(circle at 31px 8px,var(--accs) 2.5px,transparent 3px)}
-  .mt-rail .mt-tl{display:none}
-  /* раскрытая полоса: названия рядом со значками, поверх настроек; значки остаются на тех же местах */
-  .mt-tabs.mt-rail.open{margin-left:-8px;padding:11px 4px 5px;background:var(--s1);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
-  .mt-rail.open .mt-tab{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:auto;margin:0;padding:0 14px 0 5px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap}
-  .mt-rail.open svg{flex:none}
-  .mt-rail.open .mt-tl{display:block}
-  .mt-rail.open .mt-tab.on,.mt-rail.open .mt-tab.on:hover{background-color:var(--accbg)}
-  .mt-rail.open .mt-tab.on::before,.mt-rail.open .mt-tab.on::after{display:none}
-  .mt-rail.open .mt-tab.mark{background-image:radial-gradient(circle at 26px 8px,var(--accs) 2.5px,transparent 3px)}
+  .mt-rail .mt-tab.mark{background-image:radial-gradient(circle at calc(50% + 14px) 9px,var(--accs) 2.5px,transparent 3px)}
+  .mt-tl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mt-hr{flex:none;width:60%;margin:6px auto;border:0;border-top:1px solid var(--line2)}
+  /* низкая панель: кнопки ниже, чтобы все девять были видны */
+  @container (max-height:440px){
+    .mt-tabs.mt-rail{padding-top:6px}
+    .mt-rail .mt-tab{gap:0}
+    .mt-hr{margin:3px auto}
+  }
+  @container (max-height:300px){
+    .mt-tabs.mt-rail{padding-top:0;gap:0}
+    .mt-rail .mt-tab{font-size:9.5px;line-height:1.1}
+    .mt-rail svg{width:14px;height:14px}
+    .mt-hr{margin:1px auto}
+  }
   .mt-tabname{font-size:13px;font-weight:700;color:var(--tx);margin:4px 0 6px}
   .mt-clipname{font-size:12px;color:var(--tx2);font-weight:600;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt-subshead{display:flex;align-items:center;gap:4px;margin-bottom:6px}
   .mt-subshead .mt-clipname{flex:1;min-width:0;margin:0}
+  .mt-panel .mt-subshead{flex-wrap:wrap}   /* имя файла строкой, под ним две кнопки поровну: в узкой панели не вылезают */
+  .mt-panel .mt-subshead .mt-clipname{flex:1 0 100%}
+  .mt-panel .mt-subshead .btn{flex:1 1 0;min-width:0;padding-inline:2px}
+  /* ----- строки инспектора: высота 26, шаг 5, один правый край у чисел, списков, тумблеров и цветов ----- */
+  .mt-panel .mt-row{min-height:26px;margin-top:5px;font-size:12px}
+  .mt-panel .mt-row>span{min-width:0}
+  /* плашка: ползунок растянут на всю строку и служит шкалой, подпись и число лежат поверх; ромбик ключа за плашкой */
+  .mt-panel .mt-row[data-n]{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:0 6px;height:26px}
+  .mt-panel .mt-row[data-n].kf{grid-template-columns:minmax(0,1fr) 14px}
+  .mt-panel .mt-row[data-n]>span,.mt-panel .mt-row[data-n]>input{grid-area:1/1;margin:0}
+  .mt-panel .mt-row[data-n]>span{z-index:1;align-self:center;justify-self:start;max-width:calc(100% - 46px);padding-left:8px;pointer-events:none}
+  .mt-panel .mt-row[data-n]>input[type=range].vol{--sl-t:2px;width:100%;height:26px;border-radius:7px;background:var(--s3);overflow:hidden;cursor:ew-resize}
+  .mt-panel .mt-row[data-n]>input[type=range].vol::-webkit-slider-runnable-track{height:26px;background:
+    linear-gradient(to right,transparent calc(var(--sl-lo,0) * 100%),var(--accs) 0,var(--accs) calc(var(--sl-hi,0) * 100%),transparent 0) bottom / 100% 2px no-repeat,
+    linear-gradient(to right,transparent calc(var(--sl-lo,0) * 100%),rgba(var(--acl-rgb),.17) 0,rgba(var(--acl-rgb),.17) calc(var(--sl-hi,0) * 100%),transparent 0)}
+  .mt-panel .mt-row[data-n]>input[type=range].vol.mix::-webkit-slider-runnable-track{background:none}
+  /* риска исходного значения на плашке: тонкая полоска во всю высоту, подпись лежит поверх неё */
+  .mt-panel .mt-row[data-n]>input[type=range].vol[data-origin]::-webkit-slider-runnable-track{background:
+    linear-gradient(to right,transparent calc(var(--sl-x) - .5px),var(--line3) 0,var(--line3) calc(var(--sl-x) + .5px),transparent 0),
+    linear-gradient(to right,transparent calc(var(--sl-lo,0) * 100%),var(--accs) 0,var(--accs) calc(var(--sl-hi,0) * 100%),transparent 0) bottom / 100% 2px no-repeat,
+    linear-gradient(to right,transparent calc(var(--sl-lo,0) * 100%),rgba(var(--acl-rgb),.17) 0,rgba(var(--acl-rgb),.17) calc(var(--sl-hi,0) * 100%),transparent 0)}
+  .mt-panel .mt-row[data-n]>input[type=range].vol.mix[data-origin]::-webkit-slider-runnable-track{background:none}
+  .mt-panel .mt-row[data-n]>input[type=range].vol::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:26px;border:0;border-radius:0;background:transparent;box-shadow:none}
+  .mt-panel .mt-row[data-n]>input[type=range].vol:hover{background:var(--s4)}
+  .mt-panel .mt-row[data-n]>input[type=range].vol:focus-visible{outline:1.5px solid var(--accs);outline-offset:0}
+  .mt-panel .mt-row[data-n]>input[type=number]{z-index:2;align-self:center;justify-self:end;width:44px;height:22px;margin-right:2px;padding:0 4px;background:transparent;border:0;border-radius:5px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--tx)}
+  .mt-panel .mt-row[data-n]>input[type=number]:focus{background:var(--s1);outline:1.5px solid var(--accs)}
+  .mt-panel .mt-row[data-n]>.kf-d{grid-area:1/2;align-self:center}
+  .mt-panel.alt .mt-row[data-n]>input{cursor:ew-resize}
+  /* пара в ряд; в узкой панели встаёт друг под друга */
+  .mt-panel .mt-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:5px;margin-top:5px}
+  .mt-panel .mt-pair>.mt-row{margin-top:0}
+  .mt-panel .mt-pair>.mt-row[data-n]>span{max-width:calc(100% - 40px)}
+  .mt-panel .mt-pair>.mt-row[data-n]>input[type=number]{width:40px}
+  /* список: подпись слева, поле справа */
+  .mt-panel .mt-row:has(>select){display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .mt-panel .mt-row>select{flex:none;box-sizing:border-box;width:58%;height:26px;padding:0 4px;border:0;border-radius:7px;background:var(--s3);font-size:12px}
+  /* цвет, повтор и прочие строки с кнопкой: подпись слева, остальное прижато вправо, цвет — последним */
+  .mt-panel .mt-row.go{display:flex;align-items:center;gap:6px}
+  .mt-panel .mt-row.go>span:first-child{flex:1;order:-2}
+  .mt-panel .mt-row.go>.mt-style,.mt-panel .mt-row.go>.btn{order:-1}
+  .mt-panel .mt-row .btn.sm{flex:none;height:26px;padding:0 8px}
+  .mt-panel .mt-row.go>input[type=number]{flex:none;width:52px;height:26px;border:0;border-radius:7px;background:var(--s3);text-align:right}
+  .mt-panel .mt-row.go>#mtRepeatGo{order:0}
+  .mt-panel .mt-row.go>input[type=number]#mtRepeat{width:36px;text-align:center;padding:0 2px}
+  .mt-panel .mt-row.go>#mtRepeatGo{padding:0 8px}
+  .mt-panel .mt-btns:has(>.hide:only-child){display:none}
+  .mt-panel .mt-style .btn.sm{width:26px;padding:0}
+  .mt-panel .cp-sw{flex:none;width:28px;height:18px;padding:1px;border-radius:5px}
+  .mt-panel .cp-sw>i{border-radius:3px}
+  .mt-panel .cp-sw.alpha::before{inset:1px;border-radius:3px}
+  /* тумблеры и кнопки */
+  .mt-panel .sw{min-height:26px;margin-top:5px;padding:0;border:0;gap:8px;font-size:12px}
+  .mt-panel .sw>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mt-panel .sw i{width:28px;height:16px}
+  .mt-panel .sw i::after{left:1px;top:1px;width:12px;height:12px}
+  .mt-panel .sw input:checked+i::after{left:13px}
+  .mt-panel .mt-btns{flex-wrap:wrap;gap:5px;min-height:26px;margin-top:5px}
+  .mt-panel .mt-line{flex-wrap:wrap;row-gap:4px}
+  .mt-panel .mt-btns .btn.sm,.mt-panel .mt-shape-edit .btn.sm{flex:1 1 auto;height:26px;padding:0 6px;font-size:12px}
+  .mt-panel .mt-shape-edit{display:flex;margin-top:5px}
+  .mt-panel .mt-btns .ctl-b{flex:1;width:auto;height:26px;border-radius:7px;background:var(--s3)}
+  .mt-panel .mt-textarea{margin:5px 0 0;border:0;border-radius:8px;background:var(--s3);padding:7px 9px}
+  /* плитки: три в ряд, одной высоты */
+  .mt-panel .mt-anim-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:5px 0 0}
+  .mt-panel .mt-anim-t{min-height:44px;justify-content:center;padding:4px 2px;background:var(--s3);border-color:transparent}
+  .mt-panel #mtDnTiles{display:flex;flex-wrap:wrap}
+  .mt-panel #mtDnTiles .mt-anim-t{flex:1 1 auto;min-height:26px;padding:0 3px}
+  /* заголовок раздела */
+  .mt-panel .mt-sec>summary{min-height:34px}
+  .mt-panel .mt-sec[open]{padding-bottom:12px}
+  /* разделы с тумблером и «↺» в заголовке */
+  .mt-panel .mt-sec>summary>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mt-panel .mt-sec>summary em{flex:0 1 auto;min-width:0;max-width:60%;margin:0;overflow:hidden;text-overflow:ellipsis}
+  .mt-panel .mt-reset{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:var(--dim);font:inherit;font-size:14px;line-height:1;cursor:pointer}
+  .mt-panel .mt-reset:hover{background:var(--s4);color:var(--tx)}
+  .mt-panel .sw.mt-hsw{flex:none;min-height:0;margin:0}
+  .mt-panel .mt-sec.mt-off>summary>span{color:var(--dim)}
+  .mt-panel .mt-sec.mt-off{padding-bottom:0}
+  /* подпись группы и сегменты */
+  .mt-group{margin-top:10px;font-size:11px;color:var(--dim)}
+  .mt-panel .mt-row.mt-seg{display:block}
+  .mt-panel .mt-row.mt-seg>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .mt-segs{display:flex;gap:3px;padding:2px;border-radius:7px;background:var(--s3)}
+  .mt-segs button{flex:1 1 0;min-width:0;height:22px;padding:0 3px;border:0;border-radius:5px;background:none;color:var(--tx2);font:inherit;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+  .mt-segs button:hover{color:var(--tx)}
+  .mt-segs button.on{background:var(--accbg);color:var(--acct2)}
   .mt-flash{animation:mtFlash 1.6s ease-out}
   @keyframes mtFlash{0%,35%{background:var(--accbg);box-shadow:0 0 0 3px var(--accbg)}100%{background:transparent;box-shadow:0 0 0 3px transparent}}
   .mt-tabs{display:flex;gap:2px;padding:3px;background:var(--s2);border:1px solid var(--line);border-radius:12px}
@@ -577,7 +667,6 @@
   .mt-tab:hover:not(:disabled){color:var(--tx)}
   .mt-tab.on{background:var(--accbg);color:var(--acct2);box-shadow:inset 0 0 0 1px rgba(var(--acl-rgb),.5)}
   .mt-tab:disabled{opacity:.4;cursor:default}
-  .mt-tab.mark::after{content:"";display:inline-block;width:5px;height:5px;margin-left:5px;border-radius:50%;background:var(--accs);vertical-align:middle}
   /* выбор цвета (colorpick.js): поле-образец и окно */
   .cp-sw{position:relative;box-sizing:border-box;width:100%;height:20px;padding:2px;background:var(--s2);border:1px solid var(--line2);border-radius:6px;cursor:pointer;display:block}
   .cp-sw>i,.cp-recent i,.cp-cmp{display:block;width:100%;height:100%;border-radius:4px}
@@ -1162,7 +1251,6 @@
   @media (max-height:720px){
     .main{margin-top:8px}
     .card{padding:8px 12px}
-    .mt-rail .mt-tab{padding-right:12px}
     .card h2{margin-bottom:5px}
     .col{gap:6px}
     .chip{padding:2px 10px}

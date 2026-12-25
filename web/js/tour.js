@@ -36,6 +36,7 @@ const TOURS = {
     {id: 'mt.project', sel: ['#mtOpenProject', '#mtSaveProject'], kind: 'base'},
     {id: 'mt.send', sel: '#mtSend', kind: 'base'},
     {id: 'mt.board', sel: '#mtBoard', kind: 'new'},
+    {id: 'mt.insp', sel: '#mtTabs', kind: 'new'},
   ],
   play: [   // без файла видны только первые два шага, остальные покажутся, когда файл откроют
     {id: 'pl.drop', sel: '#plDrop', kind: 'base'},

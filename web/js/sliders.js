@@ -7,7 +7,8 @@ let slDrag = null;
 
 function slPlace(r) {
   const a = +r.min || 0, b = r.max === '' ? 100 : +r.max;
-  r.style.setProperty('--sl-p', b > a ? Math.min(Math.max((+r.dataset.origin - a) / (b - a), 0), 1) : 0);
+  const p = b > a ? (+r.dataset.origin - a) / (b - a) : 0;
+  r.style.setProperty('--sl-p', p > 0 && p < 1 ? p : -9);   // исходное значение на краю шкалы: риска не нужна, уводим за пределы
 }
 // Заливка шкалы (data-fill): "left" — от начала до шарика, "mid" — от риски (нуля) до шарика в сторону движения.
 // Края заливки в долях шкалы кладём в --sl-lo и --sl-hi, рисует их style.css. После программной смены value звать slFill.
@@ -41,5 +42,5 @@ addEventListener('input', e => {
 addEventListener('pointerup', slEnd, true);
 addEventListener('pointercancel', slEnd, true);
 // диапазон X и Y зависит от холста, а значит риска должна ехать вслед за min и max
-const slWatch = new MutationObserver(list => list.forEach(m => slPlace(m.target)));
-document.querySelectorAll(SL_SEL).forEach(r => { slPlace(r); slWatch.observe(r, {attributes: true, attributeFilter: ['min', 'max']}); });
+const slWatch = new MutationObserver(list => list.forEach(m => { slPlace(m.target); slFill(m.target); }));
+document.querySelectorAll(SL_SEL).forEach(r => { slPlace(r); slWatch.observe(r, {attributes: true, attributeFilter: ['min', 'max', 'data-origin']}); });

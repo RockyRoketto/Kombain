@@ -284,11 +284,12 @@ const mtShapeDo = patch => tkDo(() => mtShapePatch(patch));
 function mtShapeFill() {
   const c = tkOne(), x = c && c.shape;
   $('mtShapeBox').classList.toggle('hide', !x);
+  $('mtShapeAnimBox').classList.toggle('hide', !x);
   if (!x) return;
   $('mtShapeName').textContent = tkClipName(c);
-  $('mtShapeFillOn').checked = x.fillOn;
+  mtSecOn('fill', x.fillOn);
+  mtSecOn('sstroke', x.sw > 0);
   $('mtShapeFill').value = x.fill;
-  $('mtShapeFill').disabled = !x.fillOn;
   mtVal('mtShapeSw', mtRnd(x.sw * 100, 2));
   $('mtShapeStroke').value = x.stroke;
   $('mtShapeDash').checked = x.dash;
@@ -504,7 +505,7 @@ const mtShapePut = c => dialog(async () => {
     row.clips.push(c);
     tkSel = new Set([c.id]);
   });
-  mtTab = 'frame';
+  mtTab = 'clip';
   mtTabs();
   document.querySelector('details[data-sec=shape]').open = true;
 });

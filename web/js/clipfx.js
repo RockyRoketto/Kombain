@@ -20,7 +20,7 @@ const TK_FX_ICON = {
   level: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
 };
 // вкладка и раздел инспектора для каждого значка
-const TK_FX_AT = {speed: ['clip', 'time'], color: ['color', 'color'], key: ['color', 'key'], blur: ['fx', 'blur'], blend: ['fx', 'blend'], noise: ['sound', 'noise'], level: ['sound', 'volume']};
+const TK_FX_AT = {speed: ['clip', 'time'], color: ['color', 'light'], key: ['fx', 'key'], blur: ['fx', 'blur'], blend: ['frame', 'mix'], noise: ['sound', 'noise'], level: ['sound', 'volume']};
 const TK_BLEND_KEY = {screen: 'mt.blendScreen', 'plus-lighter': 'mt.blendAdd', lighten: 'mt.blendLighten', multiply: 'mt.blendMultiply', darken: 'mt.blendDarken', overlay: 'mt.blendOverlay', 'hard-light': 'mt.blendHard', difference: 'mt.blendDiff'};
 const tkSpeedText = c => String(c.speed).replace('.', lang === 'ru' ? ',' : '.') + '×';
 // что на клипе включено: имя значка и подпись

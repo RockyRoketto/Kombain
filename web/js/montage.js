@@ -160,7 +160,7 @@ function mtVSplitPlace() {
 }
 function mtVSplitSet(w) {
   const view = $('montView').clientWidth, left = $('mtStage').closest('.mt-view').offsetLeft;
-  const v = Math.round(Math.min(Math.max(w, 220), Math.max(view - left - 320, 220)));
+  const v = Math.round(Math.min(Math.max(w, 240), Math.max(view - left - 320, 240)));
   $('montView').style.setProperty('--mt-right', v + 'px');
   mvSizeCanvas();
   return v;
@@ -320,11 +320,12 @@ $('mtClear').onclick = mtClear;
 // Разделы свёрнуты, пока их не откроют; что открыто, запоминается. Новому разделу хватит data-sec в разметке.
 (() => {
   const key = 'konv9000.mtSecs';
-  let open = {};
-  try { open = JSON.parse(localStorage.getItem(key)) || {}; } catch (err) {}
+  const open = mtSecsOpen = {};
+  try { Object.assign(open, JSON.parse(localStorage.getItem(key))); } catch (err) {}
   $('mtPanel').querySelectorAll('details[data-sec]').forEach(d => {
     d.open = open[d.dataset.sec] ?? d.open;   // пока не трогали, как в разметке (атрибут open)
     d.addEventListener('toggle', () => {
+      if (d.classList.contains('mt-off')) return;
       open[d.dataset.sec] = d.open;
       try { localStorage.setItem(key, JSON.stringify(open)); } catch (err) {}
     });
@@ -336,44 +337,56 @@ const mtFadeSum = (a, b) => [a ? '↗' + a : '', b ? '↘' + b : ''].filter(Bool
 let mtTrimIt = null;   // что открыто в окне обрезки
 // Вкладки инспектора: полоса значков слева. Выбор запоминается; если вкладке нечего показать (нет такого клипа), видна первая доступная.
 // Точка на значке: внутри что-то изменено. Раздел, который в вкладке один, всегда открыт.
-const MT_TAB_KEY = {frame: 'mt.tab.frame', anim: 'mt.tab.anim', trans: 'mt.tab.trans', color: 'mt.tab.color', fx: 'mt.tab.fx', sound: 'mt.tab.sound', clip: 'mt.tab.clip', subs: 'mt.tab.subs', out: 'mt.tab.out'};
+const MT_TAB_KEY = {clip: 'mt.tab.clip', frame: 'mt.tab.frame', color: 'mt.tab.color', fx: 'mt.tab.fx', anim: 'mt.tab.anim', sound: 'mt.tab.sound', subs: 'mt.tab.subs', trans: 'mt.tab.trans', out: 'mt.tab.out'};
 let mtTab = 'frame';
 try { mtTab = localStorage.getItem('konv9000.mtTab2') || 'frame'; } catch (err) {}
+// Первая вкладка называется и рисуется по выбранному клипу: клип, надпись или фигура.
+const MT_CLIP_TAB = {
+  clip: ['mt.tab.clip', '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M10 2.5h4M18.5 5.5l1.5 1.5"/>'],
+  text: ['mt.tab.text', '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'],
+  shape: ['mt.tab.shape', '<rect x="3.5" y="3.5" width="11" height="11" rx="1.5"/><circle cx="15" cy="15" r="5.5"/>'],
+};
+function mtClipTab() {
+  const c = tkOne(), kind = c && c.text ? 'text' : c && c.shape ? 'shape' : 'clip', [key, icon] = MT_CLIP_TAB[kind];
+  const b = $('mtTabs').querySelector('[data-tab=clip]'), label = b.querySelector('.mt-tl');
+  MT_TAB_KEY.clip = key;
+  if (b.dataset.kind !== kind) { b.dataset.kind = kind; b.querySelector('svg').innerHTML = icon; }
+  b.dataset.i18nTitle = b.dataset.i18nAria = label.dataset.i18n = key;
+  label.textContent = b.title = t(key);
+  b.setAttribute('aria-label', t(key));
+}
 function mtHas() {
   const v = mtFrameClips().length > 0, any = tkSelected().length > 0;
-  return {frame: !!mtFrameOne(), anim: v, color: v, fx: v, sound: mtSoundClips().length > 0, clip: any, subs: true, out: true, trans: true};   // без клипа на замену идут Субтитры, а не Переходы
+  return {clip: any, frame: v, color: v, fx: v, anim: v, sound: mtSoundClips().length > 0, subs: true, trans: true, out: true};   // порядок запасной вкладки: без клипа открываются Субтитры
 }
 function mtTabs() {
   trFill();   // вкладка «Переходы» (trpanel.js)
+  mtClipTab();
   const has = mtHas(), show = has[mtTab] ? mtTab : Object.keys(has).find(k => has[k]);
   $('mtPanel').querySelectorAll('.mt-pane').forEach(p => {
     const id = p.dataset.tab, b = $('mtTabs').querySelector(`[data-tab="${id}"]`);
     p.classList.toggle('hide', id !== show);
     b.classList.toggle('on', id === show);
     b.disabled = !has[id];
-    b.classList.toggle('mark', has[id] && [...p.querySelectorAll('summary em')].some(e => e.textContent && !e.closest('.mt-one.hide')));
+    b.classList.toggle('mark', has[id] && [...p.querySelectorAll('summary em')].some(e => e.textContent && e.id !== 'mtShapeName' && !e.closest('.mt-one.hide, details.hide')));
     const secs = [...p.querySelectorAll('details[data-sec]')].filter(d => !d.closest('.hide:not(.mt-pane)'));
-    if (secs.length === 1) secs[0].open = true;
+    if (secs.length === 1 && !secs[0].classList.contains('mt-off')) secs[0].open = true;
   });
   $('mtTabName').textContent = t(MT_TAB_KEY[show]);
   $('mtNoClip').classList.toggle('hide', tkSelected().length > 0 || show === 'trans');
   const clipTab = !['subs', 'out', 'trans'].includes(show);
   $('mtClipName').classList.toggle('hide', !clipTab || !tkSelected().length);
+  mtSegSync();
+  mtResetSync();
 }
 function mtTabGo(id) {
   mtTab = id;
   try { localStorage.setItem('konv9000.mtTab2', mtTab); } catch (err) {}
   mtTabs();
 }
-// Названия у значков: полоса раскрывается, если задержать на ней мышь. Щелчок и уход мыши складывают её обратно.
-let mtRailWait = 0;
-const mtRailOpen = on => { clearTimeout(mtRailWait); $('mtTabs').classList.toggle('open', on); };
-$('mtTabs').addEventListener('pointerenter', () => { clearTimeout(mtRailWait); mtRailWait = setTimeout(() => mtRailOpen(true), 400); });
-$('mtTabs').addEventListener('pointerleave', () => mtRailOpen(false));
 $('mtTabs').addEventListener('click', e => {
   const b = e.target.closest('.mt-tab');
   if (!b || b.disabled) return;
-  mtRailOpen(false);
   mtTabGo(b.dataset.tab);
 });
 // Поиск по настройкам: строка ищется в подписях на обоих языках и в ключевых словах раздела (mt.kw.раздел).
@@ -387,7 +400,8 @@ function mtIndexBuild() {
     const tab = d.closest('.mt-pane').dataset.tab, sec = d.dataset.sec;
     const name = d.querySelector('summary [data-i18n]').dataset.i18n;
     const base = mtBoth(name) + ' ' + mtBoth('mt.kw.' + sec);
-    mtIndex.push({tab, d, el: null, key: name, hay: mtNorm(base + ' ' + mtBoth(MT_TAB_KEY[tab]))});   // раздел: по названию и ключевым словам
+    const tabs = tab === 'clip' ? Object.values(MT_CLIP_TAB).map(x => mtBoth(x[0])).join(' ') : mtBoth(MT_TAB_KEY[tab]);
+    mtIndex.push({tab, d, el: null, key: name, hay: mtNorm(base + ' ' + tabs)});   // раздел: по названию и ключевым словам
     d.querySelectorAll('.mt-row, label.sw, .mt-btns > .btn').forEach(el => {
       const lab = el.querySelector('[data-i18n]') || el;
       if (!lab.dataset.i18n) return;
@@ -401,6 +415,8 @@ function mtIndexBuild() {
 function mtHiddenBy(el) {
   const h = el.closest('.hide:not(.mt-pane)');
   if (!h) return null;
+  const s = el.closest('details.mt-tg, details[data-sec^=anim]');
+  if (s && s.contains(h) && (h.parentElement === s || h.id.startsWith('mtAnimMore')) && !s.closest('.hide:not(.mt-pane)')) return s.querySelector('summary');   // выключенный раздел и невыбранная анимация: подсветить заголовок
   const sw = h.previousElementSibling;
   return sw && sw.matches('label.sw') && !sw.closest('.hide:not(.mt-pane)') ? sw : false;
 }
@@ -422,7 +438,7 @@ function mtFind() {
     b.innerHTML = `${esc(t(x.key).replace(/<[^>]*>/g, ''))}<small>${esc(where)}</small>`;
     b.onclick = () => {
       mtTabGo(x.tab);
-      x.d.open = true;
+      if (!x.d.classList.contains('mt-off')) x.d.open = true;
       const el = mtHiddenBy(x.el || x.d) || x.el || x.d;
       el.scrollIntoView({block: 'center'});
       el.classList.remove('mt-flash'); el.offsetWidth; el.classList.add('mt-flash');
@@ -468,15 +484,14 @@ const mtSame = (list, get) => { const v = get(list[0]); return list.every(c => g
 const mtRnd = (v, n) => +v.toFixed(n);
 const mtPut = (c, key, v, none) => { if (v === none) delete c[key]; else c[key] = v; };
 const MT_COLOR = [['mtColBri', 'cBri'], ['mtColCon', 'cCon'], ['mtColMid', 'cMid'], ['mtColSat', 'cSat'], ['mtColTemp', 'cTemp'], ['mtColTint', 'cTint']];
-function mtFramePanel() { mtTextFill(); mtShapeFill(); mtFrameFill(); liveFill(); mtTabs(); kfDiamonds(); kfAnimFill(); }
+function mtFramePanel() { mtTextFill(); mtShapeFill(); mtFrameFill(); liveFill(); kfAnimFill(); mtTabs(); kfDiamonds(); }
 function mtSoundPanel() { mtSoundFill(); mtTabs(); kfDiamonds(); }
 function mtFrameFill() {
   const clips = mtFrameClips(), one = mtFrameOne();
   $('mtPanel').querySelectorAll('.mt-one').forEach(e => e.classList.toggle('hide', !one));
   if (!clips.length) return;
   const keyOn = clips.every(c => c.key);
-  $('mtKeyOn').checked = keyOn;
-  $('mtKeyBody').classList.toggle('hide', !keyOn);
+  mtSecOn('key', keyOn);
   $('mtKeyPick').classList.toggle('hide', !one);
   $('mtKeyPick').classList.toggle('on', chromaPicking());
   if (keyOn) {
@@ -487,15 +502,18 @@ function mtFrameFill() {
   }
   mtSum('mtSumKey', clips.some(c => c.key) ? '●' : '');
   MT_COLOR.forEach(([id, key]) => mtVal(id, mtSame(clips, c => mtRnd((c[key] || 0) * 100, 0))));
-  mtSum('mtSumColor', clips.some(c => chromaGraded(c) || ['gb', 'gc', 'gm', 'gs', 'gt', 'gn'].some(p => kfOn(c, p))) ? '●' : '');
+  const graded = (fields, props) => clips.some(c => fields.some(f => c[f]) || props.some(p => kfOn(c, p))) ? '●' : '';
+  mtSum('mtSumColor', graded(['cBri', 'cCon', 'cMid'], ['gb', 'gc', 'gm']));
+  mtSum('mtSumTone', graded(['cSat', 'cTemp', 'cTint'], ['gs', 'gt', 'gn']));
   const blends = new Set(clips.map(c => c.blend || '')), sel = $('mtBlend');
   if (blends.size === 1) sel.value = clips[0].blend || ''; else sel.selectedIndex = -1;   // у выбранных клипов режимы разные
-  mtSum('mtSumBlend', blends.size > 1 ? '●' : sel.value ? sel.selectedOptions[0].textContent : '');
+  const alpha = one && one.op !== undefined ? mtRnd(one.op * 100, 0) + '%' : '';
+  mtSum('mtSumBlend', [alpha, blends.size > 1 ? '●' : sel.value ? sel.selectedOptions[0].textContent : ''].filter(Boolean).join(' · '));
+  mtSecOn('blur', clips.some(c => c.blur || kfOn(c, 'bl')));
   const blur = mtSame(clips, c => mtRnd((c.blur || 0) * 100, 2)), shOn = clips.every(c => c.shA || kfOn(c, 'sa'));
   mtVal('mtBlur', blur);
   mtSum('mtSumBlur', blur ? blur + '%' : clips.some(c => c.blur) ? '●' : '');
-  $('mtShOn').checked = shOn;
-  $('mtShBody').classList.toggle('hide', !shOn);
+  mtSecOn('shadow', shOn);
   if (shOn) {
     $('mtShC').value = clips[0].shC || '#000000';
     mtVal('mtShA', mtSame(clips, c => mtRnd((c.shA || 0) * 100, 0)));
@@ -508,7 +526,6 @@ function mtFrameFill() {
   mtVal('mtFadeIn', fadeIn);
   mtVal('mtFadeOut', fadeOut);
   mtFadeMax(clips, 'mtFadeIn', 'mtFadeOut');
-  mtSum('mtSumFade', mtFadeSum(fadeIn, fadeOut));
   if (!one) return;
   const b = mvBox(one), f = mvFitBox(one), d = mvCanvasDims(), o = mvCropOf(one);
   const x = Math.round((b.x + b.w / 2 - .5) * d.w), y = Math.round((b.y + b.h / 2 - .5) * d.h), scale = mtRnd(b.w / f.w * 100, 1), rot = one.rot || 0;
@@ -525,7 +542,7 @@ function mtFrameFill() {
   mtVal('mtCropR', crop[1]);
   mtVal('mtCropT', crop[2]);
   mtVal('mtCropB', crop[3]);
-  mtSum('mtSumMotion', x || y || scale !== 100 || rot || op !== 100 ? `${scale}% · ${rot}°` + (op !== 100 ? ` · ${op}%` : '') : '');
+  mtSum('mtSumMotion', x || y || scale !== 100 || rot ? `${scale}% · ${rot}°` : '');
   mtSum('mtSumCrop', crop.some(Boolean) || ['kl', 'kr', 'kt', 'kb'].some(p => kfOn(one, p)) ? '●' : '');
   $('mtCropMouse').classList.toggle('on', mv.crop === one.id);
 }
@@ -543,9 +560,16 @@ function mtSoundFill() {
   mtSum('mtSumAFade', mtFadeSum(fadeIn, fadeOut));
 }
 // число и ползунок одного ряда; разные значения у нескольких клипов: поле пустое, ползунок в начале
-function mtVal(id, v) { $(id).value = v; $(id + 'R').value = v === '' ? +$(id + 'R').min || 0 : v; }
-function mtBounds(id, a, b) { $(id).min = $(id + 'R').min = a; $(id).max = $(id + 'R').max = b; }
-function mtFadeMax(clips, ...ids) { const m = mtRnd(Math.max(...clips.map(tkLen)), 2); ids.forEach(id => { $(id).max = $(id + 'R').max = m; }); }
+function mtVal(id, v) {
+  const num = $(id), rng = $(id + 'R');
+  num.value = v;
+  num.placeholder = v === '' ? '—' : '';
+  rng.value = v === '' ? +rng.min || 0 : v;
+  rng.classList.toggle('mix', v === '');
+  slFill(rng);
+}
+function mtBounds(id, a, b) { $(id).min = $(id + 'R').min = a; $(id).max = $(id + 'R').max = b; slFill($(id + 'R')); }
+function mtFadeMax(clips, ...ids) { const m = mtRnd(Math.max(...clips.map(tkLen)), 2); ids.forEach(id => { $(id).max = $(id + 'R').max = m; slFill($(id + 'R')); }); }
 const mtLive = () => { mvShow(); mtFramePanel(); mtSoundPanel(); tkWavesView(); };   // громкость и плавность видно на волне сразу
 // Ряд панели: ползунок и число двигают одно значение, Alt с мышью влево-вправо тоже (k: сколько единиц на пиксель).
 // set меняет клипы без отмены; всё движение отменяется одним шагом.
@@ -602,6 +626,15 @@ $('mtPanel').addEventListener('pointerdown', e => {
   panel.addEventListener('pointerup', up);
   panel.addEventListener('pointercancel', up);
 }, true);
+// Подпись на плашке не влезла и кончается многоточием: полный текст в подсказке.
+$('mtPanel').addEventListener('pointerover', e => {
+  const sw = e.target.closest('.sw>span');
+  if (sw) { if (sw.scrollWidth > sw.clientWidth) sw.title = sw.textContent; else sw.removeAttribute('title'); }
+  const row = e.target.matches('input') && e.target.closest('.mt-row[data-n]');
+  if (!row) return;
+  const s = row.firstElementChild;
+  if (s.scrollWidth > s.clientWidth) e.target.title = s.textContent + '. ' + row.title; else e.target.removeAttribute('title');
+});
 const mtBoxRow = (id, k, fn) => mtRow(id, k, v => { const c = mtFrameOne(); if (c) fn(c, v, mvBox(c)); });
 mtBoxRow('mtPosX', 2, (c, v, b) => mvSetBox(c, v / mvCanvasDims().w + .5 - b.w / 2, b.y, b.w, b.h));
 mtBoxRow('mtPosY', 2, (c, v, b) => mvSetBox(c, b.x, v / mvCanvasDims().h + .5 - b.h / 2, b.w, b.h));
@@ -625,10 +658,6 @@ $('mtCropMouse').onclick = () => {
   mtFramePanel();
   mvFrameDraw();
 };
-$('mtFrameReset').onclick = () => {
-  const c = mtFrameOne();
-  if (c) tkDo(() => ['x', 'y', 'w', 'h', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'kf', 'anim'].forEach(key => delete c[key]));
-};
 const mtFadeRow = (id, key, list) => mtRow(id, .02, v => list().forEach(c => mtPut(c, key, mtRnd(Math.min(Math.max(v, 0), tkLen(c)), 2), 0)));
 mtFadeRow('mtFadeIn', 'fadeIn', mtFrameClips);
 mtFadeRow('mtFadeOut', 'fadeOut', mtFrameClips);
@@ -650,7 +679,6 @@ mtColor('mtKeyColor', v => mtFrameClips().forEach(c => { if (c.key) c.key = v; }
 $('mtKeyPick').addEventListener('click', () => { chromaPickToggle(); mtFramePanel(); });
 // цветокоррекция: в панели от -100 до 100, в клипе доли
 MT_COLOR.forEach(([id, key]) => mtRow(id, .5, v => mtFrameClips().forEach(c => mtPut(c, key, mtRnd(Math.min(Math.max(v, -100), 100) / 100, 3), 0))));
-$('mtColorReset').onclick = () => tkDo(() => mtFrameClips().forEach(c => { MT_COLOR.forEach(x => delete c[x[1]]); ['gb', 'gc', 'gm', 'gs', 'gt', 'gn'].forEach(p => kfSet(c, p, [])); }));
 $('mtBlend').addEventListener('change', e => { const v = e.target.value; tkDo(() => mtFrameClips().forEach(c => mtPut(c, 'blend', v, ''))); });
 // размытие и тень: в панели проценты высоты кадра, в клипе доли; предел как tlMaxBlur в timeline.go
 const mtFxRow = (id, key, lo, hi, on) => mtRow(id, .05, v => mtFrameClips().forEach(c => { if (!on || c.shA || kfOn(c, 'sa')) mtPut(c, key, mtRnd(Math.min(Math.max(v, lo), hi) / 100, 4), 0); }));
@@ -719,6 +747,9 @@ function mtSubsFill() {
   $('mtSubsRedo').classList.toggle('hide', !src.classList.contains('hide'));
   $('mtSubsHead').classList.toggle('hide', !s);
   document.querySelectorAll('.mt-subsec').forEach(d => d.classList.toggle('hide', !s));
+  // «Заменить»: распознавание встаёт под остальными разделами; пока субтитров нет — первым
+  const pane = src.parentElement;
+  if (s) { if (pane.lastElementChild !== src) pane.append(src); } else if ($('mtSubsErr').nextElementSibling !== src) $('mtSubsErr').after(src);
   mtSum('mtSumSubs', s ? t({track: 'mt.subsTrack', both: 'mt.subsBoth'}[s.mode] || 'mt.subsBurn') : '');
   $('mtSubsName').textContent = s ? base(s.path) : '';
   $('mtSubsName').title = s ? s.path : '';
@@ -734,6 +765,7 @@ function mtSubsFill() {
   $('mtSubsTrk').disabled = s.mode === 'track';
   mtFontPut($('mtSubsFont'), s.font);
   $('mtSubsPos').value = s.pos;
+  mtSegSync();
   mtVal('mtSubsSize', mtRnd(s.size * 100, 1));
   $('mtSubsColor').value = s.color || '#ffffff';
   $('mtSubsBackOn').checked = !!s.back;

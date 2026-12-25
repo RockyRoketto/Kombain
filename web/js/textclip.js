@@ -206,6 +206,7 @@ function mtTextPatch(patch) {
 function mtTextFill() {
   const c = tkOne(), x = c && c.text;
   $('mtTextBox').classList.toggle('hide', !x);
+  $('mtTextAnimBox').classList.toggle('hide', !x);
   if (!x) return;
   if (document.activeElement !== $('mtTextS')) $('mtTextS').value = x.s;
   mtFontPut($('mtTextFont'), x.font);
@@ -216,8 +217,8 @@ function mtTextFill() {
   $('mtTextBold').classList.toggle('on', x.bold);
   $('mtTextItalic').classList.toggle('on', x.italic);
   $('mtTextAlign').value = x.align;
-  $('mtTextBackOn').checked = !!x.back;
-  $('mtTextBackBody').classList.toggle('hide', !x.back);
+  mtSecOn('back', !!x.back);
+  mtSecOn('stroke', x.stroke > 0);
   $('mtTextBack').value = x.back || '#000000';
   mtVal('mtTextBackA', Math.round(x.backA * 100));
   const fk = x.fx ? x.fx.k : '';
@@ -225,6 +226,7 @@ function mtTextFill() {
   $('mtTextFxBody').classList.toggle('hide', !fk);
   if (fk) {
     $('mtTextFxRateL').textContent = t(fk === 'word' ? 'mt.fxWps' : 'mt.fxCps');
+    $('mtTextFxRateR').dataset.origin = MT_TEXT_FX[fk];
     if (document.activeElement !== $('mtTextFxRate')) mtVal('mtTextFxRate', mtRnd(mtTextFxRate(x.fx), 1));
   }
 }
@@ -302,7 +304,7 @@ const mtTextAdd = (fx, fy) => dialog(async () => {
     row.clips.push(c);
     tkSel = new Set([c.id]);
   });
-  mtTab = 'frame';
+  mtTab = 'clip';
   mtTabs();
   document.querySelector('details[data-sec=text]').open = true;
   $('mtTextS').focus();
