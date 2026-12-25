@@ -358,6 +358,9 @@ func aiRemove(id string) error {
 	if aiInstaller.state().Active {
 		return errT("ai.jobBusy")
 	}
+	if q := genLive.Load(); q != nil && q.busy() { // модель может быть занята прямо сейчас
+		return errT("ai.engineBusy")
+	}
 	if genEng != nil {
 		genEng.Stop()
 	}
@@ -439,6 +442,10 @@ func (s *Server) aiRoutes(mux *http.ServeMux) {
 				return
 			}
 			body.Path = dir
+		}
+		if q := genLive.Load(); q != nil && q.busy() {
+			writeJSON(w, map[string]any{"error": tr("ai.engineBusy")})
+			return
 		}
 		if err := aiSetRoot(body.Path); err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})

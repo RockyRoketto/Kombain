@@ -61,6 +61,25 @@ func downloadOpt(parent context.Context, url, path string, size, limit int64, ex
 	stall := time.AfterFunc(dlStall, cancel)
 	defer stall.Stop()
 
+	if resume && size > 0 {
+		// скачано целиком, но не переименовано (программу закрыли в этот миг): второй раз не качаем, сумму проверит вызывающий
+		if st, err := os.Stat(path); err == nil && st.Size() == size {
+			if extra != nil {
+				f, err := os.Open(path)
+				if err != nil {
+					return 0, err
+				}
+				_, err = io.Copy(extra, f)
+				f.Close()
+				if err != nil {
+					return 0, err
+				}
+			}
+			progress(100)
+			return size, nil
+		}
+	}
+
 	var have int64
 	if resume && size > 0 {
 		if st, err := os.Stat(path); err == nil && st.Size() > 0 && st.Size() < size {
@@ -281,7 +300,7 @@ func (s *Server) tryDownload(url string) error {
 				os.Remove(tmp)
 				return err
 			}
-			return os.Rename(tmp, filepath.Join(dir, ffName()))
+			return replaceFile(context.Background(), tmp, filepath.Join(dir, ffName()))
 		}
 	}
 	return errT("err.ffNotInArchive")

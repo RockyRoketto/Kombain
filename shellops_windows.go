@@ -59,6 +59,14 @@ func hasTrash(path string) bool {
 	return err == nil && windows.GetDriveType(root) == windows.DRIVE_FIXED
 }
 
+// explorerCmd: Проводник с папкой dir. Кавычки ставим сами: Go берёт в кавычки только пути с пробелом, а Проводник
+// делит путь с запятой на части и открывает не ту папку.
+func explorerCmd(dir string) *exec.Cmd {
+	cmd := exec.Command("explorer")
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer "` + dir + `"`}
+	return cmd
+}
+
 // revealFile открывает папку в Проводнике с выделенным файлом. Кавычки ставим сами: Проводник не понимает
 // стандартное экранирование Go, если весь аргумент /select,… взят в кавычки.
 func revealFile(path string) {

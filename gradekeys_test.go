@@ -53,8 +53,9 @@ func TestGradeKeysRender(t *testing.T) {
 			check("реверс, начало", p, 0, Clip{ColBri: kfAt(keys.GB, 1.97)})
 			check("реверс, конец", p, 0.9, Clip{ColBri: kfAt(keys.GB, 1.07)})
 		} else {
-			check("скорость, начало", p, 0.02, Clip{ColBri: kfAt(keys.GB, 1.04)})
-			check("скорость, конец", p, 0.45, Clip{ColBri: kfAt(keys.GB, 1.9)})
+			// показывается ближайший следующий кадр: 1-й и 14-й, это 1/30 и 14/30 с дорожки
+			check("скорость, начало", p, 0.02, Clip{ColBri: kfAt(keys.GB, 1+2.0/30)})
+			check("скорость, конец", p, 0.45, Clip{ColBri: kfAt(keys.GB, 1+28.0/30)})
 		}
 	}
 }
@@ -64,5 +65,19 @@ func TestGradeKeysFit(t *testing.T) {
 	k.fit()
 	if k.GB[0].V != 1 || k.GC[0].V != -1 || k.GM[0].V != 1 || k.GS[0].V != -1 || k.GT[0].V != 1 || k.GN[0].V != -1 || !k.gradeKeyed() || k.moves() || !k.any() {
 		t.Errorf("после fit: %+v", k)
+	}
+}
+
+// ключи цвета не включают слой эффектов, а ключи кадрирования — цветокоррекцию
+func TestKeysKinds(t *testing.T) {
+	one := []Key{{S: 0, V: .1}, {S: 1, V: .2}}
+	if k := (&Keys{GB: one}); k.fxKeyed() || !k.gradeKeyed() || k.cropKeyed() {
+		t.Error("ключи цвета")
+	}
+	if k := (&Keys{KL: one}); k.fxKeyed() || k.gradeKeyed() || !k.cropKeyed() {
+		t.Error("ключи кадрирования")
+	}
+	if k := (&Keys{SA: one}); !k.fxKeyed() || k.gradeKeyed() || k.cropKeyed() {
+		t.Error("ключи тени")
 	}
 }

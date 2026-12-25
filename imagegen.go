@@ -343,6 +343,10 @@ func (q *genQueue) runTask(parent context.Context, t *GenTask) {
 			}
 		})
 	}
+	if err := ctx.Err(); err != nil { // отменили, пока ждали видеокарту: чужое не выгружаем, движок не запускаем
+		fail(err, "")
+		return
+	}
 	set, err := q.resolve(t.Model)
 	if err != nil {
 		fail(err, "model")

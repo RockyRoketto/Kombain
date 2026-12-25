@@ -32,7 +32,7 @@ function bdOrder(up, step) {
   } else {
     if (!up) list.reverse();
     for (const p of list.filter(p => bd.sel.has(p.id)).reverse()) {
-      const i = list.indexOf(p), j = list.findIndex((q, n) => n > i && !bd.sel.has(q.id) && bdCross(q, bdRect(p)));
+      const i = list.indexOf(p), j = list.findIndex((q, n) => n > i && !bd.sel.has(q.id) && bdCross(q, bdBox([p])));
       if (j > 0) { list.splice(i, 1); list.splice(j, 0, p); }
     }
     if (!up) list.reverse();
@@ -105,7 +105,7 @@ function bdTidy() {
   const snap = bdSnap(), rows = [];
   const all = list.map(l => bdBlock(l, true));
   const b = bdBox(all), mine = new Set(all.flatMap(u => u.own));
-  const wall = bd.items.filter(p => p.lock && !mine.has(p) && !bdIsArr(p) && !bdIsSec(p) && !all.some(u => bdCross(u, bdRect(p))));   // закреплённое, на котором ничего из этого не лежало: не накрыть его
+  const wall = bd.items.filter(p => p.lock && !mine.has(p) && !bdIsArr(p) && !bdIsSec(p) && !all.some(u => bdCross(u, bdBox([p]))));   // закреплённое, на котором ничего из этого не лежало: не накрыть его
   for (const p of all.slice().sort((p, q) => p.y - q.y)) {
     const r = rows.at(-1);
     if (r && p.y < r[0].y + (h || r[0].h) * .6) r.push(p); else rows.push([p]);

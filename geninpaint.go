@@ -233,6 +233,7 @@ func (p *genPatch) apply(gen []byte) ([]byte, error) {
 			for c := 0; c < 3; c++ {
 				out.Pix[oi+c] = uint8(float32(out.Pix[oi+c])*(1-a) + float32(sc.Pix[si+c])*a + 0.5)
 			}
+			out.Pix[oi+3] = uint8(float32(out.Pix[oi+3])*(1-a) + 255*a + 0.5) // нарисованное на прозрачном месте видно
 		}
 	}
 	var buf bytes.Buffer

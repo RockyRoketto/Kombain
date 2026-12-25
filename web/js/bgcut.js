@@ -44,14 +44,14 @@ async function bgRun() {
   const outDir = bgOutMode === 'folder' ? $('bgOutDir').value.trim() : '';
   bgBusy = true; bgAbort = new AbortController(); bgRender();
   const outs = [];
-  let done = 0, fail = 0, last = '', stopped = false;
+  let done = 0, fail = 0, last = '', stopped = false, noModel = false;
   for (const it of bgPending()) {
     it.st = 'run'; it.t0 = Date.now(); bgRender();
     const r = await api('bg-file', {path: it.path, outDir}, bgAbort.signal);
     if (r.aborted) { stopped = true; break; }
     if (r.error) {
       it.st = 'error'; it.msg = r.error; fail++;
-      if (r.needModel) { bgNeedModel(r.error); break; }
+      if (r.needModel) { noModel = true; bgNeedModel(r.error); break; }
     } else { it.st = 'ok'; it.out = r.path; done++; last = r.path; outs.push(r.path); }
     bgRender();
   }
@@ -62,7 +62,7 @@ async function bgRun() {
   // следующий шаг — «Доработать» у первой готовой строки
   const first = bgFiles.find(f => f.st === 'ok');
   if (done && first) nextGlow(`#bgList [data-bgf="${CSS.escape(first.path)}"]`);
-  else if (fail) toast({type: 'warn', title: t('gg.bgFail'), text: esc(bgFiles.find(f => f.st === 'error').msg), ttl: 8000});
+  else if (fail && !stopped && !noModel) toast({type: 'warn', title: t('gg.bgFail'), text: esc(bgFiles.find(f => f.st === 'error').msg), ttl: 8000});
 }
 function bgNeedModel(msg) {
   toast({type: 'warn', title: t('gg.bgFail'), text: esc(msg), ttl: 8000, actions: [{t: t('gn.err.models'), fn: () => { setTab('gen'); gmOpen(true); }}]});

@@ -174,9 +174,9 @@ func imgArgs(in, out string, o imgOpts) []string {
 	if len(parts) > 0 {
 		args = append(args, "-filter_complex", strings.Join(parts, ";"), "-map", "["+cur+"]")
 	}
-	q := clampInt(o.Quality, 1, 100)
-	if q == 0 {
-		q = 85
+	q := 85 // качество не прислали
+	if o.Quality != 0 {
+		q = clampInt(o.Quality, 1, 100)
 	}
 	switch ext {
 	case ".jpg":
@@ -221,7 +221,10 @@ func (s *Server) imgBatchRoutes(mux *http.ServeMux) {
 			writeJSON(w, map[string]any{"error": tr("err.noFile")})
 			return
 		}
-		if s.ffmpeg == "" {
+		s.mu.Lock()
+		ff := s.ffmpeg
+		s.mu.Unlock()
+		if ff == "" {
 			writeJSON(w, map[string]any{"error": tr("whisper.noFFmpeg")})
 			return
 		}
@@ -229,7 +232,7 @@ func (s *Server) imgBatchRoutes(mux *http.ServeMux) {
 			writeJSON(w, map[string]any{"error": tr("img.noWm")})
 			return
 		}
-		out, err := runImgFile(r.Context(), s.ffmpeg, body.Path, body.Opts)
+		out, err := runImgFile(r.Context(), ff, body.Path, body.Opts)
 		if err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})
 			return

@@ -769,7 +769,8 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 	if graded { // после удаления фона: ключ смотрит на цвета файла, как в просмотре
 		chain = append(chain, tlGradeChain(c, fps, deep)...)
 	}
-	fx := c.Blur > 0 || c.ShadowA > 0 || c.Keys.fxKeyed()
+	// ключи кадрирования тоже требуют слоя с прозрачностью: полосы встают с точностью до точки, без огрубления цвета 4:2:0
+	fx := c.Blur > 0 || c.ShadowA > 0 || c.Keys.fxKeyed() || c.Keys.cropKeyed()
 	if keyed && flat && !fx { // с эффектами чёрное подставляется после них
 		chain = append(chain, "format=yuva444p", "premultiply=inplace=1")
 	}

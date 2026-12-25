@@ -109,7 +109,7 @@ func whisperFetch(ctx context.Context, f whisperFile, dst string, progress func(
 		os.Remove(part)
 		return errT("whisper.badFile")
 	}
-	return os.Rename(part, dst)
+	return replaceFile(ctx, part, dst)
 }
 
 // whisperUnpack: из архива нужна только сама программа и её библиотеки. Папки внутри архива не учитываются, поэтому выйти за dir нельзя.

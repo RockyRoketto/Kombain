@@ -316,8 +316,7 @@ func aiFetch(ctx context.Context, f CatFile, dst string, progress func(done int6
 		os.Remove(part)
 		return errT("ai.badFile", f.Name)
 	}
-	os.Remove(dst)
-	return os.Rename(part, dst)
+	return replaceFile(ctx, part, dst) // антивирус мог ещё держать только что скачанный файл
 }
 
 // aiPlan: модель и всё, что ей нужно, в порядке установки (сначала зависимости). Уже стоящее не входит.

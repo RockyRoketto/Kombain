@@ -335,7 +335,7 @@ func tlVolKeys(c tlClip, fps float64) []string {
 
 // fxKeyed: есть ключи размытия или тени. Такие эффекты считаются после выбора кадров клипа (tlClipChain)
 func (k *Keys) fxKeyed() bool {
-	return k != nil && len(k.B)+len(k.SA)+len(k.SX)+len(k.SY)+len(k.SB)+len(k.GB)+len(k.GC)+len(k.GM)+len(k.GS)+len(k.GT)+len(k.GN)+len(k.KL)+len(k.KR)+len(k.KT)+len(k.KB) > 0
+	return k != nil && len(k.B)+len(k.SA)+len(k.SX)+len(k.SY)+len(k.SB) > 0
 }
 
 // blur: ключи размытия, у пустого Keys их нет
@@ -360,7 +360,7 @@ func (k *Keys) pick(f func(*Keys) []Key) []Key {
 
 // gradeKeyed: есть ключи цветокоррекции
 func (k *Keys) gradeKeyed() bool {
-	return k != nil && len(k.GB)+len(k.GC)+len(k.GM)+len(k.GS)+len(k.GT)+len(k.GN)+len(k.KL)+len(k.KR)+len(k.KT)+len(k.KB) > 0
+	return k != nil && len(k.GB)+len(k.GC)+len(k.GM)+len(k.GS)+len(k.GT)+len(k.GN) > 0
 }
 
 // pickG: ключи i-й цветовой настройки: 0 яркость, 1 контраст, 2 средние тона, 3 насыщенность, 4 температура, 5 оттенок

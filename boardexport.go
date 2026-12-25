@@ -5,6 +5,7 @@ package main
 // и пишет файл. PDF — одна страница с одной картинкой (pdf_images.go).
 
 import (
+	"context"
 	"encoding/json"
 	"image"
 	"image/color"
@@ -75,7 +76,7 @@ func boardExportWrite(path string, r io.Reader) (size int64, err error) {
 		return 0, errBoardBad
 	}
 	if !pdf {
-		if err := os.Rename(part, path); err != nil {
+		if err := replaceFile(context.Background(), part, path); err != nil {
 			return 0, err
 		}
 		return fileSize(path), nil
@@ -100,7 +101,7 @@ func boardExportWrite(path string, r io.Reader) (size int64, err error) {
 		os.Remove(path + ".pdf-tmp.part")
 		return 0, err
 	}
-	if err := os.Rename(path+".pdf-tmp.part", path); err != nil {
+	if err := replaceFile(context.Background(), path+".pdf-tmp.part", path); err != nil {
 		os.Remove(path + ".pdf-tmp.part")
 		return 0, err
 	}

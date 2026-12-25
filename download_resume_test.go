@@ -46,3 +46,19 @@ func TestDownloadResume(t *testing.T) {
 		}
 	}
 }
+
+// файл скачан целиком, но не переименован: в сеть не ходим, сумма считается по диску
+func TestDownloadResumeComplete(t *testing.T) {
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }))
+	defer srv.Close()
+	data := bytes.Repeat([]byte("kb"), 5000)
+	path := filepath.Join(t.TempDir(), "f.part")
+	os.WriteFile(path, data, 0o644)
+	h, last := sha256.New(), 0.0
+	n, err := downloadResume(context.Background(), srv.URL, path, int64(len(data)), int64(len(data))+1, h, func(p float64) { last = p })
+	want := sha256.Sum256(data)
+	if err != nil || n != int64(len(data)) || hits != 0 || last != 100 || !bytes.Equal(h.Sum(nil), want[:]) {
+		t.Errorf("n=%d err=%v запросов %d, прогресс %v", n, err, hits, last)
+	}
+}

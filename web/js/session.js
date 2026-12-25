@@ -2,6 +2,7 @@
 // buttons: [{id, text, primary}]. Ответ: id нажатой кнопки, Esc даёт 'cancel'.
 let askDone = null;
 function askBox(title, text, buttons) {
+  if (askDone) askDone('cancel');   // прежний вопрос ещё открыт: он считается отменённым, иначе его действие зависнет
   $('askTitle').textContent = title;
   $('askText').textContent = text;
   $('askText').classList.toggle('hide', !text);

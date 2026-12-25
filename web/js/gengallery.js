@@ -307,7 +307,9 @@ function ggLbStep(d) {
 const ggCur = () => gg.lb && gg.lb.list[gg.lb.i];
 
 // все списки держат свои копии; отметку избранного и удаление надо разнести по всем
-function ggEach(path, fn) { for (const l of [gg.strip, gg.items]) l.forEach((x, i) => { if (x.path === path) fn(x, i, l); }); }
+// списки, где может лежать картинка. У окна просмотра бывает свой, прежний: лента и сетка после новой картинки грузятся заново
+const ggLists = () => new Set([gg.strip, gg.items, ...(gg.lb ? [gg.lb.list] : [])]);
+function ggEach(path, fn) { for (const l of ggLists()) l.forEach((x, i) => { if (x.path === path) fn(x, i, l); }); }
 
 async function ggFav() {
   const x = ggCur(); if (!x) return;
@@ -324,9 +326,9 @@ async function ggDel() {
   const x = ggCur(); if (!x) return;
   if (ggErr(await api('gen-delete', {paths: [x.path]}))) return;
   const lb = gg.lb;
-  for (const l of [gg.strip, gg.items]) { const k = l.findIndex(y => y.path === x.path); if (k >= 0) l.splice(k, 1); }
+  for (const l of ggLists()) { const k = l.findIndex(y => y.path === x.path); if (k >= 0) l.splice(k, 1); }
   toast({type: 'info', title: t('gg.deleted'), text: esc(base(x.path)), ttl: 4000});
-  if (!lb.list.length) ggLbClose(); else { lb.i = Math.min(lb.i, lb.list.length - 1); ggLbRender(); }
+  if (!lb) {} else if (!lb.list.length) ggLbClose(); else { lb.i = Math.min(lb.i, lb.list.length - 1); ggLbRender(); }
   gg.all--;
   if (gg.page) { gg.page.all--; gg.page.total--; if (x.meta.fav) gg.page.favs--; }
   ggStripRender();

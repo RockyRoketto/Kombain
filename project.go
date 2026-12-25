@@ -3,6 +3,7 @@ package main
 // Файл проекта монтажа: JSON, который собирает страница. Внутри пути к исходникам, сами видео в него не входят.
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -33,11 +34,14 @@ func writeProject(path string, data []byte) (string, error) {
 		return "", err
 	}
 	_, err = tmp.Write(data)
+	if err == nil {
+		err = tmp.Sync() // иначе при отключении питания на месте проекта может остаться пустой файл
+	}
 	if e := tmp.Close(); err == nil {
 		err = e
 	}
 	if err == nil {
-		err = os.Rename(tmp.Name(), path)
+		err = replaceFile(context.Background(), tmp.Name(), path)
 	}
 	if err != nil {
 		os.Remove(tmp.Name())

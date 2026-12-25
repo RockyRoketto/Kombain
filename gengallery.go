@@ -514,7 +514,26 @@ func genDIB(img image.Image) []byte {
 	le(8, uint32(h))
 	out[12], out[14] = 1, 32 // плоскостей 1, бит на точку 32; сжатия нет (BI_RGB)
 	le(20, uint32(w*h*4))
+	// PNG раскодируется в NRGBA или RGBA: строки читаются прямо, без вызова At на каждую точку
+	var pix []uint8
+	var stride int
+	solid := false
+	switch m := img.(type) {
+	case *image.NRGBA:
+		pix, stride = m.Pix[m.PixOffset(b.Min.X, b.Min.Y):], m.Stride
+	case *image.RGBA: // непрозрачная совпадает с NRGBA
+		if solid = m.Opaque(); solid {
+			pix, stride = m.Pix[m.PixOffset(b.Min.X, b.Min.Y):], m.Stride
+		}
+	}
 	for y := h - 1; y >= 0; y-- {
+		if pix != nil {
+			row := pix[y*stride : y*stride+w*4]
+			for i := 0; i < len(row); i += 4 {
+				out = append(out, row[i+2], row[i+1], row[i], row[i+3])
+			}
+			continue
+		}
 		for x := 0; x < w; x++ {
 			c := color.NRGBAModel.Convert(img.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
 			out = append(out, c.B, c.G, c.R, c.A)

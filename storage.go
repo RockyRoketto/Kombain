@@ -77,12 +77,13 @@ func storageParts() []StoragePart {
 	return append(parts, aiStorageParts()...)
 }
 
-// cacheClear стирает то, что программа сделает заново: копии для просмотра, картинки надписей,
+// cacheClear стирает то, что программа сделает заново: копии для просмотра, уменьшенные копии картинок доски, картинки надписей,
 // сырые времена распознавания. Перетащенные файлы и правки субтитров
 // и недокачанное обновление могут быть в работе прямо сейчас, их чистит cacheTidy при запуске.
 func cacheClear() {
 	proxyClear()
 	os.RemoveAll(textDir())
+	os.RemoveAll(boardDir()) // сами картинки открытых досок лежат в board-src, их не трогаем
 	os.Remove(filepath.Join(cacheDir(), "whisper-last.json"))
 }
 

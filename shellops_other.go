@@ -2,7 +2,10 @@
 
 package main
 
-import "os"
+import (
+	"os"
+	"os/exec"
+)
 
 // moveToTrash: вне Windows корзины нет, удаляем сразу (программа собирается для Windows, это для тестов)
 func moveToTrash(paths []string) error {
@@ -17,6 +20,8 @@ func moveToTrash(paths []string) error {
 func hasTrash(path string) bool { return false }
 
 func revealFile(path string) {}
+
+func explorerCmd(dir string) *exec.Cmd { return exec.Command("explorer", dir) }
 
 func copyImage(pngData []byte, dib []byte) error { return errT("dlg.onlyWindows") }
 func copyText(text string) error                 { return errT("dlg.onlyWindows") }

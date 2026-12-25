@@ -184,6 +184,7 @@ async function gopGo() {
     // klein: указание «дорисуй размытое…» сервер ставит сам перед промтом со стилем (genOutLead) и убирает
     // прежнее у уже дорисованной картинки
     if (klein) { prompt = expanded || prompt; expanded = ''; }
+    if (gop.x !== x) return;   // закрыли рамку, пока ждали, — значит, передумали
     const neg = [r.negative, 'duplicate, cloned, extra arms, extra hands, second person'].filter(Boolean).join(', ');
     const res = await api('gen-add', {model, preset, negative: neg, ratio: r.ratio || '1:1', count: gn.set.count, seed: -1,
       steps: same ? r.steps || 0 : 0, cfg: same ? r.cfg || 0 : 0, preview: gn.set.build, refs: [], prompt, expanded, init: x.path, outpaint: [...gop.e], outNew: !!what});

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"testing"
 )
@@ -147,5 +148,28 @@ func TestGenInpStrength(t *testing.T) {
 		if got := genInpStrength(c.in); got != c.want {
 			t.Errorf("genInpStrength(%v) = %v, want %v", c.in, got, c.want)
 		}
+	}
+}
+
+// перерисовка прозрачного места: новое видно целиком, остальное прозрачное, как было
+func TestGenInpaintAlpha(t *testing.T) {
+	src := inpPNG(t, inpFill(600, 600, color.NRGBA{}))
+	mask := image.NewNRGBA(image.Rect(0, 0, 600, 600))
+	draw.Draw(mask, image.Rect(200, 200, 300, 300), image.White, image.Point{}, draw.Src)
+	patch, _, _, w, h, err := genInpaintPrep(src, inpPNG(t, mask), 512, 512)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := patch.apply(inpPNG(t, inpFill(w, h, color.NRGBA{10, 10, 200, 255})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(x, y int) uint8 { return color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA).A }
+	if at(250, 250) != 255 || at(5, 5) != 0 {
+		t.Errorf("прозрачность внутри %d, снаружи %d", at(250, 250), at(5, 5))
 	}
 }

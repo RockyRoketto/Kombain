@@ -345,3 +345,20 @@ func TestGenErrKind(t *testing.T) {
 		}
 	}
 }
+
+// отменённая, пока ждала видеокарту, задача движок не запускает
+func TestQueueCancelWaiting(t *testing.T) {
+	e := &fakeEngine{}
+	q, _ := testQueue(t, e)
+	aiWork.Lock()
+	id := q.Add("sdxl", GenParams{Prompt: "a"}, 1, genAddReq{})
+	waitStatus(t, q, id, "loading")
+	q.Cancel(id)
+	aiWork.Unlock()
+	if x := waitTask(t, q, id); x.Status != "cancelled" {
+		t.Errorf("%+v", x)
+	}
+	if n := e.loads; n != 0 {
+		t.Errorf("движок запускали %d раз", n)
+	}
+}
