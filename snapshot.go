@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -148,9 +149,31 @@ func saveMontFrame(ffm string, p Project, at float64, to ...string) (string, err
 	return snapPublish(tmp, filepath.Join(dir, snapName(lead, at)))
 }
 
+// saveStill — кадр для стоп-кадра в монтаже: at считается от начала файла, как у клипа.
+func saveStill(ffm, src string, at float64) (string, error) {
+	_, probeOut := runQuiet(ffm, 20*time.Second, "-hide_banner", "-i", src)
+	return grabFrame(ffm, src, at, true, stillFilter(string(probeOut)))
+}
+
+// stillFilter делает из кадра картинку, которая ляжет на дорожку так же, как само видео: пиксели квадратные,
+// а HD без метки матрицы читается как BT.709 (colorspace.go).
+func stillFilter(probeOut string) string {
+	scale := "scale=w='if(gt(sar,0),round(iw*sar),iw)':h=ih"
+	_, rest, _ := strings.Cut(probeOut, "Video:")
+	line, _, _ := strings.Cut(rest, "\n")
+	if matrixGuess(line, parseMediaInfo(probeOut).H) == "bt709" {
+		scale += ":in_color_matrix=bt709"
+	}
+	return scale + ",setsar=1"
+}
+
 // saveFrame сохраняет рядом с оригиналом кадр, который плеер показывает в момент at. Время в имени файла то же, что в плеере.
 // Копия для просмотра (proxy) всегда начинается с нуля, а оригинал плеер показывает по его собственным меткам времени.
 func saveFrame(ffm, src string, at float64, proxy bool, to ...string) (string, error) {
+	return grabFrame(ffm, src, at, proxy, "", to...)
+}
+
+func grabFrame(ffm, src string, at float64, proxy bool, filter string, to ...string) (string, error) {
 	if !fileExists(src) {
 		return "", errors.New(tr("media.notFound"))
 	}
@@ -183,7 +206,12 @@ func saveFrame(ffm, src string, at float64, proxy bool, to ...string) (string, e
 	// Обычно хватает пары кадров. Запас растёт для редких кадров: слайд-шоу или звук длиннее видео.
 	for _, back := range []float64{2.5 / fps, 2, 30} {
 		from := max(seek-back, 0)
-		_, e := runQuiet(ffm, time.Minute, snapArgs(src, tmp, decoder, pixFmt, from, seek)...)
+		args := snapArgs(src, tmp, decoder, pixFmt, from, seek)
+		if filter != "" {
+			i := slices.Index(args, "-vf") + 1
+			args[i] += "," + filter
+		}
+		_, e := runQuiet(ffm, time.Minute, args...)
 		if fileSize(tmp) > 0 {
 			return snapPublish(tmp, filepath.Join(dir, snapName(src, at)))
 		}

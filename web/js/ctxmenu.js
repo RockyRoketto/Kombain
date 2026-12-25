@@ -69,12 +69,14 @@ function ctxClip(el) {
   const here = tkSelected().some(x => tkAt > x.at && tkAt < tkEnd(x));
   return [
     {label: t('kh.cut'), key: 'Ctrl+K', off: !here, run: tkCutHere},
+    {label: t('mt.freeze'), key: 'Ctrl+Shift+K', off: !fzClip(), run: fzGo},
     {label: t('kh.unlink'), key: 'Ctrl+L', run: tkLinkToggle},
     '-',
     tkLabelItem(),
     '-',
     {label: t('ctx.cut'), key: 'Ctrl+X', run: () => { tkCopy(); tkRemove(false); }},
     {label: t('ctx.copy'), key: 'Ctrl+C', run: tkCopy},
+    {label: t('ctx.pasteAttr'), key: 'Ctrl+Alt+V', off: !tkBoard.length, run: caOpen},
     {label: t('kh.dup'), key: 'Ctrl+D', run: tkDuplicate},
     '-',
     {label: t('mv.showLayer'), key: 'F', off: tkTrackOf(c).kind !== 'v', run: () => mvShowLayer(c)},

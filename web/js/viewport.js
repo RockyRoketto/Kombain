@@ -7,7 +7,7 @@ const MV_AHEAD = 2;     // за сколько секунд готовить с�
 const MV_PROBES = 4;    // столько файлов проверяем одновременно
 const mtV = $('mtVideo'), mtPic = $('mtImg'), mvCv = $('mvCanvas'), mvFrame = $('mvFrame'), mvStage = $('mtStage');
 const mv = {
-  playing: false, loop: false, holding: false, holdTo: 0, last: 0, raf: 0, shownAt: 0, sig: '',
+  playing: false, rate: 1, loop: false, holding: false, holdTo: 0, last: 0, raf: 0, shownAt: 0, sig: '',
   pool: [],          // {el, key, clip, ready, stop, lag, t0}
   pics: new Map(),   // id клипа → <img>: фото или кадр-заместитель
   state: new Map(),  // файл или кусок реверса → {ok, proxy, pct, fail}
@@ -611,8 +611,9 @@ function mvShow() {
 // Один слой держится на курсоре времени
 function mvSync(e, c, now) {
   const el = e.el, want = mvTime(c, tkAt), dur = el.duration || Infinity;
-  if (!mv.playing || mv.holding) {
+  if (!mv.playing || mv.holding || mv.rate < 0) {   // назад <video> играть не умеет: кадры берутся перемоткой
     if (!el.paused) el.pause();
+    if (mv.playing && el.seeking) return;
     if (el.playbackRate !== c.speed) el.defaultPlaybackRate = el.playbackRate = c.speed;
     // +1 мс: ровно на границе кадра браузер округляет время вниз и показывает предыдущий кадр, а в результате будет этот
     if (Math.abs(el.currentTime - Math.max(want, 0)) > .5 / mvFps(c)) videoSeek(el, Math.min(Math.max(want, 0) + .001, dur));
@@ -629,18 +630,19 @@ function mvSync(e, c, now) {
   }
   if (el.seeking) return;
   const d = el.currentTime - want;
-  let rate = c.speed;
+  const speed = Math.min(c.speed * mv.rate, 16);   // больше браузер не умеет
+  let rate = speed;
   if (e !== mv.master) {   // ведущий звук не трогаем: на него равняются часы (mvFollow)
-    if (Math.abs(d) > .25) {
+    if (Math.abs(d) > .25 * mv.rate) {
       if (now - e.t0 > 400 || !e.t0) {
         e.t0 = now;
-        videoSeek(el, Math.min(want + e.lag * c.speed, dur));   // с запасом на время самой перемотки
+        videoSeek(el, Math.min(want + e.lag * speed, dur));   // с запасом на время самой перемотки
       }
-    } else if (Math.abs(d) > (el.muted ? .03 : .06)) rate = c.speed * (1 - Math.max(Math.min(d, .05), -.05));
+    } else if (Math.abs(d) > (el.muted ? .03 : .06)) rate = speed * (1 - Math.max(Math.min(d, .05), -.05));
   }
   // Подгонка без сохранения высоты: растягивание времени с сохранением высоты слышно как плавающие помехи.
   // При своей скорости клипа высота сохраняется, как в результате.
-  const keepPitch = c.speed !== 1;
+  const keepPitch = speed !== 1;
   if (el.preservesPitch !== keepPitch) el.preservesPitch = keepPitch;
   if (Math.abs(el.playbackRate - rate) > .001) el.playbackRate = rate;
   if (el.paused) el.play().catch(() => {});
@@ -652,7 +654,7 @@ function mvFollow() {
     const el = e.el;
     if (el.muted || el.paused || el.seeking || el.readyState < 3) continue;
     const d = (el.currentTime - mvTime(c, tkAt)) / c.speed;
-    if (Math.abs(d) >= .5) continue;   // только что подключился: пусть сначала встанет на место
+    if (Math.abs(d) >= .5 * mv.rate) continue;   // только что подключился: пусть сначала встанет на место
     mv.master = e;
     tkAt = Math.max(tkAt + (Math.abs(d) > .1 ? d : d * .1), 0);
     return;
@@ -690,9 +692,16 @@ function mvTick(now) {
     mvShow();
     return;
   }
-  tkAt += Math.min(Math.max((now - mv.last) / 1000, 0), .25);
+  tkAt += Math.min(Math.max((now - mv.last) / 1000, 0), .25) * mv.rate;
   mv.last = now;
   mvFollow();
+  if (mv.rate < 0) {
+    const start = mv.loop ? mvRangeStart() : 0;
+    if (tkAt <= start) {
+      if (mv.loop) tkAt = Math.max(mvRangeEnd() - 1 / tkFps(), 0);
+      else { tkAt = start; mvPause(); return; }
+    }
+  }
   const end = mv.loop ? mvRangeEnd() : tkTotal();
   if (tkAt >= end) {
     if (mv.loop) { tkAt = mvRangeStart(); mvShow(); }
@@ -708,7 +717,7 @@ function mvPlay() {
   mvAudio();
   if (mv.file) { if (mv.fileReady) mtV.play().catch(() => {}); return; }
   if (!tkClips().length || mv.playing) return;
-  if (tkAt >= tkTotal() - 1e-3) tkAt = mv.loop ? mvRangeStart() : 0;
+  if (mv.rate > 0 && tkAt >= tkTotal() - 1e-3) tkAt = mv.loop ? mvRangeStart() : 0;
   mv.playing = true;
   vuKick();
   mv.holding = true;
@@ -719,7 +728,9 @@ function mvPlay() {
   mv.raf = requestAnimationFrame(mvTick);
 }
 function mvPause() {
-  if (mv.file) { mtV.pause(); return; }
+  if (mv.file) { mtV.pause(); mtV.playbackRate = 1; mvRateShow(1); return; }
+  mv.rate = 1;
+  mvRateShow(1);
   if (!mv.playing) return;
   mv.playing = false;
   mv.holding = false;
@@ -732,8 +743,31 @@ function mvPause() {
   tkDrawHead();
   mvShow();
 }
+// J и L: повторное нажатие той же стороны ускоряет 1×, 2×, 4×; в другую сторону начинает с 1×
+function mvShuttle(dir) {
+  if (mv.file) {
+    if (!mv.fileReady) return;
+    if (dir < 0) { mvPause(); videoSeek(mtV, Math.max(mtV.currentTime - 1, 0)); return; }   // у файла из окна назад только прыжком
+    const rate = mtV.paused ? 1 : Math.min(mtV.playbackRate * 2, 4);
+    mtV.playbackRate = rate;
+    mvRateShow(rate);
+    mvPlay();
+    return;
+  }
+  if (!tkClips().length || (dir < 0 && tkAt <= 0)) return;
+  const on = mv.playing && Math.sign(mv.rate) === dir;
+  const rate = on ? dir * Math.min(Math.abs(mv.rate) * 2, 4) : dir;
+  if (mv.playing && !on) mvPause();
+  mv.rate = rate;
+  mvRateShow(rate);
+  if (!mv.playing) mvPlay();
+}
+function mvRateShow(rate) {
+  $('mtRate').textContent = rate === 1 ? '' : `${rate < 0 ? '◀ ' : ''}${Math.abs(rate)}×`;
+  $('mtRate').classList.toggle('hide', rate === 1);
+}
 const mvToggle = () => {
-  if (mv.file) { if (mtV.paused) mvPlay(); else mtV.pause(); return; }
+  if (mv.file) { if (mtV.paused) mvPlay(); else mvPause(); return; }
   if (mv.playing) mvPause(); else mvPlay();
 };
 function mvStep(d) {

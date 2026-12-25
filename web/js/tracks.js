@@ -1057,9 +1057,9 @@ $('tkZoom').addEventListener('input', () => tkZoomTo(2 ** +$('tkZoom').value));
 
 // ---------- окно горячих клавиш. Клавиша с приставкой kh. переводится, остальные написаны как на клавиатуре ----------
 const TK_HELP = [
-  ['kh.g.view', [[['kh.space'], 'kh.play'], [['kh.spaceDrag', 'kh.wheelDrag'], 'kh.pan'], [['F'], 'kh.showLayer'], [['←', '→'], 'kh.frame'], [['Shift+←', 'Shift+→'], 'kh.second'], [['↑', '↓'], 'kh.edge'], [['Home', 'End'], 'kh.ends']]],
+  ['kh.g.view', [[['kh.space'], 'kh.play'], [['J', 'K', 'L'], 'kh.jkl'], [['kh.spaceDrag', 'kh.wheelDrag'], 'kh.pan'], [['F'], 'kh.showLayer'], [['←', '→'], 'kh.frame'], [['Shift+←', 'Shift+→'], 'kh.second'], [['↑', '↓'], 'kh.edge'], [['Home', 'End'], 'kh.ends']]],
   ['kh.g.tools', [[['V'], 'kh.select'], [['C'], 'kh.razor'], [['T'], 'kh.text'], [['U'], 'kh.shape'], [['P'], 'kh.pen'], [['A'], 'kh.pts'], [['S'], 'kh.snap'], [['Esc'], 'kh.esc']]],
-  ['kh.g.edit', [[['Ctrl+Z'], 'kh.undo'], [['Ctrl+Shift+Z', 'Ctrl+Y'], 'kh.redo'], [['Ctrl+K'], 'kh.cut'], [['Delete'], 'kh.del'], [['Shift+Delete'], 'kh.ripple'], [['Ctrl+C', 'Ctrl+X', 'Ctrl+V'], 'kh.clip'], [['Ctrl+D'], 'kh.dup'], [['D'], 'kh.trans'], [['Ctrl+A'], 'kh.all'], [['Ctrl+A'], 'kh.cueAll']]],
+  ['kh.g.edit', [[['Ctrl+Z'], 'kh.undo'], [['Ctrl+Shift+Z', 'Ctrl+Y'], 'kh.redo'], [['Ctrl+K'], 'kh.cut'], [['Delete'], 'kh.del'], [['Shift+Delete'], 'kh.ripple'], [['Ctrl+C', 'Ctrl+X', 'Ctrl+V'], 'kh.clip'], [['Ctrl+D'], 'kh.dup'], [['Ctrl+Alt+V'], 'kh.attr'], [['Ctrl+Shift+K'], 'kh.freeze'], [['D'], 'kh.trans'], [['Ctrl+A'], 'kh.all'], [['Ctrl+A'], 'kh.cueAll']]],
   ['kh.g.link', [[['Ctrl+L'], 'kh.unlink'], [['kh.altMouse'], 'kh.alt']]],
   ['kh.g.marks', [[['I', 'O'], 'kh.io'], [['Ctrl+Shift+X'], 'kh.ioOff'], [['M'], 'kh.marker'], [['kh.rightClick'], 'kh.markerOff']]],
   ['kh.g.zoom', [[['+', '−'], 'kh.zoom'], [['kh.ctrlWheel'], 'kh.wheel'], [['\\'], 'kh.fit'], [['kh.ctrlWheel'], 'kh.viewZoom'], [['Shift+\\'], 'kh.viewFit']]],
@@ -1096,6 +1096,9 @@ const TK_KEYS = {
   KeyP: () => mtPenTool(!mtPenOn),
   KeyA: () => mtPtsTool(!mtPtsOn),   // правка точек фигуры
   KeyF: () => mvShowLayer(),
+  KeyJ: () => mvShuttle(-1),
+  KeyK: () => mvPause(),
+  KeyL: () => mvShuttle(1),
   KeyS: () => $('tkSnapBtn').click(),
   KeyI: () => tkMark('in'),
   KeyO: () => tkMark('out'),
@@ -1133,10 +1136,13 @@ const TK_CTRL_KEYS = {
   KeyF: () => { $('mtFind').focus(); $('mtFind').select(); },   // поиск по настройкам инспектора
 };
 document.addEventListener('keydown', e => {
-  if (tab !== 'mont' || document.querySelector('.modal:not(.hide)') || tkTyping(e.target) || e.altKey) return;
+  if (tab !== 'mont' || document.querySelector('.modal:not(.hide)') || tkTyping(e.target)) return;
   const ctrl = e.ctrlKey || e.metaKey;
+  if (e.altKey && !(ctrl && !e.shiftKey && e.code === 'KeyV')) return;   // с Alt только вставка свойств
   let fn;
-  if (ctrl && e.shiftKey && e.code === 'KeyZ') fn = () => tkBack(tkRedoList, tkUndoList);
+  if (e.altKey) fn = caOpen;
+  else if (ctrl && e.shiftKey && e.code === 'KeyK') fn = fzGo;
+  else if (ctrl && e.shiftKey && e.code === 'KeyZ') fn = () => tkBack(tkRedoList, tkUndoList);
   else if (ctrl && e.shiftKey && e.code === 'KeyS') fn = () => mtProjectSave(true);
   else if (ctrl && e.shiftKey && e.code === 'KeyX') fn = tkMarksOff;
   else if (!ctrl && e.shiftKey && e.code === 'Delete') fn = () => tkRemove(true);
@@ -1148,6 +1154,6 @@ document.addEventListener('keydown', e => {
   if (!fn) return;
   e.preventDefault();
   if (e.target.blur && e.target !== document.body) e.target.blur();   // иначе пробел нажмёт кнопку, на которой фокус
-  if (e.repeat && e.code === 'Space') return;   // зажатый пробел — это рука, а не череда нажатий
+  if (e.repeat && (e.code === 'Space' || (!ctrl && (e.code === 'KeyJ' || e.code === 'KeyL')))) return;   // J и L: скорость растёт от нажатий, а не от удержания   // зажатый пробел — это рука, а не череда нажатий
   fn();
 });

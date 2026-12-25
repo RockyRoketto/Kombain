@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -201,6 +202,23 @@ func TestSaveFrameStartOffset(t *testing.T) {
 		}
 		if got, _ := os.ReadFile(out); !bytes.Equal(got, want) {
 			t.Errorf("момент %v, копия %v: не тот кадр", c.at, c.proxy)
+		}
+	}
+}
+
+// Стоп-кадр читает HD без метки матрицы как BT.709, так же как просмотр и ролик (colorspace.go).
+func TestStillFilter(t *testing.T) {
+	for _, c := range []struct {
+		line string
+		hd   bool
+	}{
+		{"h264, yuv420p(progressive), 1280x720", true},
+		{"h264, yuv420p(progressive), 640x480", false},
+		{"h264, yuv420p(tv, bt709, progressive), 1920x1080", false},
+	} {
+		got := stillFilter("  Duration: 00:00:01.00, start: 0.000000\n  Stream #0:0: Video: " + c.line + ", 25 fps\n")
+		if strings.Contains(got, "in_color_matrix=bt709") != c.hd {
+			t.Errorf("%s: %s", c.line, got)
 		}
 	}
 }

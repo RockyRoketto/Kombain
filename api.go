@@ -184,6 +184,7 @@ func (s *Server) routes() *http.ServeMux {
 			At    float64 `json:"at"`
 			Proxy bool    `json:"proxy"`
 			Board bool    `json:"board"`
+			Still bool    `json:"still"` // стоп-кадр для монтажа: цвет и пропорции как в ролике
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		s.mu.Lock()
@@ -193,7 +194,13 @@ func (s *Server) routes() *http.ServeMux {
 			writeJSON(w, map[string]any{"error": tr("snap.noFrame")})
 			return
 		}
-		p, err := saveFrame(ffm, body.Path, body.At, body.Proxy, boardOutIf(body.Board))
+		var p string
+		var err error
+		if body.Still {
+			p, err = saveStill(ffm, body.Path, body.At)
+		} else {
+			p, err = saveFrame(ffm, body.Path, body.At, body.Proxy, boardOutIf(body.Board))
+		}
 		if err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})
 			return
