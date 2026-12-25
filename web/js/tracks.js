@@ -157,6 +157,7 @@ function tkLoad(o, path) {
       ...((c.shA > 0 && c.shA <= 1) || (c.kf && Array.isArray(c.kf.sa) && c.kf.sa.length) ? {...(c.shA > 0 && c.shA <= 1 ? {shA: c.shA} : {}), ...more(c, 'shB'), shC: /^#[0-9a-f]{6}$/i.test(c.shC) ? c.shC : '#000000', ...(Number.isFinite(c.shX) && c.shX ? {shX: c.shX} : {}), ...(Number.isFinite(c.shY) && c.shY ? {shY: c.shY} : {})} : {}),
       ...grade(c, 'cBri'), ...grade(c, 'cCon'), ...grade(c, 'cMid'), ...grade(c, 'cSat'), ...grade(c, 'cTemp'), ...grade(c, 'cTint'),
       ...(c.part === 'v' || c.part === 'a' ? {part: c.part} : {}),
+      ...(TK_LABELS.includes(c.label) ? {label: c.label} : {}),
       ...(c.link ? {link: linkOf(c.link)} : {}),
       ...(times(c.marks).length ? {marks: times(c.marks)} : {}),
       ...kfLoad(c.kf), ...kfAnimLoad(c.anim),
@@ -211,7 +212,7 @@ function tkPaint(el, c, tr) {
   el.style.left = c.at * tkPps + 'px';
   el.style.width = w + 'px';
   const type = tr.kind === 'a' ? '' : c.text ? ' text' : c.shape ? ' shape' : tkPhoto(c) ? ' photo' : '';   // цвет по типу, style.css
-  el.className = `tk-clip ${tr.kind}${type}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
+  el.className = `tk-clip ${tr.kind}${type}${c.label ? ' lb-' + c.label : ''}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
   el.title = c.path;
   const pics = !tkSmall(tr) && tr.kind === 'v', first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
   const sig = [c.path, tkClipName(c), c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src].join('|');   // имя фигуры зависит от языка
@@ -223,10 +224,10 @@ function tkPaint(el, c, tr) {
 function tkPaintBody(el, c, sig, first, last, wave) {
   el.dataset.sig = sig;
   const a = c.reverse ? c.from + c.len : c.from, b = c.reverse ? c.from : c.from + Math.max(c.len - .05, 0);
-  const tag = (c.speed !== 1 ? `${String(c.speed).replace('.', lang === 'ru' ? ',' : '.')}× ` : '') + (c.reverse ? '⇄ ' : '');
+  const tag = (c.speed !== 1 ? `<i class="tk-spd">${esc(tkSpeedText(c))} </i>` : '') + (c.reverse ? '⇄ ' : '');
   el.innerHTML = (wave && c.src ? '<canvas class="tk-wave"></canvas>' : '') +
     (first ? `<img class="tk-pic" src="${tkThumb(c, a)}" alt="" draggable="false" onerror="this.remove()">` : '') +
-    `<span class="tk-name">${esc(tag)}${esc(tkClipName(c))}</span>` +
+    `<span class="tk-name">${tag}${esc(tkClipName(c))}</span>` +
     (last ? `<img class="tk-pic end" src="${tkThumb(c, b)}" alt="" draggable="false" onerror="this.remove()">` : '') +
     '<i class="tk-edge l"></i><i class="tk-edge r"></i><div class="tk-mks"></div>';
 }
@@ -259,7 +260,7 @@ function tkWaveDraw(el, c, tr = tkTrackOf(c)) {
   const H = Math.max(Math.round((tkRowH(tr) - 4) * dpr), 1), len = tkLen(c), vol = c.vol ?? 1;
   const keys = kfOn(c, 'v') ? kfList(c, 'v') : null, fi = tkFdLen(c, 'i'), fo = tkFdLen(c, 'o');
   const sig = [peaks.length, c.from, c.len, c.speed, c.reverse, pps, H, dpr, vol, fi, fo,
-    keys ? keys.map(k => `${k.t}:${k.v}:${k.e}`) : '', document.documentElement.dataset.theme].join();
+    keys ? keys.map(k => `${k.t}:${k.v}:${k.e}`) : '', c.label, document.documentElement.dataset.theme].join();
   if (cv.dataset.sig === sig && +cv.dataset.a <= Math.max(left, 0) && +cv.dataset.b >= Math.min(left + view, W)) return;
   const a = Math.floor(want0 * dpr) / dpr, n = Math.max(Math.ceil((want1 - a) * dpr), 1);
   cv.width = n;
@@ -268,7 +269,7 @@ function tkWaveDraw(el, c, tr = tkTrackOf(c)) {
   cv.style.width = n / dpr + 'px';
   Object.assign(cv.dataset, {sig, a, b: want1});
   const g = cv.getContext('2d'), from = c.reverse ? c.from + c.len : c.from, step = (c.reverse ? -c.speed : c.speed) * rate;
-  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--tk-wave');
+  g.fillStyle = getComputedStyle(el).getPropertyValue('--tk-wave');   // у клипа со своим цветом волна в тон
   for (let x = 0; x < n; x++) {
     // +1: холст начинается за рамкой клипа
     const t0 = (a + 1 + x / dpr) / pps, t1 = t0 + 1 / dpr / pps, t = (t0 + t1) / 2;
@@ -335,8 +336,8 @@ function tkRender() {
   shown.forEach((tr, i) => tr.clips.forEach(c => {
     let el = tkEls.get(c.id);
     if (!el) { el = document.createElement('div'); el.dataset.id = c.id; tkEls.set(c.id, el); }
+    if (el.parentNode !== lanes[i]) lanes[i].appendChild(el);   // до отрисовки: цвет волны читается с клипа
     tkPaint(el, c, tr);
-    if (el.parentNode !== lanes[i]) lanes[i].appendChild(el);
     seen.add(c.id);
   }));
   for (const [id, el] of tkEls) if (!seen.has(id)) { el.remove(); tkEls.delete(id); }
@@ -985,7 +986,7 @@ $('tkScroll').addEventListener('pointerdown', e => {
     tkFadeDown(e, c, fd.dataset.side);
     return;
   }
-  const ids = e.altKey ? [c.id] : tkIds(c);   // Alt берёт один клип из связанной пары
+  const fx = e.target.closest('.tk-fx'), ids = e.altKey ? [c.id] : tkIds(c);   // Alt берёт один клип из связанной пары
   if (e.ctrlKey || e.metaKey || e.shiftKey) {
     const off = tkSel.has(c.id);
     ids.forEach(id => { if (off) tkSel.delete(id); else tkSel.add(id); });
@@ -998,6 +999,7 @@ $('tkScroll').addEventListener('pointerdown', e => {
   const edge = e.target.closest('.tk-edge');
   if (edge) tkTrimDrag(e, c, edge.classList.contains('l') ? 'l' : 'r', e.altKey);
   else tkMoveDrag(e, c, wasSel);
+  if (fx) tkFxDown(e, fx.dataset.fx);
 });
 // правый клик по метке удаляет её
 $('tkScroll').addEventListener('contextmenu', e => {

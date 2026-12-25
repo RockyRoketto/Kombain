@@ -378,6 +378,12 @@
   .ctx button:hover:not(:disabled){background:var(--s4)}
   .ctx button:disabled{color:var(--tx3);opacity:.5}
   .ctx kbd{font:inherit;font-size:11px;color:var(--tx3)}
+  .ctx-sw{display:flex;flex-direction:column;gap:5px;padding:3px 9px 5px;font-size:12.5px;color:var(--tx)}
+  .ctx-sw div{display:flex;gap:4px}
+  .ctx .ctx-dot{flex:none;width:17px;height:17px;padding:0;border-radius:50%;background:var(--tkbr)}
+  .ctx .ctx-dot:hover:not(:disabled){background:var(--tkbr);box-shadow:0 0 0 2px var(--tx3)}
+  .ctx .ctx-dot.on{box-shadow:0 0 0 2px var(--s2),0 0 0 3.5px var(--tx)}
+  .ctx .ctx-dot.auto,.ctx .ctx-dot.auto:hover:not(:disabled){background:linear-gradient(135deg,transparent 43%,var(--tx3) 43% 57%,transparent 57%);border:1px solid var(--tx3)}
   .ctx hr{margin:4px 2px;border:0;border-top:1px solid var(--line)}
   .tk-cue b{position:absolute;top:0;bottom:0;width:6px;cursor:ew-resize}
   .tk-cue b.l{left:0}
@@ -692,6 +698,23 @@
   .tk-clip.text{--tkbg:var(--tk-t-bg);--tkbr:var(--tk-t-br)}
   .tk-clip.shape{--tkbg:var(--tk-f-bg);--tkbr:var(--tk-f-br)}
   .tk-clip.a{--tkbg:var(--tk-a-bg);--tkbr:var(--tk-a-br)}
+  /* своя метка цвета клипа (clipfx.js): стоит после цветов типов и перебивает их; кружки в меню берут те же переменные */
+  .tk-clip.lb-red,.ctx-dot.lb-red{--tkbg:#5a2228;--tkbr:#d0606a;--tk-wave:#f08f97}
+  .tk-clip.lb-yellow,.ctx-dot.lb-yellow{--tkbg:#4a4610;--tkbr:#cfc23a;--tk-wave:#e6da62}
+  .tk-clip.lb-green,.ctx-dot.lb-green{--tkbg:#22461f;--tkbr:#66ad57;--tk-wave:#93d683}
+  .tk-clip.lb-cyan,.ctx-dot.lb-cyan{--tkbg:#0f4450;--tkbr:#35a8c0;--tk-wave:#72d2e6}
+  .tk-clip.lb-blue,.ctx-dot.lb-blue{--tkbg:#232f68;--tkbr:#6079e0;--tk-wave:#9aacf5}
+  .tk-clip.lb-violet,.ctx-dot.lb-violet{--tkbg:#43215f;--tkbr:#a865dd;--tk-wave:#cc9cf2}
+  .tk-clip.lb-pink,.ctx-dot.lb-pink{--tkbg:#5c1f4a;--tkbr:#dd5fb4;--tk-wave:#f296d4}
+  .tk-clip.lb-gray,.ctx-dot.lb-gray{--tkbg:#35383e;--tkbr:#90959f;--tk-wave:#c0c4cc}
+  :root[data-theme="light"] .tk-clip.lb-red,:root[data-theme="light"] .ctx-dot.lb-red{--tkbg:#f7c9cc;--tkbr:#b83c48;--tk-wave:#9a2b36}
+  :root[data-theme="light"] .tk-clip.lb-yellow,:root[data-theme="light"] .ctx-dot.lb-yellow{--tkbg:#f4eb8e;--tkbr:#857800;--tk-wave:#6c6100}
+  :root[data-theme="light"] .tk-clip.lb-green,:root[data-theme="light"] .ctx-dot.lb-green{--tkbg:#cdeabd;--tkbr:#3e8a30;--tk-wave:#2f6c24}
+  :root[data-theme="light"] .tk-clip.lb-cyan,:root[data-theme="light"] .ctx-dot.lb-cyan{--tkbg:#bde8f0;--tkbr:#137d94;--tk-wave:#0e6275}
+  :root[data-theme="light"] .tk-clip.lb-blue,:root[data-theme="light"] .ctx-dot.lb-blue{--tkbg:#ccd4fa;--tkbr:#3c52bf;--tk-wave:#2f409a}
+  :root[data-theme="light"] .tk-clip.lb-violet,:root[data-theme="light"] .ctx-dot.lb-violet{--tkbg:#e3cbf6;--tkbr:#8438bb;--tk-wave:#6a2a98}
+  :root[data-theme="light"] .tk-clip.lb-pink,:root[data-theme="light"] .ctx-dot.lb-pink{--tkbg:#f8c8e7;--tkbr:#b83590;--tk-wave:#962873}
+  :root[data-theme="light"] .tk-clip.lb-gray,:root[data-theme="light"] .ctx-dot.lb-gray{--tkbg:#dcdee2;--tkbr:#666b75;--tk-wave:#50545c}
   .tk-clip.sel{border-color:var(--accs);box-shadow:0 0 0 1px var(--accs)}
   .tk-clip.miss{--tkbr:var(--err);background:rgba(var(--err-rgb),.16);border-color:var(--err)}
   .tk-clip.tk-lift{z-index:5;cursor:grabbing;box-shadow:0 8px 20px var(--sh),0 0 0 1px var(--accs)}
@@ -705,6 +728,17 @@
   .tk-row:not(.thin) .tk-clip.v .tk-name{position:absolute;left:0;right:0;top:0;height:16px;padding:0 6px;line-height:16px;background:color-mix(in srgb,var(--tkbr) 55%,var(--tkbg));text-shadow:none}
   .tk-row:not(.thin) .tk-clip.v .tk-pic{align-self:flex-end;height:calc(100% - 16px)}
   .tk-edge{position:absolute;top:0;bottom:0;width:min(12px,30%);z-index:1;cursor:ew-resize}
+  /* значки эффектов: на полоске с названием, правее ручки обрезки; название сдвигается на --tk-fx (clipfx.js) */
+  .tk-fxs{position:absolute;left:13px;top:1px;display:flex;gap:1px;z-index:4;pointer-events:none}
+  .tk-fx{display:grid;place-items:center;height:14px;box-sizing:border-box;border-radius:3px;background:var(--ex-bg);color:var(--ex-tx);font-size:10px;font-weight:600;line-height:14px;cursor:pointer;pointer-events:auto}
+  .tk-fx svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;pointer-events:none}
+  .tk-fx svg .solid{fill:currentColor;stroke:none}
+  .tk-fx:hover{background:var(--acc);color:var(--on-acc)}
+  .tk-scroll.razor .tk-fxs{display:none}
+  .tk-spd{font-style:normal}
+  .tk-clip.fx-spd .tk-spd{display:none}
+  .tk-clip.a .tk-name{margin-left:max(2px,var(--tk-fx,0px))}
+  .tk-row:not(.thin) .tk-clip.v .tk-name{padding-left:max(6px,var(--tk-fx,0px))}
   .tk-edge.l{left:0}
   .tk-edge.r{right:0}
   .tk-clip:hover .tk-edge,.tk-clip.sel .tk-edge{background:rgba(var(--acc-rgb),.5)}

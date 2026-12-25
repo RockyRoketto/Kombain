@@ -34,6 +34,7 @@ function tkFdBox(el, cls, html) {
 // всё, что зависит от длины клипа: обрезка края рисует это на ходу
 function tkLivePaint(el, c) {
   tkFadePaint(el, c, tkTrackOf(c));
+  tkFxPaint(el, c, tkTrackOf(c));
   if (c.kf || el.querySelector('.tk-kfs')) kfPaintClip(el, c);
   tkAnimPaint(el, c, tkTrackOf(c));
   tkWaveDraw(el, c);   // высота волны зависит от громкости и плавности

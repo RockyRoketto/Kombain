@@ -3,13 +3,26 @@ let ctxEl = null;
 function ctxClose() {
   if (ctxEl) { ctxEl.remove(); ctxEl = null; }
 }
-// items: {label, key, run, off} или '-' для разделителя
+// items: {label, key, run, off}, '-' для разделителя или {title, sw: [{cls, tip, on, run}]} — строка цветных кружков
 function ctxOpen(x, y, items) {
   ctxClose();
   const m = ctxEl = document.createElement('div');
   m.className = 'ctx';
   for (const it of items) {
     if (it === '-') { m.appendChild(document.createElement('hr')); continue; }
+    if (it.sw) {
+      const row = m.appendChild(document.createElement('div'));
+      row.className = 'ctx-sw';
+      row.innerHTML = `<span>${esc(it.title)}</span><div></div>`;
+      for (const s of it.sw) {
+        const d = row.lastChild.appendChild(document.createElement('button'));
+        d.className = `ctx-dot ${s.cls}${s.on ? ' on' : ''}`;
+        d.title = s.tip;
+        d.setAttribute('aria-label', s.tip);
+        d.onclick = () => { ctxClose(); s.run(); };
+      }
+      continue;
+    }
     const b = document.createElement('button');
     b.disabled = !!it.off;
     if (it.title) b.title = it.title;
@@ -57,6 +70,8 @@ function ctxClip(el) {
   return [
     {label: t('kh.cut'), key: 'Ctrl+K', off: !here, run: tkCutHere},
     {label: t('kh.unlink'), key: 'Ctrl+L', run: tkLinkToggle},
+    '-',
+    tkLabelItem(),
     '-',
     {label: t('ctx.cut'), key: 'Ctrl+X', run: () => { tkCopy(); tkRemove(false); }},
     {label: t('ctx.copy'), key: 'Ctrl+C', run: tkCopy},

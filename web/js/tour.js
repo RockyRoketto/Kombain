@@ -16,6 +16,7 @@ const TOURS = {
   mont: [
     {id: 'mt.anim', sel: '#mtTabs [data-tab="anim"]', kind: 'new'},
     {id: 'mt.fade', sel: '#tkScroll', kind: 'new'},
+    {id: 'mt.marks', sel: '#tkScroll', kind: 'new'},
     {id: 'mt.plate', sel: '#mtTabs [data-tab="trans"]', kind: 'new'},
     {id: 'mt.files', sel: '#mtDrop', kind: 'base'},
     {id: 'mt.tracks', sel: '#tkScroll', kind: 'base'},
