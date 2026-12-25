@@ -542,7 +542,7 @@ __CSS__
           <div class="mt-row" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.volume"></span><input type="range" class="vol" id="mtVolumeR" data-fill="left" data-origin="100" min="0" max="200" step="1" data-i18n-aria="mt.volume"><input type="number" id="mtVolume" min="0" max="200" step="1" data-i18n-aria="mt.volume"></div>
           <label class="sw mt-each" data-i18n-title="sf.levelTip"><span data-i18n="sf.level"></span><input type="checkbox" id="mtLevel"><i></i></label>
           <div class="note hide" id="mtLevelNote" role="status"></div>
-          <div class="mt-btns"><button type="button" class="btn sm" id="mtSep" data-i18n="sp.btn" data-i18n-title="sp.openTip"></button><button type="button" class="btn sm" id="mtDuck" data-i18n="dk.open" data-i18n-title="dk.openTip"></button></div>
+          <div class="mt-btns"><button type="button" class="btn sm" id="mtSep" data-i18n="sp.btn" data-i18n-title="sp.openTip"></button><button type="button" class="btn sm" id="mtDuck" data-i18n="dk.open" data-i18n-title="dk.openTip"></button><button type="button" class="btn sm" id="mtPauses" data-i18n="sc.open" data-i18n-title="sc.openTip"></button></div>
         </details>
         <details class="mt-sec" data-sec="noise">
           <summary><span data-i18n="mt.secNoise"></span><em id="mtSumNoise"></em><button type="button" class="mt-reset hide" data-reset="noise" data-i18n-title="mt.resetSec" data-i18n-aria="mt.resetSec">↺</button></summary>
@@ -712,6 +712,25 @@ __CSS__
       </details>
         </div>
         </div>
+      </div>
+      <div class="sc-box hide" id="scBox" role="group" aria-labelledby="scTitle">
+        <div class="mt-tabname" id="scTitle" data-i18n="sc.title"></div>
+        <div class="mt-clipname" id="scName"></div>
+        <div class="sc-scroll">
+        <div class="sc-graph" id="scGraph" data-i18n-title="sc.graphTip"><canvas id="scCv"></canvas><b class="hide" id="scLine"><span></span></b></div>
+        <div class="sc-auto"><span data-i18n="sc.below"></span><button type="button" class="linkbtn" id="scAuto" data-i18n="sc.auto" data-i18n-title="sc.autoTip"></button></div>
+        <div class="mt-row" data-n><span data-i18n="sc.th"></span><input type="range" class="vol" id="scThR" data-fill="left" min="-70" max="-10" step="1" data-i18n-aria="sc.th"><input type="number" id="scTh" min="-70" max="-10" step="1" data-i18n-aria="sc.th"></div>
+        <div class="mt-row" data-n><span data-i18n="sc.min"></span><input type="range" class="vol" id="scMinR" data-fill="left" min="0.1" max="5" step="0.1" data-i18n-aria="sc.min"><input type="number" id="scMin" min="0.1" max="5" step="0.1" data-i18n-aria="sc.min"></div>
+        <div class="mt-row" data-n><span data-i18n="sc.pre"></span><input type="range" class="vol" id="scPreR" data-fill="left" min="0" max="1" step="0.05" data-i18n-aria="sc.pre"><input type="number" id="scPre" min="0" max="1" step="0.05" data-i18n-aria="sc.pre"></div>
+        <div class="mt-row" data-n><span data-i18n="sc.post"></span><input type="range" class="vol" id="scPostR" data-fill="left" min="0" max="1" step="0.05" data-i18n-aria="sc.post"><input type="number" id="scPost" min="0" max="1" step="0.05" data-i18n-aria="sc.post"></div>
+        <label class="sw" data-i18n-title="sc.picTip"><span data-i18n="sc.pic"></span><input type="checkbox" id="scPic"><i></i></label>
+        <label class="sw" data-i18n-title="sc.closeTip"><span data-i18n="sc.close"></span><input type="checkbox" id="scClose"><i></i></label>
+        <label class="sw" data-i18n-title="sc.followTip"><span data-i18n="sc.follow"></span><input type="checkbox" id="scFollow"><i></i></label>
+        <div class="note" data-i18n="sc.hint"></div>
+        </div>
+        <div class="sc-total" id="scTotal" role="status"></div>
+        <button type="button" class="btn sm" id="scPlay"></button>
+        <div class="sc-act"><button type="button" class="linkbtn" id="scNo" data-i18n="close.cancel"></button><button type="button" class="btn primary sm" id="scGo" data-i18n="sc.go"></button></div>
       </div>
     </section>
 

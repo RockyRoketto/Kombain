@@ -951,6 +951,7 @@ async function mtProjectOpen(path) {
   const r = await api('project-open', {path: path || ''});
   if (r.error) { say('err', t('mt.openFailed'), r.error); return; }
   if (!r.path) return;
+  scShut();
   if (!tkLoad(r.data, r.path)) { say('err', t('mt.openFailed'), base(r.path)); return; }
   mvPause(); mvUnload();
   tkChanged();
@@ -999,9 +1000,4 @@ $('mtSend').onclick = () => {
   setTab('conv');
 };
 
-// Перезагрузка страницы возвращает монтаж как был. Новый запуск начинается чисто, см. session.js.
-try {
-  const saved = JSON.parse(storeGet(TK_SAVE_KEY) || 'null');
-  if (!NEW_RUN && saved && tkLoad(saved, saved.path) && saved.dirty) tkSavedWork = '';
-} catch (e) {}
 setTimeout(mtTextRefresh);   // когда все скрипты уже загружены

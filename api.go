@@ -160,6 +160,29 @@ func (s *Server) routes() *http.ServeMux {
 		writeJSON(w, map[string]any{"spans": voiceSpans(lv, body.Sens)})
 	}))
 
+	// «Вырезать паузы»: громкость файла замерами и подходящий порог тишины (silence.go)
+	mux.HandleFunc("/api/quiet-levels", s.api(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path string `json:"path"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		s.mu.Lock()
+		ffm := s.ffmpeg
+		s.mu.Unlock()
+		if ffm == "" || !mediaExt[strings.ToLower(filepath.Ext(body.Path))] {
+			writeJSON(w, map[string]any{"error": tr("mont.levelFail")})
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), soundLevelTimeout)
+		defer cancel()
+		q, err := quietLevels(ctx, ffm, body.Path)
+		if err != nil {
+			writeJSON(w, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, q)
+	}))
+
 	// сколько места занимают копии и кнопка, которая их удаляет
 	mux.HandleFunc("/api/proxy-usage", s.api(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"bytes": proxyUsage()})

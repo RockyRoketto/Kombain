@@ -351,6 +351,7 @@ function tkRender() {
   for (const [id, el] of tkEls) if (!seen.has(id)) { el.remove(); tkEls.delete(id); }
   mtCueLane();
   tkGapDraw();
+  if (sc.on) scDraw();   // паузы на клипе (silence.js)
   tkSize(); tkDrawHead(); tkRuler(); tkBar();
 }
 function tkRowPaint(row, tr) {
@@ -676,6 +677,8 @@ function tkSplitAll(list, x) {
     if (!fresh.has(c.link)) fresh.set(c.link, tkNext++);
     right.link = fresh.get(c.link);
   }
+  // у картинки может быть несколько кусков звука («Вырезать паузы»): те, что правее разреза, уходят к её правой части
+  for (const c of list) if (fresh.has(c.link) && tkTrackOf(c).kind === 'v') for (const o of tkGroup(c)) if (o.at >= x - TK_EPS) o.link = fresh.get(c.link);
 }
 function tkCutHere() {
   const hit = c => tkAt > c.at && tkAt < tkEnd(c);
@@ -952,7 +955,7 @@ function tkBandDrag(e) {
   $('tkScroll').focus({preventScroll: true});
 }
 $('tkScroll').addEventListener('pointerdown', e => {
-  if (e.target.closest('.tk-ren, .tk-gapbox button')) return;   // поле имени и кнопка пустого места живут своей жизнью
+  if (e.target.closest('.tk-ren, .tk-gapbox button, .sc-p')) return;   // поле имени, кнопка пустого места и паузы живут своей жизнью
   tkGapClear();
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   mvFileOff();

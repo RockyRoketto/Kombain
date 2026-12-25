@@ -96,3 +96,10 @@ if (NEW_RUN) (async () => {
   await mtRecover();
   await bdRecover(board);
 })();
+// Перезагрузка страницы возвращает монтаж как был. Здесь, а не в montage.js: tkLoad нужны константы файлов, которые идут после него.
+if (!NEW_RUN) {
+  try {
+    const saved = JSON.parse(storeGet(TK_SAVE_KEY) || 'null');
+    if (saved && tkLoad(saved, saved.path)) { if (saved.dirty) tkSavedWork = ''; tkChanged(); }
+  } catch (e) { console.error(e); }
+}

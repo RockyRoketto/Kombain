@@ -704,6 +704,12 @@ function mvTick(now) {
   tkAt += Math.min(Math.max((now - mv.last) / 1000, 0), .25) * mv.rate;
   mv.last = now;
   mvFollow();
+  if (scSkip()) {   // «Прослушать без пауз»: слои встают на новое место, как в начале проигрывания
+    mv.holding = true;
+    mv.holdTo = now + 1500;
+    mvShow();
+    return;
+  }
   if (mv.rate < 0) {
     const start = mv.loop ? mvRangeStart() : 0;
     if (tkAt <= start) {
@@ -742,6 +748,7 @@ function mvPause() {
   mvRateShow(1);
   if (!mv.playing) return;
   mv.playing = false;
+  scStop();
   mv.holding = false;
   mv.master = null;
   cancelAnimationFrame(mv.raf);
