@@ -45,7 +45,10 @@ type Keys struct {
 	KB []Key `json:"kb,omitempty"`
 }
 
-const kfMax = 500 // ключей у одного свойства
+const (
+	kfMax    = 500  // ключей у одного свойства
+	kfMaxVol = 4000 // у громкости: «Тише под голос» ставит по четыре на фразу
+)
 
 // kfEases: кривые: in — разгон, out — торможение, inout — то и другое, bounce — отскок в конце
 var kfEases = map[string]bool{"": true, "in": true, "out": true, "inout": true, "bounce": true}
@@ -59,6 +62,7 @@ func (k *Keys) moves() bool { return k != nil && len(k.X)+len(k.Y)+len(k.W)+len(
 
 // fit: значения из интерфейса в допустимые пределы, по порядку времени, без двух ключей на одном месте
 func (k *Keys) fit() {
+	limit := kfMax
 	clean := func(list []Key, lo, hi float64) []Key {
 		var out []Key
 		for _, x := range list {
@@ -73,20 +77,21 @@ func (k *Keys) fit() {
 		}
 		slices.SortStableFunc(out, func(a, b Key) int { return cmp.Compare(a.S, b.S) })
 		out = slices.CompactFunc(out, func(a, b Key) bool { return math.Abs(a.S-b.S) < 1e-4 })
-		return out[:min(len(out), kfMax)]
+		return out[:min(len(out), limit)]
 	}
 	far := tlFarOut + tlMaxBox/2 // середина рамки уходит за кадр не дальше, чем позволяет tlFarOut
 	k.X, k.Y = clean(k.X, -far, 1+far), clean(k.Y, -far, 1+far)
 	k.W = clean(k.W, 0.002, tlMaxBox)
 	k.R = clean(k.R, -36000, 36000)
 	k.O = clean(k.O, 0, 1)
-	k.V = clean(k.V, 0, tlMaxVol)
 	k.B = clean(k.B, 0, tlMaxBlur)
 	k.SA, k.SB = clean(k.SA, 0, 1), clean(k.SB, 0, tlMaxBlur)
 	k.SX, k.SY = clean(k.SX, -1, 1), clean(k.SY, -1, 1)
 	k.GB, k.GC, k.GM = clean(k.GB, -1, 1), clean(k.GC, -1, 1), clean(k.GM, -1, 1)
 	k.GS, k.GT, k.GN = clean(k.GS, -1, 1), clean(k.GT, -1, 1), clean(k.GN, -1, 1)
 	k.KL, k.KR, k.KT, k.KB = clean(k.KL, 0, tlMaxCrop), clean(k.KR, 0, tlMaxCrop), clean(k.KT, 0, tlMaxCrop), clean(k.KB, 0, tlMaxCrop)
+	limit = kfMaxVol
+	k.V = clean(k.V, 0, tlMaxVol)
 }
 
 // kfTrack: ключи по времени клипа на дорожке, секунды от его начала. Скорость и реверс клипа тянут ключи за собой.
@@ -167,19 +172,29 @@ func kfEaseExpr(e, p string) string {
 
 // kfExpr: значение свойства выражением ffmpeg от T, номера кадра клипа. Ключи по времени дорожки (kfTrack).
 // До первого ключа держится его значение, после последнего — значение последнего.
+// Отрезки выбираются делением пополам: глубже 100 вложенных скобок ffmpeg выражение не принимает, а ключей бывают сотни.
 func kfExpr(list []Key, fps float64, T string) string {
-	expr := kfNum(list[len(list)-1].V)
-	for i := len(list) - 2; i >= 0; i-- {
+	type part struct{ end, expr string } // end: кадр, до которого действует expr; у последнего пусто
+	var parts []part
+	for i := 0; i+1 < len(list); i++ {
 		a, b := list[i], list[i+1]
 		d := (b.S - a.S) * fps
 		if d <= 1e-9 {
 			continue
 		}
 		p := fmt.Sprintf("clip((%s-%s)/%s,0,1)", T, kfNum(a.S*fps), kfNum(d))
-		seg := fmt.Sprintf("%s+%s*%s", kfNum(a.V), kfNum(b.V-a.V), kfEaseExpr(a.E, p))
-		expr = fmt.Sprintf("if(lt(%s,%s),%s,%s)", T, kfNum(b.S*fps), seg, expr)
+		parts = append(parts, part{kfNum(b.S * fps), fmt.Sprintf("%s+%s*%s", kfNum(a.V), kfNum(b.V-a.V), kfEaseExpr(a.E, p))})
 	}
-	return expr
+	parts = append(parts, part{"", kfNum(list[len(list)-1].V)})
+	var pick func(p []part) string
+	pick = func(p []part) string {
+		if len(p) == 1 {
+			return p[0].expr
+		}
+		mid := len(p) / 2
+		return fmt.Sprintf("if(lt(%s,%s),%s,%s)", T, p[mid-1].end, pick(p[:mid]), pick(p[mid:]))
+	}
+	return pick(parts)
 }
 
 // kfLayer: размеры слоя на холсте: сам слой lw×lh с отступом m, холст pw×ph не меньше кадра

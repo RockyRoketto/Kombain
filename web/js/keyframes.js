@@ -122,7 +122,7 @@ function kfLoad(kf) {
   const out = {};
   for (const p of KF_PROPS) {
     const list = (Array.isArray(kf[p]) ? kf[p] : []).filter(k => k && Number.isFinite(k.s) && k.s >= 0 && Number.isFinite(k.v))
-      .map(k => ({s: k.s, v: p === 'w' ? Math.min(Math.max(k.v, .002), MV_MAX_BOX) : p === 'o' ? Math.min(Math.max(k.v, 0), 1) : p === 'v' ? Math.min(Math.max(k.v, 0), 2) : KF_FX[p] ? Math.min(Math.max(k.v, KF_FX[p].lo), KF_FX[p].hi) : k.v, ...(KF_EASES.includes(k.e) && k.e ? {e: k.e} : {})})).sort((a, b) => a.s - b.s).slice(0, 500);
+      .map(k => ({s: k.s, v: p === 'w' ? Math.min(Math.max(k.v, .002), MV_MAX_BOX) : p === 'o' ? Math.min(Math.max(k.v, 0), 1) : p === 'v' ? Math.min(Math.max(k.v, 0), 2) : KF_FX[p] ? Math.min(Math.max(k.v, KF_FX[p].lo), KF_FX[p].hi) : k.v, ...(KF_EASES.includes(k.e) && k.e ? {e: k.e} : {})})).sort((a, b) => a.s - b.s).slice(0, p === 'v' ? 4000 : 500);   // kfMax и kfMaxVol в keyframes.go
     if (list.length) out[p] = list;
   }
   return Object.keys(out).length ? {kf: out} : {};

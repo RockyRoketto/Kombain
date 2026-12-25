@@ -136,6 +136,30 @@ func (s *Server) routes() *http.ServeMux {
 		writeJSON(w, map[string]any{"gain": gain})
 	}))
 
+	// «Тише под голос»: отрезки файла, где говорят, в секундах (voicefind.go)
+	mux.HandleFunc("/api/voice-spans", s.api(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path string `json:"path"`
+			Sens int    `json:"sens"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		s.mu.Lock()
+		ffm := s.ffmpeg
+		s.mu.Unlock()
+		if ffm == "" || !mediaExt[strings.ToLower(filepath.Ext(body.Path))] {
+			writeJSON(w, map[string]any{"error": tr("mont.levelFail")})
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), soundLevelTimeout)
+		defer cancel()
+		lv, err := voiceLevels(ctx, ffm, body.Path)
+		if err != nil {
+			writeJSON(w, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, map[string]any{"spans": voiceSpans(lv, body.Sens)})
+	}))
+
 	// сколько места занимают копии и кнопка, которая их удаляет
 	mux.HandleFunc("/api/proxy-usage", s.api(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"bytes": proxyUsage()})

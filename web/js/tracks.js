@@ -164,7 +164,7 @@ function tkLoad(o, path) {
       ...(TK_LABELS.includes(c.label) ? {label: c.label} : {}),
       ...(c.link ? {link: linkOf(c.link)} : {}),
       ...(times(c.marks).length ? {marks: times(c.marks)} : {}),
-      ...kfLoad(c.kf), ...kfAnimLoad(c.anim), ...liveLoad(c.live), ...(c.bg ? {bg: true} : {}),
+      ...kfLoad(c.kf), ...dkLoad(c.duck), ...kfAnimLoad(c.anim), ...liveLoad(c.live), ...(c.bg ? {bg: true} : {}),
       ...(c.text && typeof c.text.s === 'string' ? {text: {...MT_TEXT_DEF, ...c.text, color: cpValidG(c.text.color, MT_TEXT_DEF.color), strokeColor: cpValidG(c.text.strokeColor, MT_TEXT_DEF.strokeColor), back: cpValid(c.text.back, ''), backA: Number.isFinite(c.text.backA) ? Math.min(Math.max(c.text.backA, .05), 1) : MT_TEXT_DEF.backA, fx: tkTextFx(c.text.fx)}, ...more(c, 'nw'), ...(c.text.fx && typeof c.seq === 'string' && c.seqN > 0 && c.seqFps > 0 ? {seq: c.seq, seqN: c.seqN, seqFps: c.seqFps} : {})} : {}),
       ...(tkShapeLoad(c.shape) ? {shape: tkShapeLoad(c.shape), ...(typeof c.seq === 'string' && c.seqN > 0 && c.seqFps > 0 ? {seq: c.seq, seqN: c.seqN, seqFps: c.seqFps} : {})} : {}),
     }))}));
