@@ -80,6 +80,7 @@ async function mtShow(f) {
 }
 function mtRemove(it) {
   if (mv.file === it) mvFileOff();
+  if (tkTracks.some(tr => tr.lock && tr.clips.some(c => mtKey(c.path) === mtKey(it.path)))) { say('warn', t('tk.lockedTitle'), t('tk.lockedFile')); return; }
   tkDo(() => {
     mtFiles = mtFiles.filter(x => x !== it);
     tkTracks.forEach(tr => { tr.clips = tr.clips.filter(c => mtKey(c.path) !== mtKey(it.path)); });
@@ -674,7 +675,7 @@ $('mtLogo').onclick = () => dialog(async () => {
   const v = tkTracks.filter(x => x.kind === 'v'), top = v[v.length - 1], total = tkTotal(), d = mvCanvasDims();
   tkDo(() => {
     let row = top;
-    if (top.clips.length) { row = {kind: 'v', thin: false, clips: []}; tkTracks.splice(v.length, 0, row); }
+    if (top.clips.length || top.lock) row = tkNewRow('v');
     const c = tkNewClip(it, 0);
     if (total > 0) c.len = total;
     const h = MT_LOGO_W * d.w / d.h * it.h / it.w;

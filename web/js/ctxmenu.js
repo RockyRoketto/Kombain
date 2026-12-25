@@ -64,6 +64,7 @@ function ctxCue(el) {
 function ctxClip(el) {
   const c = tkById(+el.dataset.id);
   if (!c) return null;
+  if (tkLocked(c)) return tkGroup(c).map(tkTrackOf).filter(tr => tr.lock).map(tr => ({label: t('tk.unlockTrack'), run: () => tkLockToggle(tr)})).slice(0, 1);
   if (!tkSel.has(c.id)) { tkSel = new Set(tkIds(c)); tkSelChanged(); }
   if (mtCueSel !== null || mtCueMany.size) { mtCueNone(); mtCueLane(); mtCuesFill(); }   // иначе Delete снёс бы и реплики, которых в меню нет
   const here = tkSelected().some(x => tkAt > x.at && tkAt < tkEnd(x));

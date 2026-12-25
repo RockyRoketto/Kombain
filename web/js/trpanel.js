@@ -122,7 +122,7 @@ function tkTrEdgeAt(ev) {
   if (!hit) for (const c of tr.clips) for (const [side, at] of [['i', c.at], ['o', tkEnd(c)]]) {
     if (Math.abs(x - at) < dist) { dist = Math.abs(x - at); best = {c, side}; }
   }
-  return best && {...tkTrNorm(best.c, best.side), r};
+  return best && !tkLocked(best.c) && {...tkTrNorm(best.c, best.side), r};
 }
 function trCardDrag(e, k) {
   const x0 = e.clientX, y0 = e.clientY, drop = $('tkDrop');
@@ -184,7 +184,7 @@ function tkTrDefault() {
     for (const tr of tkTracks) {
       if (tr.kind !== kind) continue;
       for (const c of tr.clips) {
-        if (!tkTrPrev(c)) continue;
+        if (!tkTrPrev(c) || tkLocked(c)) continue;
         const far = Math.abs(c.at - tkAt);
         if (!best || far < best.far - TK_EPS) best = {c, far};
       }

@@ -293,7 +293,7 @@ const mtTextAdd = (fx, fy) => dialog(async () => {
   if (!made) return;
   const put = (p, s) => s < 1 ? Math.min(Math.max(p - s / 2, 0), 1 - s) : p - s / 2;
   const at = tkAt, v = tkTracks.filter(tr => tr.kind === 'v'), top = v[v.length - 1];
-  const busy = top.off || top.clips.some(c => c.at < at + TK_PHOTO && tkEnd(c) > at), alone = !tkCanvas && !tkClips().some(c => !c.text), dims = mvCanvasDims();
+  const busy = top.off || top.lock || top.clips.some(c => c.at < at + TK_PHOTO && tkEnd(c) > at), alone = !tkCanvas && !tkClips().some(c => !c.text), dims = mvCanvasDims();
   tkDo(() => {
     if (alone) tkCanvas = {w: dims.w, h: dims.h};   // иначе холст взял бы размер самой надписи
     let row = top;

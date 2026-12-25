@@ -861,7 +861,7 @@ function mvHit(ev) {
   for (const tr of tkShown()) {
     if (tr.kind !== 'v' || tr.off) continue;
     const c = tr.clips.find(q => mvUnder(q, tkAt));
-    if (c && mvInside(c, ev)) return c;
+    if (c && mvInside(c, ev) && !tkLocked(c)) return c;
   }
   return null;
 }

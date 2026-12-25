@@ -94,7 +94,7 @@ function tkCommit(before) {
 function tkDo(fn) { const before = tkState(); fn(); tkCommit(before); }
 function tkChanged() {
   const ids = new Set(tkClips().map(c => c.id));
-  tkSel = new Set([...tkSel].filter(id => ids.has(id)));
+  tkSel = new Set([...tkSel].filter(id => ids.has(id) && !tkTrackOf(tkById(id)).lock));
   tkRender(); mtRender(); mtPanel(); mvShow();
   clearTimeout(tkSaveTimer);
   tkSaveTimer = setTimeout(tkAutosave, 400);
@@ -142,6 +142,8 @@ function tkLoad(o, path) {
   const tracks = o.tracks.filter(x => x && (x.kind === 'v' || x.kind === 'a')).map(x => ({kind: x.kind, thin: !!x.thin,
     ...(x.h >= TK_ROW_MIN && x.h <= TK_ROW_MAX ? {h: x.h} : {}),
     ...(x.off ? {off: true} : {}),
+    ...(x.lock ? {lock: true} : {}),
+    ...(typeof x.name === 'string' && x.name.trim() ? {name: x.name.trim().slice(0, 30)} : {}),
     clips: (Array.isArray(x.clips) ? x.clips : []).filter(c => c && typeof c.path === 'string' && c.len > 0).map(c => ({
       id: tkNext++, path: c.path, at: num(c.at, 0), from: num(c.from, 0), len: c.len, speed: c.speed > 0 ? Math.min(Math.max(c.speed, .25), 8) : 1,
       reverse: !!c.reverse, src: num(c.src, 0),
@@ -200,7 +202,7 @@ function tkLoad(o, path) {
   if (o.pps > 0) tkPps = Math.min(Math.max(o.pps, TK_MIN_PPS), TK_MAX_PPS);
   if (typeof o.snap === 'boolean') tkSnapOn = o.snap;
   tkPath = path || '';
-  tkSel.clear(); tkUndoList = []; tkRedoList = [];
+  tkSel.clear(); tkGapSel = null; tkUndoList = []; tkRedoList = [];
   tkMarkSaved();
   return true;
 }
@@ -213,6 +215,7 @@ function tkPaint(el, c, tr) {
   el.style.width = w + 'px';
   const type = tr.kind === 'a' ? '' : c.text ? ' text' : c.shape ? ' shape' : tkPhoto(c) ? ' photo' : '';   // цвет по типу, style.css
   el.className = `tk-clip ${tr.kind}${type}${c.label ? ' lb-' + c.label : ''}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
+  if (tkTracks.some(x => x.lock) && tkLocked(c)) el.classList.add('held');   // заперт сам или его пара
   el.title = c.path;
   const pics = !tkSmall(tr) && tr.kind === 'v', first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
   const sig = [c.path, tkClipName(c), c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src].join('|');   // имя фигуры зависит от языка
@@ -311,12 +314,13 @@ const TK_EYE = '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle 
 const TK_ICON = {
   vOn: tkSvg(TK_EYE), vOff: tkSvg(TK_EYE + '<path d="M4 4l16 16"/>'),
   aOn: tkSvg(TK_SPK + '<path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'), aOff: tkSvg(TK_SPK + '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+  lockOn: tkSvg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'), lockOff: tkSvg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>'),
   up: tkSvg('<path d="m6 15 6-6 6 6"/>'), down: tkSvg('<path d="m6 9 6 6 6-6"/>'), close: tkSvg('<path d="M6 6l12 12M18 6 6 18"/>'),
 };
 function tkRender() {
   tkTrPrep();   // переходы для плашек (trpanel.js)
   const box = $('tkLanes'), shown = tkShown(), one = {v: tkTracks.filter(x => x.kind === 'v').length, a: tkTracks.filter(x => x.kind === 'a').length};
-  const sig = shown.map(x => x.kind + (x.thin ? 't' : '') + (x.off ? 'o' : '') + (x.clips.length ? 'u' : '')).join() + lang;
+  const sig = shown.map(x => x.kind + (x.thin ? 't' : '') + (x.off ? 'o' : '') + (x.clips.length ? 'u' : '') + (x.lock ? 'l' : '')).join() + lang;
   if (box.dataset.sig !== sig) {
     box.dataset.sig = sig;
     $('tkInner').appendChild($('tkDrop'));   // метка места могла остаться в строке, которая сейчас пересоберётся
@@ -324,10 +328,11 @@ function tkRender() {
     box.innerHTML = shown.map(x => {
       const label = x.kind === 'v' ? 'V' + nv-- : 'A' + ++na;
       const offTip = t(x.kind === 'v' ? (x.off ? 'tk.show' : 'tk.hide') : (x.off ? 'tk.unmute' : 'tk.mute'));
-      return `<div class="tk-row ${x.kind}"><div class="tk-th"><i class="tk-rowh" title="${esc(t('tk.rowH'))}"></i><b>${label}</b><span class="tk-thline"></span>` +
+      return `<div class="tk-row ${x.kind}"><div class="tk-th"><i class="tk-rowh" title="${esc(t('tk.rowH'))}"></i><b title="${esc(t('tk.renameTip'))}">${label}</b><span class="tk-tname" title="${esc(t('tk.renameTip'))}"></span>` +
         `<button class="tk-mini${x.off ? ' on' : ''}" data-a="off" title="${offTip}" aria-label="${offTip}">${TK_ICON[x.kind + (x.off ? 'Off' : 'On')]}</button>` +
         `<button class="tk-mini" data-a="thin" title="${t(x.thin ? 'tk.wide' : 'tk.thin')}" aria-label="${t(x.thin ? 'tk.wide' : 'tk.thin')}">${x.thin ? TK_ICON.down : TK_ICON.up}</button>` +
-        (!x.clips.length && one[x.kind] > 1 ? `<button class="tk-mini" data-a="del" title="${t('tk.delTrack')}" aria-label="${t('tk.delTrack')}">${TK_ICON.close}</button>` : '<span class="tk-gap"></span>') +
+        `<button class="tk-mini${x.lock ? ' on' : ''}" data-a="lock" title="${t(x.lock ? 'tk.unlockTrack' : 'tk.lockTrack')}" aria-label="${t(x.lock ? 'tk.unlockTrack' : 'tk.lockTrack')}">${TK_ICON[x.lock ? 'lockOn' : 'lockOff']}</button>` +
+        (!x.clips.length && !x.lock && one[x.kind] > 1 ? `<button class="tk-mini" data-a="del" title="${t('tk.delTrack')}" aria-label="${t('tk.delTrack')}">${TK_ICON.close}</button>` : '<span class="tk-gap"></span>') +
         '</div><div class="tk-lane"></div></div>';
     }).join('');
   }
@@ -342,12 +347,18 @@ function tkRender() {
   }));
   for (const [id, el] of tkEls) if (!seen.has(id)) { el.remove(); tkEls.delete(id); }
   mtCueLane();
+  tkGapDraw();
   tkSize(); tkDrawHead(); tkRuler(); tkBar();
 }
 function tkRowPaint(row, tr) {
   row.style.height = tkRowH(tr) + 'px';
   row.classList.toggle('thin', tkSmall(tr));
   row.classList.toggle('off', !!tr.off);
+  row.classList.toggle('lock', !!tr.lock);
+  row.classList.toggle('tall', tkRowH(tr) >= 44);   // имя и кнопки в две строки
+  const name = row.querySelector('.tk-tname');
+  name.textContent = tr.name || '';
+  name.title = (tr.name ? tr.name + '. ' : '') + t('tk.renameTip');
 }
 // Высота дорожки: тянется за нижний край её заголовка
 function tkRowDrag(e, tr) {
@@ -471,6 +482,7 @@ function tkMarkDrag(e, which) {
 function tkBar() {
   $('tkToolV').classList.toggle('on', tkTool === 'select' && !(typeof mtToolBusy === 'function' && mtToolBusy()));
   $('tkToolC').classList.toggle('on', tkTool === 'razor');
+  $('tkToolY').classList.toggle('on', tkTool === 'slip');
   $('tkSnapBtn').classList.toggle('on', tkSnapOn);
   const sel = tkSelected(), linked = sel.some(c => c.link), tip = t(linked || !tkCanLink(sel) ? 'tk.unlink' : 'tk.link');
   $('tkLink').classList.toggle('on', linked);
@@ -481,6 +493,7 @@ function tkBar() {
   $('tkRedo').disabled = !tkRedoList.length;
   $('tkZoom').value = Math.log2(tkPps);
   $('tkScroll').classList.toggle('razor', tkTool === 'razor');
+  $('tkScroll').classList.toggle('slip', tkTool === 'slip');
 }
 function tkDrawHead(follow) {
   const sc = $('tkScroll'), x = tkAt * tkPps;
@@ -598,6 +611,7 @@ function tkNewClip(it, at) {
 const tkFitsTrack = (it, tr) => (it.kind === 'a') === (tr.kind === 'a');
 // Видео со звуком встаёт парой: картинка на tr, звук на первую звуковую дорожку, где это место свободно. Занято везде: новая дорожка, чтобы не разъехаться.
 function tkPlace(it, tr, at) {
+  tr = tkOpenRow(tr);
   const c = tkNewClip(it, 0);
   c.at = tkRound(tkSpot([{c, tr}], at));
   tr.clips.push(c);
@@ -610,7 +624,7 @@ function tkAddSound(c, link) {
   ['marks', 'x', 'y', 'w', 'h', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'kf', 'anim'].forEach(key => delete a[key]);
   c.part = 'v';
   if (link) c.link = a.link = link;
-  let row = tkTracks.find(x => x.kind === 'a' && tkSpot([{c: a, tr: x}], 0) === 0);
+  let row = tkTracks.find(x => x.kind === 'a' && !x.lock && tkSpot([{c: a, tr: x}], 0) === 0);
   if (!row) { row = {kind: 'a', thin: false, clips: []}; tkTracks.push(row); }
   row.clips.push(a);
 }
@@ -625,7 +639,7 @@ function tkLinkToggle() {
   else if (list.some(tkCanSplitOff)) tkDo(() => list.filter(tkCanSplitOff).forEach(c => tkAddSound(c, 0)));
 }
 function tkAppend(it) {
-  const tr = tkFirstOf(it.kind === 'a' ? 'a' : 'v');
+  const tr = tkOpenRow(null, it.kind === 'a' ? 'a' : 'v');
   return tkPlace(it, tr, tr.clips.reduce((a, c) => Math.max(a, tkEnd(c)), 0));
 }
 // Разрезать клип в момент x. Левая часть остаётся в c, правая возвращается. У реверса левая часть берёт конец куска файла.
@@ -661,7 +675,7 @@ function tkSplitAll(list, x) {
 }
 function tkCutHere() {
   const hit = c => tkAt > c.at && tkAt < tkEnd(c);
-  const list = (tkSel.size ? tkSelected() : tkClips()).filter(hit);
+  const list = (tkSel.size ? tkSelected() : tkClips()).filter(c => hit(c) && !tkLocked(c));
   if (list.length) tkDo(() => tkSplitAll(list, tkAt));
 }
 function tkDrop(ripple) {
@@ -673,12 +687,19 @@ function tkDrop(ripple) {
   tkSel.clear();
 }
 function tkRemove(ripple) {
-  if (tkSel.size) tkDo(() => tkDrop(ripple));
+  if (!tkSel.size) return;
+  // со сдвигом: кто поедет влево следом за удалённым
+  const moved = ripple ? tkTracks.flatMap(tr => {
+    const gone = tr.clips.filter(c => tkSel.has(c.id));
+    return tr.clips.filter(c => !tkSel.has(c.id) && gone.some(g => c.at >= tkEnd(g) - TK_EPS));
+  }) : [];
+  if (!tkShiftStuck(moved)) tkDo(() => tkDrop(ripple));
 }
 // Delete: всё, что выбрано, и клипы, и реплики, одним шагом отмены
 function tkDeleteSel() {
   if (kfPickDrop()) return;   // выбран ромбик ключа: удаляются ключи в этом месте, а не клип
   if (tkTrSel && tkTrRemove()) return;   // выбран переход: удаляется он (trpanel.js)
+  if (tkGapSel && !tkSel.size && mtCueSel === null && !mtCueMany.size) { tkGapClose(); return; }   // выделено пустое место
   if (!tkSel.size && mtCueSel === null && !mtCueMany.size) return;
   const cues = mtCueSel !== null || mtCueMany.size;   // без выбранной реплики нельзя: mtCueDrop взял бы ту, что под линией кадра
   tkDo(() => { tkDrop(false); if (cues) mtCueDrop(); });
@@ -699,7 +720,7 @@ function tkInsert(list, at) {
         c.link = fresh.get(c.link);
       }
       const own = tkTracks[s.track];
-      return {c, tr: own && own.kind === tkBoardKind(s) ? own : tkFirstOf(tkBoardKind(s))};
+      return {c, tr: tkOpenRow(own && own.kind === tkBoardKind(s) ? own : null, tkBoardKind(s))};
     });
     const d = tkSpot(items, 0, true);
     items.forEach(x => { x.c.at = tkRound(x.c.at + d); x.tr.clips.push(x.c); });
@@ -721,11 +742,7 @@ function tkEdge(dir) {
   if (to !== undefined) tkSeek(to);
 }
 function tkAddTrack(kind) {
-  tkDo(() => {
-    const row = {kind, thin: false, clips: []};
-    if (kind === 'a') tkTracks.push(row);
-    else tkTracks.splice(tkTracks.filter(x => x.kind === 'v').length, 0, row);
-  });
+  tkDo(() => tkNewRow(kind));
 }
 
 // ---------- масштаб ----------
@@ -789,7 +806,7 @@ function tkMoveDrag(e, grab, wasSel) {
   const pts = tkSnapPts(ids), lanes = $('tkLanes').querySelectorAll('.tk-lane');
   // между дорожками идут только клипы того же вида, что и взятый: звук пары остаётся на своей, когда картинку уносят выше
   const kind0 = shown[row0].kind, rowTo = (c, d) => shown[fromRow.get(c)].kind === kind0 ? fromRow.get(c) + d : fromRow.get(c);
-  const fits = d => moving.every(c => { const to = shown[rowTo(c, d)]; return to && to.kind === shown[fromRow.get(c)].kind; });
+  const fits = d => moving.every(c => { const to = shown[rowTo(c, d)]; return to && to.kind === shown[fromRow.get(c)].kind && (d === 0 || !to.lock); });
   const dyOf = (c, d) => lanes[rowTo(c, d)].getBoundingClientRect().top - lanes[fromRow.get(c)].getBoundingClientRect().top;
   let on = false, grips = [], dt = 0, dr = 0, px = x0, py = y0;
   const aim = () => {
@@ -904,7 +921,7 @@ function tkBandDrag(e) {
     const next = new Set(keep);
     for (const [id, el] of tkEls) {
       const q = el.getBoundingClientRect();
-      if (q.left - r.left < L + W && q.right - r.left > L && q.top - r.top < T + H && q.bottom - r.top > T) tkIds(tkById(id)).forEach(x => next.add(x));
+      if (q.left - r.left < L + W && q.right - r.left > L && q.top - r.top < T + H && q.bottom - r.top > T && !tkLocked(tkById(id))) tkIds(tkById(id)).forEach(x => next.add(x));
     }
     // реплики на дорожке S выделяются той же рамкой
     const cues = new Set(keepCues);
@@ -924,12 +941,15 @@ function tkBandDrag(e) {
     band.classList.add('hide');
     if (on) { mtCuesFill(); tkSelChanged(); return; }
     tkSel.clear();
+    tkGapSel = tkGapAt(tkShown()[tkRowAt(ev.clientY)], tkTimeAt(ev));
     tkSelChanged();
     tkSeek(tkTimeAt(ev));
   });
   $('tkScroll').focus({preventScroll: true});
 }
 $('tkScroll').addEventListener('pointerdown', e => {
+  if (e.target.closest('.tk-ren, .tk-gapbox button')) return;   // поле имени и кнопка пустого места живут своей жизнью
+  tkGapClear();
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   mvFileOff();
   if (e.button === 0 && e.target.closest('.tk-rowh')) {
@@ -953,13 +973,16 @@ $('tkScroll').addEventListener('pointerdown', e => {
   }
   const trEl = e.target.closest('.tk-tr');
   if (tkTrSel && !trEl) { tkTrSel = null; tkRender(); mtTabs(); }   // выбранный переход снимается щелчком мимо
+  const host = trEl && trEl.closest('.tk-clip'), hostClip = host && tkById(+host.dataset.id);
+  if (hostClip && tkLocked(hostClip)) { tkLockFlash(hostClip); tkBandDrag(e); return; }
   if (trEl && tkTool !== 'razor') { if (kfPick) kfPickSet(null); tkTrDown(e, trEl); return; }
   if (kfPick && !e.target.closest('.tk-kf')) kfPickSet(null);   // выбранный ромбик снимается щелчком мимо
   if (!e.ctrlKey && !e.metaKey && !e.shiftKey && (mtCueSel !== null || mtCueMany.size)) { mtCueNone(); mtCueLane(); mtCuesFill(); }
   const el = e.target.closest('.tk-clip');
   if (tkTool === 'razor') {
     const c = el && tkById(+el.dataset.id);
-    if (c) {
+    if (c && (e.altKey ? tkTrackOf(c).lock : tkLocked(c))) tkLockFlash(c);
+    else if (c) {
       let x = tkTimeAt(e);
       x += tkSnapBy([x], tkSnapPts(new Set([c.id])));
       $('tkSnapLine').classList.add('hide');
@@ -971,6 +994,7 @@ $('tkScroll').addEventListener('pointerdown', e => {
   if (!el) { tkBandDrag(e); return; }
   const c = tkById(+el.dataset.id);
   if (!c) return;
+  if (e.altKey ? tkTrackOf(c).lock : tkLocked(c)) { tkLockFlash(c); tkBandDrag(e); return; }   // заперт: щелчок как по пустому месту
   const mk = e.target.closest('.tk-mk');
   if (mk) { tkClipMarkDrag(e, c, +mk.dataset.s); return; }
   const kd = e.target.closest('.tk-kf');
@@ -996,6 +1020,7 @@ $('tkScroll').addEventListener('pointerdown', e => {
   }
   const wasSel = !e.altKey && ids.every(id => tkSel.has(id));
   if (!wasSel) { tkSel = new Set(ids); tkSelChanged(); }
+  if (tkTool === 'slip') { tkSlipDrag(e, c, e.altKey); if (fx) tkFxDown(e, fx.dataset.fx); return; }
   const edge = e.target.closest('.tk-edge');
   if (edge) tkTrimDrag(e, c, edge.classList.contains('l') ? 'l' : 'r', e.altKey);
   else tkMoveDrag(e, c, wasSel);
@@ -1004,7 +1029,7 @@ $('tkScroll').addEventListener('pointerdown', e => {
 // правый клик по метке удаляет её
 $('tkScroll').addEventListener('contextmenu', e => {
   const mk = e.target.closest('.tk-mk'), c = mk && tkById(+mk.closest('.tk-clip').dataset.id), mark = tkMarkAt(e);
-  if (c) { e.preventDefault(); tkDo(() => { c.marks = c.marks.filter(m => m !== +mk.dataset.s); if (!c.marks.length) delete c.marks; }); }
+  if (c && !tkLocked(c)) { e.preventDefault(); tkDo(() => { c.marks = c.marks.filter(m => m !== +mk.dataset.s); if (!c.marks.length) delete c.marks; }); }
   else if (mark[0] === 'k') { e.preventDefault(); tkDo(() => { tkMarkers = tkMarkers.filter((m, i) => i !== +mark.slice(1)); }); }
 });
 $('tkScroll').addEventListener('pointermove', e => {
@@ -1033,9 +1058,11 @@ new ResizeObserver(() => { if (tab === 'mont') { tkSize(); tkRuler(); } }).obser
 $('tkLanes').addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (!b) return;
+  if (b.dataset.a === 'gap') { tkGapClose(); return; }
   const rows = [...$('tkLanes').children], tr = tkShown()[rows.indexOf(b.closest('.tk-row'))];
   if (!tr) return;
   if (b.dataset.a === 'off') { tkDo(() => { tr.off = !tr.off; }); return; }
+  if (b.dataset.a === 'lock') { tkLockToggle(tr); return; }
   if (b.dataset.a === 'thin') { tr.thin = !tkSmall(tr); if (!tr.thin && tkSmall(tr)) delete tr.h; tkChanged(); }
   else if (b.dataset.a === 'del' && !tr.clips.length) tkDo(() => { tkTracks = tkTracks.filter(x => x !== tr); });
 });
@@ -1043,6 +1070,7 @@ $('tkLanes').addEventListener('click', e => {
 // ---------- кнопки ----------
 $('tkToolV').onclick = () => tkSetTool('select');
 $('tkToolC').onclick = () => tkSetTool('razor');
+$('tkToolY').onclick = () => tkSetTool('slip');
 $('tkUndo').onclick = () => tkBack(tkUndoList, tkRedoList);
 $('tkRedo').onclick = () => tkBack(tkRedoList, tkUndoList);
 $('tkSnapBtn').onclick = () => { tkSnapOn = !tkSnapOn; tkBar(); tkAutosave(); };
@@ -1058,14 +1086,14 @@ $('tkZoom').addEventListener('input', () => tkZoomTo(2 ** +$('tkZoom').value));
 // ---------- окно горячих клавиш. Клавиша с приставкой kh. переводится, остальные написаны как на клавиатуре ----------
 const TK_HELP = [
   ['kh.g.view', [[['kh.space'], 'kh.play'], [['J', 'K', 'L'], 'kh.jkl'], [['kh.spaceDrag', 'kh.wheelDrag'], 'kh.pan'], [['F'], 'kh.showLayer'], [['←', '→'], 'kh.frame'], [['Shift+←', 'Shift+→'], 'kh.second'], [['↑', '↓'], 'kh.edge'], [['Home', 'End'], 'kh.ends']]],
-  ['kh.g.tools', [[['V'], 'kh.select'], [['C'], 'kh.razor'], [['T'], 'kh.text'], [['U'], 'kh.shape'], [['P'], 'kh.pen'], [['A'], 'kh.pts'], [['S'], 'kh.snap'], [['Esc'], 'kh.esc']]],
+  ['kh.g.tools', [[['V'], 'kh.select'], [['C'], 'kh.razor'], [['Y'], 'kh.slip'], [['T'], 'kh.text'], [['U'], 'kh.shape'], [['P'], 'kh.pen'], [['A'], 'kh.pts'], [['S'], 'kh.snap'], [['Esc'], 'kh.esc']]],
   ['kh.g.edit', [[['Ctrl+Z'], 'kh.undo'], [['Ctrl+Shift+Z', 'Ctrl+Y'], 'kh.redo'], [['Ctrl+K'], 'kh.cut'], [['Delete'], 'kh.del'], [['Shift+Delete'], 'kh.ripple'], [['Ctrl+C', 'Ctrl+X', 'Ctrl+V'], 'kh.clip'], [['Ctrl+D'], 'kh.dup'], [['Ctrl+Alt+V'], 'kh.attr'], [['Ctrl+Shift+K'], 'kh.freeze'], [['D'], 'kh.trans'], [['Ctrl+A'], 'kh.all'], [['Ctrl+A'], 'kh.cueAll']]],
   ['kh.g.link', [[['Ctrl+L'], 'kh.unlink'], [['kh.altMouse'], 'kh.alt']]],
   ['kh.g.marks', [[['I', 'O'], 'kh.io'], [['Ctrl+Shift+X'], 'kh.ioOff'], [['M'], 'kh.marker'], [['kh.rightClick'], 'kh.markerOff']]],
   ['kh.g.zoom', [[['+', '−'], 'kh.zoom'], [['kh.ctrlWheel'], 'kh.wheel'], [['\\'], 'kh.fit'], [['kh.ctrlWheel'], 'kh.viewZoom'], [['Shift+\\'], 'kh.viewFit']]],
   ['kh.g.mouse', [[['kh.m.shiftCorner'], 'kh.m.free'], [['kh.m.shiftRot'], 'kh.m.rot15'], [['kh.m.dblLayer'], 'kh.m.refit'],
     [['kh.m.ctrlClick', 'kh.m.shiftClick'], 'kh.m.addSel'], [['kh.m.band'], 'kh.m.bandSel'], [['kh.m.dblFile'], 'kh.m.append'], [['kh.m.dblCue'], 'kh.m.cueEdit'],
-    [['kh.m.altRow'], 'kh.m.scrub'], [['kh.m.altSlider'], 'kh.m.noMagnet'], [['kh.m.rightClip'], 'kh.m.menu']]],
+    [['kh.m.altRow'], 'kh.m.scrub'], [['kh.m.altSlider'], 'kh.m.noMagnet'], [['kh.m.rightClip'], 'kh.m.menu'], [['kh.m.gap'], 'kh.m.gapClose'], [['kh.m.dblHead'], 'kh.m.rename']]],
   ['kh.g.project', [[['Ctrl+S'], 'kh.save'], [['Ctrl+Shift+S'], 'kh.saveAs']]],
 ];
 // окно клавиш общее: Монтаж и «Доработать вырезку» (cutedit.js) кладут сюда свой список групп; over — выше окна вырезки
@@ -1091,6 +1119,7 @@ const TK_KEYS = {
   Space: () => mvHandDown(),   // старт и стоп при отпускании, если вид не двигали (viewzoom.js)
   KeyV: () => tkSetTool('select'),
   KeyC: () => tkSetTool('razor'),
+  KeyY: () => tkSetTool('slip'),
   KeyT: () => mtTextTool(!mtTextOn),
   KeyU: () => mtShapeTool(!mtShapeOn),   // фигура и перо: shapes.js
   KeyP: () => mtPenTool(!mtPenOn),
@@ -1117,7 +1146,7 @@ const TK_KEYS = {
   ArrowDown: () => { mvPause(); tkEdge(1); },
   Home: () => $('mtStart').click(),
   End: () => $('mtEnd').click(),
-  Escape: () => { mvFileOff(); tkSel.clear(); tkTrSel = null; mtCueNone(); mtCueLane(); mtCuesFill(); tkSetTool('select'); mtTextTool(false); mtShapeTool(false); tkSelChanged(); },
+  Escape: () => { mvFileOff(); tkSel.clear(); tkTrSel = null; tkGapSel = null; mtCueNone(); mtCueLane(); mtCuesFill(); tkSetTool('select'); mtTextTool(false); mtShapeTool(false); tkSelChanged(); },
 };
 const TK_CTRL_KEYS = {
   KeyK: tkCutHere,
@@ -1130,7 +1159,7 @@ const TK_CTRL_KEYS = {
   KeyD: tkDuplicate,
   KeyA: () => {
     if (mtCueSel !== null || mtCueMany.size) { mtCueAll(); return; }   // выбрана реплика: всё значит все реплики
-    tkSel = new Set(tkClips().map(c => c.id)); tkSelChanged();
+    tkSel = new Set(tkClips().filter(c => !tkLocked(c)).map(c => c.id)); tkSelChanged();
   },
   KeyS: () => mtProjectSave(false),
   KeyF: () => { $('mtFind').focus(); $('mtFind').select(); },   // поиск по настройкам инспектора

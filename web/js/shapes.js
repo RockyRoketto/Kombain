@@ -495,7 +495,7 @@ const mtShapePut = c => dialog(async () => {
   const made = await mtShapeMake(c.shape, c);
   if (!made) return;
   const v = tkTracks.filter(tr => tr.kind === 'v'), top = v[v.length - 1];
-  const busy = top.off || top.clips.some(q => q.at < c.at + TK_PHOTO && tkEnd(q) > c.at), alone = !tkCanvas && !tkClips().some(q => !q.text && !q.shape), dims = mvCanvasDims();
+  const busy = top.off || top.lock || top.clips.some(q => q.at < c.at + TK_PHOTO && tkEnd(q) > c.at), alone = !tkCanvas && !tkClips().some(q => !q.text && !q.shape), dims = mvCanvasDims();
   tkDo(() => {
     if (alone) tkCanvas = {w: dims.w, h: dims.h};   // иначе холст взял бы размер самой фигуры
     let row = top;

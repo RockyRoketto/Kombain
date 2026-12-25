@@ -686,6 +686,25 @@
   .tk-mini{flex:none;width:20px;height:20px;padding:0;display:grid;place-items:center;background:none;border:0;border-radius:6px;color:var(--tx3)}
   .tk-mini svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .tk-gap{flex:none;width:20px}
+  /* заголовок дорожки: замок, своё имя; высокая дорожка — имя сверху, кнопки снизу */
+  .tk-row:not(.s) .tk-th{gap:1px;padding:0 3px 0 8px}
+  .tk-row:not(.s) .tk-th b{margin-right:3px}
+  .tk-tname{display:none;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11.5px;color:var(--tx2);line-height:18px}
+  .tk-row.tall .tk-th{flex-wrap:wrap;align-content:center;row-gap:3px}
+  .tk-row.tall .tk-tname{display:block;flex:0 0 calc(100% - 32px)}
+  .tk-ren{position:absolute;left:4px;right:4px;top:50%;transform:translateY(-50%);box-sizing:border-box;width:calc(100% - 8px);height:18px;padding:0 5px;font:inherit;font-size:11.5px;color:var(--tx);background:var(--s1,var(--s2));border:1px solid var(--acc);border-radius:5px;outline:0;z-index:3}
+  .tk-mini.flash{animation:tk-flash .3s ease-in-out 3}
+  @keyframes tk-flash{50%{background:var(--acc);color:#201706}}
+  .tk-row.lock .tk-lane::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(135deg,transparent 0 7px,rgba(128,128,128,.22) 7px 10px)}
+  .tk-scroll .tk-clip.held{cursor:default}
+  .tk-clip.held .tk-edge,.tk-clip.held .tk-tre,.tk-clip.held .tk-fdot{display:none}
+  .tk-scroll.slip .tk-clip:not(.held),.tk-scroll.slip .tk-clip:not(.held) .tk-edge{cursor:ew-resize}
+  .tk-sliptip{position:fixed;z-index:60;pointer-events:none;padding:4px 8px;border-radius:7px;background:var(--s3);border:1px solid var(--line2);color:var(--tx);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tk-gapbox{position:absolute;top:2px;bottom:2px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:1px dashed var(--acc);border-radius:6px;background:rgba(var(--acc-rgb),.1);z-index:4}
+  .tk-gapbox button{flex:none;display:flex;align-items:center;gap:5px;height:22px;max-height:100%;padding:0 8px;border:0;border-radius:6px;background:var(--acc);color:#201706;font:inherit;font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+  .tk-gapbox svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .tk-gapbox.small button{padding:0 3px}
+  .tk-gapbox.small span{display:none}
   .tk-row.thin .tk-mini{height:18px}
   .tk-mini[data-a="del"]{color:var(--err)}
   .tk-mini.on{color:var(--acc)}

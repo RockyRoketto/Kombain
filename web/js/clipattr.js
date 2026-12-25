@@ -92,7 +92,7 @@ const FZ_LEN = 2;
 // что можно заморозить: видео под курсором. Сначала выбранное, иначе самое верхнее
 function fzClip() {
   const ok = tkTracks.filter(tr => tr.kind === 'v' && !tr.off).flatMap(tr => tr.clips)
-    .filter(c => !c.text && !c.shape && !tkPhoto(c) && tkAt >= c.at - 1e-4 && tkAt < tkEnd(c) - 1e-4);
+    .filter(c => !c.text && !c.shape && !tkPhoto(c) && !tkLocked(c) && tkAt >= c.at - 1e-4 && tkAt < tkEnd(c) - 1e-4);
   return ok.filter(c => tkSel.has(c.id)).pop() || ok.pop() || null;
 }
 let fzBusy = false;
@@ -102,6 +102,8 @@ async function fzGo() {
   const c = fzClip();
   if (!c) return;
   const x = tkAt, id = c.id;
+  // запертые дорожки стоят на месте, но пару с запертой половиной сдвиг разлучил бы
+  if (tkShiftStuck(tkTracks.filter(row => !row.lock).flatMap(row => row.clips).filter(o => o.at >= x - TK_EPS))) return;
   // у реверса на границе кадра виден предыдущий по файлу
   const at = c.reverse ? Math.max(mvSrc(c, x) - .5 / mvFps(c), 0) : mvSrc(c, x) + .001;
   fzBusy = true;
@@ -123,7 +125,7 @@ function fzInsert(c, x, path, item) {
   for (const f of ['x', 'y', 'w', 'h', 'label', ...CA_GROUPS.color.fields, ...CA_GROUPS.fx.fields, ...CA_GROUPS.frame.fields]) if (c[f] !== undefined) still[f] = c[f];
   const tr = tkTrackOf(c);
   tkSplitAll(tkGroup(c), x);
-  for (const row of tkTracks) for (const o of row.clips) if (o.at >= x - TK_EPS) o.at = tkRound(o.at + FZ_LEN);
+  for (const row of tkTracks) if (!row.lock) for (const o of row.clips) if (o.at >= x - TK_EPS) o.at = tkRound(o.at + FZ_LEN);
   tkMarkers = tkMarkers.map(m => m >= x - TK_EPS ? tkRound(m + FZ_LEN) : m);
   if (tkIn !== null && tkIn > x + TK_EPS) tkIn = tkRound(tkIn + FZ_LEN);
   if (tkOut !== null && tkOut > x + TK_EPS) tkOut = tkRound(tkOut + FZ_LEN);
