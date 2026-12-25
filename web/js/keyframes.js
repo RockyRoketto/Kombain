@@ -83,8 +83,7 @@ function kfPose(c, at) {
 // все слои с ключами в момент at; выбранный слой обновляет панель
 function kfPoseAll(at) {
   let mine = false;
-  const one = tkOne();
-  for (const tr of tkTracks) for (const c of tr.clips) if (c.kf) { kfPose(c, at); if (c === one) mine = true; }
+  for (const tr of tkTracks) for (const c of tr.clips) if (c.kf) { kfPose(c, at); if (tkSel.has(c.id)) mine = true; }
   if (mine) kfPanel();
 }
 // клип для отмены и файла: поля с ключами в позе начала клипа
@@ -144,36 +143,43 @@ function kfSplit(right, cut) {
 // ---------- панель: ромбик у каждого свойства рамки ----------
 const KF_ROWS = {x: 'mtPosX', y: 'mtPosY', w: 'mtScale', r: 'mtRot', o: 'mtOpacity', v: 'mtVolume', b: 'mtBlur', sa: 'mtShA', sx: 'mtShX', sy: 'mtShY', sb: 'mtShB',
   gb: 'mtColBri', gc: 'mtColCon', gm: 'mtColMid', gs: 'mtColSat', gt: 'mtColTemp', gn: 'mtColTint', kl: 'mtCropL', kr: 'mtCropR', kt: 'mtCropT', kb: 'mtCropB'};
-// клип ромбика свойства p: громкость — один выбранный клип со звуком, остальное — слой кадра
-const kfOne = p => { if (p !== 'v') return mtFrameOne(); const s = mtSoundClips(); return s.length === 1 ? s[0] : null; };
+// клипы ромбика свойства p: громкость — выбранные клипы со звуком, остальное — выбранные слои кадра.
+// Ключ ставится и убирается у тех из них, что стоят под линией кадра.
+const kfMany = p => p === 'v' ? mtSoundClips() : mtFrameClips();
+const kfHit = (c, p) => kfList(c, p).find(k => Math.abs(k.t - (tkAt - c.at)) < kfHalf());
 function kfPanel() {
-  const c = mtFrameOne(), s = kfOne('v');
-  if (c) kfPose(c, tkAt);
-  if (s && s !== c) kfPose(s, tkAt);
+  for (const c of new Set([...mtFrameClips(), ...mtSoundClips()])) kfPose(c, tkAt);
   mtFramePanel();
   mtSoundPanel();
 }
-// вид ромбиков: свойство без ключей, с ключами, ключ в этом месте
+// вид ромбиков: свойство без ключей, с ключами, ключ в этом месте (у всех клипов под линией или только у части)
 function kfDiamonds() {
+  const frame = mtFrameClips(), sound = mtSoundClips();
   for (const p of KF_PROPS) {
-    const b = $('kf_' + p), c = kfOne(p), dt = c ? tkAt - c.at : 0, here = c && mvUnder(c, tkAt);
+    const b = $('kf_' + p), list = p === 'v' ? sound : frame;
     if (!b) continue;
-    const on = !!c && kfOn(c, p), at = on && here && kfList(c, p).some(k => Math.abs(k.t - dt) < kfHalf());
+    const here = list.filter(c => mvUnder(c, tkAt)), on = list.some(c => kfOn(c, p));
+    const hits = here.filter(c => kfHit(c, p)).length, at = hits > 0 && hits === here.length;
     b.classList.toggle('on', on);
-    b.classList.toggle('at', !!at);
-    b.disabled = !c || !here;
-    b.title = t(!on ? 'kf.add' : at ? 'kf.remove' : 'kf.addHere');
+    b.classList.toggle('at', at);
+    b.classList.toggle('some', hits > 0 && !at);
+    b.disabled = !here.length;
+    b.title = t(at ? 'kf.remove' : on ? 'kf.addHere' : 'kf.add') + (list.length > 1 && here.length ? '. ' + t('kf.many', {clips: tn(here.length, 'n.clips')}) : '');
   }
 }
+// есть ключ у всех клипов под линией — убрать у всех; нет хотя бы у одного — добавить тем, у кого нет
 function kfToggle(p) {
-  const c = kfOne(p);
-  if (!c || !mvUnder(c, tkAt)) return;
+  const list = kfMany(p).filter(c => mvUnder(c, tkAt));
+  if (!list.length) return;
   tkDo(() => {
-    kfPose(c, tkAt);
-    const t = tkAt - c.at, hit = kfList(c, p).find(k => Math.abs(k.t - t) < kfHalf());
-    if (hit) kfSet(c, p, c.kf[p].filter(k => k !== hit.k));
-    else kfPut(c, p, tkAt, kfNow(c)[p]);
-    kfPose(c, tkAt);
+    for (const c of list) kfPose(c, tkAt);
+    const all = list.every(c => kfHit(c, p));
+    for (const c of list) {
+      const hit = kfHit(c, p);
+      if (all) kfSet(c, p, c.kf[p].filter(k => k !== hit.k));
+      else if (!hit) kfPut(c, p, tkAt, kfNow(c)[p]);
+      kfPose(c, tkAt);
+    }
   });
 }
 for (const p of KF_PROPS) {
@@ -186,27 +192,38 @@ for (const p of KF_PROPS) {
   row.classList.add('kf');
   row.appendChild(b);
 }
-// переход к соседнему ключу клипа: dir −1 назад, +1 вперёд; p — только этого свойства
-function kfJump(c, dir, p) {
-  const t = tkAt - c.at, all = (p ? [p] : KF_PROPS).flatMap(q => kfList(c, q).map(k => k.t)).filter(x => x >= -1e-6 && x <= tkLen(c) + 1e-6);
-  const to = dir < 0 ? all.filter(x => x < t - kfHalf()).sort((a, b) => b - a)[0] : all.filter(x => x > t + kfHalf()).sort((a, b) => a - b)[0];
-  if (to !== undefined) tkSeek(c.at + to);
+// переход к соседнему ключу клипов: dir −1 назад, +1 вперёд; p — только этого свойства
+function kfJump(clips, dir, p) {
+  const all = clips.flatMap(c => (p ? [p] : KF_PROPS).flatMap(q => kfList(c, q).map(k => k.t)).filter(x => x >= -1e-6 && x <= tkLen(c) + 1e-6).map(x => c.at + x));
+  const to = dir < 0 ? all.filter(x => x < tkAt - kfHalf()).sort((a, b) => b - a)[0] : all.filter(x => x > tkAt + kfHalf()).sort((a, b) => a - b)[0];
+  if (to !== undefined) tkSeek(to);
 }
 const kfEaseName = e => ({'': t('kf.ease.line'), in: t('kf.ease.in'), out: t('kf.ease.out'), inout: t('kf.ease.inout'), bounce: t('kf.ease.bounce')})[e];
-// меню ключа: кривая, удаление, переходы. p — меню ромбика одного свойства, без p — ключи всех свойств в этом месте
-function kfMenu(c, at, p) {
-  const keys = kfAtTime(c, at).filter(x => !p || x.p === p), cur = keys.length ? keys[0].k.e || '' : null;
+// меню ключа: кривая, удаление, переходы. p — меню ромбика одного свойства у выбранных клипов (ключи под линией кадра),
+// без p — ключи всех свойств одного клипа (в списке он один) в секунду at от его начала
+function kfMenu(clips, at, p) {
+  const spots = p ? clips.filter(c => mvUnder(c, tkAt)).map(c => ({c, at: tkAt - c.at})) : clips.map(c => ({c, at}));
+  const keys = spots.flatMap(s => kfAtTime(s.c, s.at).filter(x => !p || x.p === p).map(x => ({...x, c: s.c})));
+  const eases = new Set(keys.map(x => x.k.e || '')), cur = eases.size === 1 ? [...eases][0] : null;
   return [
     ...KF_EASES.map(e => ({label: (cur === e ? '✓ ' : '') + kfEaseName(e), off: !keys.length, run: () => tkDo(() => {
-      if (p) for (const {k} of keys) kfSet(c, p, c.kf[p].map(x => x === k ? {s: x.s, v: x.v, ...(e ? {e} : {})} : x));
-      else kfEaseSet(c, at, e);
+      if (p) for (const {c, k} of keys) kfSet(c, p, c.kf[p].map(x => x === k ? {s: x.s, v: x.v, ...(e ? {e} : {})} : x));
+      else for (const s of spots) kfEaseSet(s.c, s.at, e);
     })})),
     '-',
-    {label: t('kf.prev'), run: () => kfJump(c, -1, p)},
-    {label: t('kf.next'), run: () => kfJump(c, 1, p)},
+    {label: t('kf.prev'), run: () => kfJump(clips, -1, p)},
+    {label: t('kf.next'), run: () => kfJump(clips, 1, p)},
     '-',
-    {label: t('kf.del'), off: !keys.length, run: () => tkDo(() => { if (p) kfSet(c, p, c.kf[p].filter(x => !keys.some(y => y.k === x))); else kfDrop(c, at); kfPose(c, tkAt); })},
-    {label: t(p ? 'kf.delAllProp' : 'kf.delAll'), off: !(p ? kfOn(c, p) : kfHas(c)), run: () => tkDo(() => { kfPose(c, tkAt); if (p) kfSet(c, p, []); else delete c.kf; kfPosed.delete(c); })},
+    {label: t('kf.del'), off: !keys.length, run: () => tkDo(() => {
+      for (const s of spots) {
+        if (!p) kfDrop(s.c, s.at);
+        else for (const x of keys) if (x.c === s.c) kfSet(s.c, p, s.c.kf[p].filter(k => k !== x.k));
+        kfPose(s.c, tkAt);
+      }
+    })},
+    {label: t(!p ? 'kf.delAll' : clips.length > 1 ? 'kf.delAllPropMany' : 'kf.delAllProp'), off: !clips.some(c => p ? kfOn(c, p) : kfHas(c)), run: () => tkDo(() => {
+      for (const c of clips) { kfPose(c, tkAt); if (p) kfSet(c, p, []); else delete c.kf; kfPosed.delete(c); }
+    })},
   ];
 }
 

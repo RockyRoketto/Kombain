@@ -458,6 +458,7 @@
   .kf-d::before{content:"";width:7px;height:7px;transform:rotate(45deg);border:1.5px solid var(--tx2);border-radius:1px}
   .kf-d.on::before{border-color:var(--acc)}
   .kf-d.at::before{background:var(--acc)}
+  .kf-d.some::before{background:linear-gradient(45deg,transparent 50%,var(--acc) 50%)}   /* ключ в этом месте есть не у всех выбранных клипов */
   .kf-d:hover:not(:disabled)::before{border-color:var(--acc)}
   .kf-d:disabled{opacity:.35;cursor:default}
   .mt-anim-sides{margin:2px 0 6px}
@@ -543,7 +544,8 @@
   /* вкладки как ярлычки папки: выбранная одного цвета с областью настроек и переходит в неё, вогнутые углы сверху и снизу */
   .mt-body{flex:1;min-height:0;overflow:auto;display:flex;align-items:stretch;margin-left:-10px;padding-left:10px}   /* запас слева, чтобы подложка вкладки заезжала в отступ карточки и не обрезалась прокруткой */
   .mt-main{flex:1;min-width:0;background:var(--s2);border-radius:12px;padding:8px 12px 10px}
-  .mt-tabs.mt-rail{flex:none;align-self:flex-start;flex-direction:column;gap:2px;position:sticky;top:0;padding:12px 0 0;background:none;border:0;border-radius:0}
+  .mt-railbox{flex:none;align-self:flex-start;width:36px;position:sticky;top:0;z-index:6}
+  .mt-tabs.mt-rail{width:max-content;flex-direction:column;gap:2px;padding:12px 0 0;background:none;border:0;border-radius:0}
   .mt-rail .mt-tab{flex:none;position:relative;display:grid;place-items:center;width:44px;height:38px;margin-left:-8px;padding:0 14px 0 8px;border-radius:16px 0 0 16px;color:var(--dim)}   /* значок посередине между краем карточки (её отступ 14px) и областью настроек */
   .mt-rail .mt-tab:hover:not(:disabled){color:var(--tx);background-color:rgba(127,127,127,.08)}
   .mt-rail .mt-tab.on,.mt-rail .mt-tab.on:hover{background-color:var(--s2);color:var(--acct2);box-shadow:none}
@@ -553,6 +555,15 @@
   .mt-rail svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .mt-rail svg .solid{fill:currentColor;stroke:none}
   .mt-rail .mt-tab.mark{background-image:radial-gradient(circle at 31px 8px,var(--accs) 2.5px,transparent 3px)}
+  .mt-rail .mt-tl{display:none}
+  /* раскрытая полоса: названия рядом со значками, поверх настроек; значки остаются на тех же местах */
+  .mt-tabs.mt-rail.open{margin-left:-8px;padding:11px 4px 5px;background:var(--s1);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  .mt-rail.open .mt-tab{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:auto;margin:0;padding:0 14px 0 5px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap}
+  .mt-rail.open svg{flex:none}
+  .mt-rail.open .mt-tl{display:block}
+  .mt-rail.open .mt-tab.on,.mt-rail.open .mt-tab.on:hover{background-color:var(--accbg)}
+  .mt-rail.open .mt-tab.on::before,.mt-rail.open .mt-tab.on::after{display:none}
+  .mt-rail.open .mt-tab.mark{background-image:radial-gradient(circle at 26px 8px,var(--accs) 2.5px,transparent 3px)}
   .mt-tabname{font-size:13px;font-weight:700;color:var(--tx);margin:4px 0 6px}
   .mt-clipname{font-size:12px;color:var(--tx2);font-weight:600;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mt-subshead{display:flex;align-items:center;gap:4px;margin-bottom:6px}

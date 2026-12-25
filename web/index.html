@@ -308,16 +308,18 @@ __CSS__
       <input type="text" class="mt-find" id="mtFind" data-i18n-ph="mt.findPh" data-i18n-aria="mt.findPh" spellcheck="false" autocomplete="off">
       <div class="mt-hits hide" id="mtHits"></div>
       <div class="mt-body">
+        <div class="mt-railbox">
         <div class="mt-tabs mt-rail" id="mtTabs">
-          <button class="mt-tab" data-tab="frame" data-i18n-title="mt.tab.frame" data-i18n-aria="mt.tab.frame"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/></svg></button>
-          <button class="mt-tab" data-tab="anim" data-i18n-title="mt.tab.anim" data-i18n-aria="mt.tab.anim"><svg viewBox="0 0 24 24"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/></svg></button>
-          <button class="mt-tab" data-tab="trans" data-i18n-title="mt.tab.trans" data-i18n-aria="mt.tab.trans"><svg viewBox="0 0 24 24"><path d="M3.5 5.5h5l7 13h5M3.5 18.5h5l7-13h5"/></svg></button>
-          <button class="mt-tab" data-tab="color" data-i18n-title="mt.tab.color" data-i18n-aria="mt.tab.color"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="solid" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
-          <button class="mt-tab" data-tab="fx" data-i18n-title="mt.tab.fx" data-i18n-aria="mt.tab.fx"><svg viewBox="0 0 24 24"><path d="M11 3c.7 4.6 2.4 6.3 7 7-4.6.7-6.3 2.4-7 7-.7-4.6-2.4-6.3-7-7 4.6-.7 6.3-2.4 7-7zM19 15v6M16 18h6"/></svg></button>
-          <button class="mt-tab" data-tab="sound" data-i18n-title="mt.tab.sound" data-i18n-aria="mt.tab.sound"><svg viewBox="0 0 24 24"><path class="solid" d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button>
-          <button class="mt-tab" data-tab="clip" data-i18n-title="mt.tab.clip" data-i18n-aria="mt.tab.clip"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M10 2.5h4M18.5 5.5l1.5 1.5"/></svg></button>
-          <button class="mt-tab" data-tab="subs" data-i18n-title="mt.tab.subs" data-i18n-aria="mt.tab.subs"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 11.5h6M15.5 11.5H17M7 15h3M12.5 15H17"/></svg></button>
-          <button class="mt-tab" data-tab="out" data-i18n-title="mt.tab.out" data-i18n-aria="mt.tab.out"><svg viewBox="0 0 24 24"><path d="M12 3v11M8 10l4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></button>
+          <button class="mt-tab" data-tab="frame" data-i18n-aria="mt.tab.frame"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/></svg><span class="mt-tl" data-i18n="mt.tab.frame"></span></button>
+          <button class="mt-tab" data-tab="anim" data-i18n-aria="mt.tab.anim"><svg viewBox="0 0 24 24"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/></svg><span class="mt-tl" data-i18n="mt.tab.anim"></span></button>
+          <button class="mt-tab" data-tab="trans" data-i18n-aria="mt.tab.trans"><svg viewBox="0 0 24 24"><path d="M3.5 5.5h5l7 13h5M3.5 18.5h5l7-13h5"/></svg><span class="mt-tl" data-i18n="mt.tab.trans"></span></button>
+          <button class="mt-tab" data-tab="color" data-i18n-aria="mt.tab.color"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="solid" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg><span class="mt-tl" data-i18n="mt.tab.color"></span></button>
+          <button class="mt-tab" data-tab="fx" data-i18n-aria="mt.tab.fx"><svg viewBox="0 0 24 24"><path d="M11 3c.7 4.6 2.4 6.3 7 7-4.6.7-6.3 2.4-7 7-.7-4.6-2.4-6.3-7-7 4.6-.7 6.3-2.4 7-7zM19 15v6M16 18h6"/></svg><span class="mt-tl" data-i18n="mt.tab.fx"></span></button>
+          <button class="mt-tab" data-tab="sound" data-i18n-aria="mt.tab.sound"><svg viewBox="0 0 24 24"><path class="solid" d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg><span class="mt-tl" data-i18n="mt.tab.sound"></span></button>
+          <button class="mt-tab" data-tab="clip" data-i18n-aria="mt.tab.clip"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M10 2.5h4M18.5 5.5l1.5 1.5"/></svg><span class="mt-tl" data-i18n="mt.tab.clip"></span></button>
+          <button class="mt-tab" data-tab="subs" data-i18n-aria="mt.tab.subs"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 11.5h6M15.5 11.5H17M7 15h3M12.5 15H17"/></svg><span class="mt-tl" data-i18n="mt.tab.subs"></span></button>
+          <button class="mt-tab" data-tab="out" data-i18n-aria="mt.tab.out"><svg viewBox="0 0 24 24"><path d="M12 3v11M8 10l4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span class="mt-tl" data-i18n="mt.tab.out"></span></button>
+        </div>
         </div>
         <div class="mt-main">
         <div class="mt-tabname" id="mtTabName"></div>

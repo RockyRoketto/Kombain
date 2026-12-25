@@ -365,9 +365,16 @@ function mtTabGo(id) {
   try { localStorage.setItem('konv9000.mtTab2', mtTab); } catch (err) {}
   mtTabs();
 }
+// Названия у значков: полоса раскрывается, если задержать на ней мышь. Щелчок и уход мыши складывают её обратно.
+let mtRailWait = 0;
+const mtRailOpen = on => { clearTimeout(mtRailWait); $('mtTabs').classList.toggle('open', on); };
+$('mtTabs').addEventListener('pointerenter', () => { clearTimeout(mtRailWait); mtRailWait = setTimeout(() => mtRailOpen(true), 400); });
+$('mtTabs').addEventListener('pointerleave', () => mtRailOpen(false));
 $('mtTabs').addEventListener('click', e => {
   const b = e.target.closest('.mt-tab');
-  if (b && !b.disabled) mtTabGo(b.dataset.tab);
+  if (!b || b.disabled) return;
+  mtRailOpen(false);
+  mtTabGo(b.dataset.tab);
 });
 // Поиск по настройкам: строка ищется в подписях на обоих языках и в ключевых словах раздела (mt.kw.раздел).
 // Щелчок по найденному открывает вкладку и раздел и подсвечивает строку.

@@ -62,7 +62,7 @@ A timeline desk: files on the left, preview in the center, inspector on the righ
 
 - Clips sit freely: move, cut, copy, up to 100 undo steps; only the properties of a copied clip can be pasted onto others (Ctrl+Alt+V), Ctrl+Shift+K makes a freeze frame, J K L play back, stop and forward. Video with sound is placed as a linked pair. A track can be locked and given a name, Y slips the footage inside a clip, and an empty space closes with a click. Video, photos, text, shapes, subtitles and audio each have their own color on the tracks, and any clip can be given its own. Badges on a clip show speed, color correction, chroma key, blur and blend mode; a click opens the setting.
 - Text and shapes (rectangle, ellipse, line, arrow, Bézier pen), transitions between clips: name, length and drag handles right on the track.
-- Keyframes with easing curves, ready-made animations shown as a strip on the clip, picture and sound fades set by dragging a dot on the clip, speed 0.25–8×, reverse.
+- Keyframes with easing curves (put on one clip or on several selected at once), ready-made animations shown as a strip on the clip, picture and sound fades set by dragging a dot on the clip, speed 0.25–8×, reverse.
 - Color correction and chroma key, blur, shadow, blend modes, audio with a level meter.
 - Subtitles from speech (whisper.cpp, works offline), line editing, effects such as Karaoke, Typewriter, Glitch and ready-made styles.
 - Sizes for Full HD, 4K, 9:16, square, 4:5, safe zones for Reels, Shorts and TikTok. Projects are saved as `.kb`; after a crash the app offers to restore it.
