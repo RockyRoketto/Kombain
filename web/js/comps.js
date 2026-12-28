@@ -1,5 +1,5 @@
 // ---------- композиции: монтаж внутри монтажа. Модель, вкладки над дорожками, проверка вложенности ----------
-// Композиция: {id, name, canvas, tracks, markers, guides, in, out}, на дорожке её клип {comp: id, path: ''}, src — её длина.
+// Композиция: {id, name, canvas, tracks, markers, guides, in, out, back}, на дорожке её клип {comp: id, path: ''}, src — её длина.
 // tkTracks, tkIn, tkOut, tkMarkers, tkCanvas, tkGuides, tkSubs (tracks.js) — это открытая вкладка: вся правка дорожек работает с ними.
 // Остальное лежит в tkMain (основной монтаж, пока открыта композиция) и tkComps. У открытой композиции запись в tkComps устаревшая,
 // поэтому читать только через tkMainDoc, tkCompDocs, tkDocOf. id клипов и link в проекте не повторяются.
@@ -75,6 +75,15 @@ function tkCompClip(c, id) {
   const o = {...c, path: '', reverse: false, comp: id};
   TK_COMP_DROP.forEach(k => delete o[k]);
   return o;
+}
+// Откуда её собрали: на какие дорожки вернуть клипы при разборке (compmake.js)
+function tkBackLoad(x) {
+  if (!x || typeof x !== 'object') return {};
+  const o = {};
+  for (const k of ['v', 'a']) if (Number.isInteger(x[k]) && Math.abs(x[k]) < 1000) o[k] = x[k];
+  for (const k of ['nv', 'na']) if (x[k]) o[k] = 1;
+  if (x.e > 0 && x.e < 60) o.e = x.e;
+  return Object.keys(o).length ? {back: o} : {};
 }
 // Новая композиция, на дорожки не встаёт. Кадр как у открытой вкладки. id клипов в tracks — свежие, из tkNext. Звать внутри tkDo.
 function tkCompNew({name, canvas, tracks} = {}) {

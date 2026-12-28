@@ -75,6 +75,7 @@ function ctxClip(el) {
     ...(spClips().length ? [{label: t('sp.open'), run: spOpen}] : []),
     ...(liveClips().length ? [{label: t('ctx.live'), run: () => tkDo(() => liveApply(liveClips(), 'mix'))}] : []),
     '-',
+    ...cmClipMenu(),
     tkLabelItem(),
     '-',
     {label: t('ctx.cut'), key: 'Ctrl+X', run: () => { tkCopy(); tkRemove(false); }},
@@ -94,6 +95,8 @@ function ctxItems(e) {
   if (el.closest && el.closest('input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea')) return ctxText(el.closest('input,textarea'));
   const kb = el.closest && el.closest('.kf-d'), kfc = kb && kfMany(kb.dataset.kf);   // ромбик ключа в панели
   if (kb) return kfc.length ? kfMenu(kfc, 0, kb.dataset.kf) : null;
+  const comp = tab === 'mont' && el.closest && el.closest('.mt-comp');
+  if (comp) return cmRowMenu(comp);   // композиция в окне файлов
   if (tab !== 'mont' || !el.closest || !el.closest('#tkScroll') || el.closest('.tk-th,.tk-rowh,#tkRuler')) return null;
   const cue = el.closest('.tk-cue');
   if (cue) return ctxCue(cue);

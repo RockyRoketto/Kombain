@@ -382,6 +382,18 @@ __CSS__
           <label class="sw mt-each"><span data-i18n="mt.adjOff"></span><input type="checkbox" id="mtAdjOff"><i></i></label>
         </details>
         </div>
+        <div class="hide" id="mtCompBox">
+        <details class="mt-sec" data-sec="comp" open>
+          <summary><span data-i18n="mt.secComp"></span></summary>
+          <label class="mt-row cm-name"><span data-i18n="cm.name"></span><input type="text" id="mtCompName" maxlength="60" spellcheck="false" autocomplete="off"></label>
+          <div class="pmeta mt-clipinfo" id="mtCompInfo"></div>
+          <div class="mt-btns">
+            <button type="button" class="btn sm" id="mtCompOpen" data-i18n="cm.openBtn"></button>
+            <button type="button" class="btn sm" id="mtCompDetach" data-i18n="cm.detach" data-i18n-title="cm.detachTip"></button>
+            <button type="button" class="btn sm" id="mtCompUn" data-i18n="cm.unBtn" data-i18n-title="cm.unTip"></button>
+          </div>
+        </details>
+        </div>
         <div class="hide" id="mtShapeBox">
         <details class="mt-sec" data-sec="shape" open>
           <summary><span data-i18n="mt.secShape"></span><em id="mtShapeName"></em></summary>

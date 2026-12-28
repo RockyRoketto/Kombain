@@ -23,6 +23,7 @@ async function mtRead(it) {
   it.audio = !!mi.acodec;
   it.kind = IMAGES.test(it.name) ? 'p' : mi.vcodec && !mi.cover ? 'v' : mi.acodec ? 'a' : '';
   it.bad = !!mi.error || !it.kind || (it.kind !== 'p' && !(it.dur > 0));
+  cmFresh();
   tkRender(); mtRender(); mtPanel(); mvShow();
 }
 function mtSetFiles(list) {
@@ -91,10 +92,11 @@ function mtClear() {
   tkDo(() => { tkComps = []; tkTab = 0; tkTabs = []; tkMain = null; tkViews.clear(); mtFiles = []; tkTracks = tkFresh(); tkAt = 0; tkPath = ''; tkIn = tkOut = null; tkMarkers = []; tkCanvas = null; tkSubs = null; tkGuides = {x: [], y: []}; });
 }
 function mtRender() {
-  $('mtEmpty').classList.toggle('hide', mtFiles.length > 0);
-  $('mtList').classList.toggle('hide', !mtFiles.length);
+  const n = mtFiles.length + tkComps.length;   // композиции стоят под файлами (comppanel.js)
+  $('mtEmpty').classList.toggle('hide', n > 0);
+  $('mtList').classList.toggle('hide', !n);
   $('mtAllIn').classList.toggle('hide', !mtFiles.length);
-  $('mtCnt').textContent = mtFiles.length ? tn(mtFiles.length, 'n.pcs') : '';
+  $('mtCnt').textContent = n ? tn(n, 'n.pcs') : '';
   const onRows = new Set(tkAllClips().map(c => mtKey(c.path)));   // и в закрытых композициях
   const html = mtFiles.map((it, i) => {
     const used = onRows.has(mtKey(it.path));
@@ -102,8 +104,8 @@ function mtRender() {
       `<div class="badge th"><img src="${thumbUrl(it.path, .1, 160)}" alt="" draggable="false" loading="lazy" onerror="this.remove()"><span class="ex">${esc(ext(it.name))}</span></div>` +
       `<div class="meta"><div class="n">${esc(it.name)}</div><div class="sub">${it.bad ? esc(t('mt.badFile')) : (it.dur > 0 && it.kind !== 'p' ? fmtDur(it.dur) + ' · ' : '') + fmtSize(it.size)}</div></div>` +
       `<button class="x" data-a="rm" title="${t('list.remove')}" aria-label="${t('list.remove')}">✕</button></div>`;
-  }).join('');
-  if (html !== mtLast) { $('mtList').innerHTML = html; mtLast = html; }
+  }).join('') + cmListHtml();
+  if (html !== mtLast && !$('mtList').querySelector('.cm-ren')) { $('mtList').innerHTML = html; mtLast = html; }   // открытое поле имени не сбивать
   mtInfo();
 }
 function mtButtons() {
@@ -227,7 +229,7 @@ function mtDragFile(e, it) {
     drop.style.width = len() * tkPps + 'px';
   };
   // порядок в самом списке: над списком показываем линию вставки, отпустили там — файл встаёт на это место
-  const rows = () => [...$('mtList').querySelectorAll('.f')];
+  const rows = () => [...$('mtList').querySelectorAll('.f[data-i]')];
   const from = () => mtFiles.indexOf(it);
   const insMark = i => {
     rows().forEach(r => r.classList.remove('ins-before', 'ins-after'));
@@ -237,6 +239,7 @@ function mtDragFile(e, it) {
   };
   const listAt = ev => {
     const b = $('mtList').getBoundingClientRect();
+    if (it.comp) return -1;   // порядок меняется только у файлов
     if (ev.clientX < b.left || ev.clientX > b.right || ev.clientY < b.top || ev.clientY > b.bottom) return -1;
     return rows().filter(r => { const q = r.getBoundingClientRect(); return ev.clientY > q.top + q.height / 2; }).length;
   };
@@ -245,6 +248,7 @@ function mtDragFile(e, it) {
     if (!ghost) {
       if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < KIN.drag) return;
       if (it.bad || !it.kind) { end(); say('warn', t('mt.noDurTitle'), t('mt.noDur')); return; }
+      if (it.comp && !cmCanPut(it)) { end(); return; }
       ghost = document.createElement('div');
       ghost.className = 'tk-ghost';
       ghost.textContent = it.name;
@@ -346,6 +350,7 @@ const MT_CLIP_TAB = {
   clip: ['mt.tab.clip', '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M10 2.5h4M18.5 5.5l1.5 1.5"/>'],
   text: ['mt.tab.text', '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'],
   adj: ['mt.tab.adj', '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14 14 4M10 20 20 10M4 20 20 4"/>'],
+  comp: ['mt.tab.comp', '<rect x="8.5" y="8.5" width="12" height="12" rx="1.5"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/>'],
   shape: ['mt.tab.shape', '<rect x="3.5" y="3.5" width="11" height="11" rx="1.5"/><circle cx="15" cy="15" r="5.5"/>'],
 };
 // слой-корректировка (adjpanel.js): здесь, потому что mtTabs зовётся раньше, чем выполнится тот файл
@@ -354,7 +359,7 @@ const mtAllAdj = () => { const list = tkSelected(); return list.length > 0 && li
 // клипы с картинкой: у корректировки нет удаления фона, тени и режима наложения
 const mtPicClips = () => mtFrameClips().filter(c => !c.adj);
 function mtClipTab() {
-  const c = tkOne(), kind = c && c.text ? 'text' : c && c.shape ? 'shape' : mtAllAdj() ? 'adj' : 'clip', [key, icon] = MT_CLIP_TAB[kind];
+  const c = tkOne(), kind = c && c.text ? 'text' : c && c.shape ? 'shape' : mtAllAdj() ? 'adj' : c && c.comp ? 'comp' : 'clip', [key, icon] = MT_CLIP_TAB[kind];
   const b = $('mtTabs').querySelector('[data-tab=clip]'), label = b.querySelector('.mt-tl');
   MT_TAB_KEY.clip = key;
   if (b.dataset.kind !== kind) { b.dataset.kind = kind; b.querySelector('svg').innerHTML = icon; }
@@ -485,14 +490,14 @@ function mtPanel() {
 }
 // ---------- разделы видео и звука ----------
 const mtFrameClips = () => tkSelected().filter(c => tkTrackOf(c).kind === 'v');
-const mtSoundClips = () => tkSelected().filter(c => tkTrackOf(c).kind === 'a' || (!c.part && !!(mtFile(c.path) || {}).audio));
+const mtSoundClips = () => tkSelected().filter(c => tkTrackOf(c).kind === 'a' || (!c.part && (c.comp ? cmLoud(c) : !!(mtFile(c.path) || {}).audio)));
 const mtFrameOne = () => { const c = tkOne(); return c && tkTrackOf(c).kind === 'v' ? c : null; };
 // общее значение поля для нескольких клипов; разные значения: поле пустое
 const mtSame = (list, get) => { const v = get(list[0]); return list.every(c => get(c) === v) ? v : ''; };
 const mtRnd = (v, n) => +v.toFixed(n);
 const mtPut = (c, key, v, none) => { if (v === none) delete c[key]; else c[key] = v; };
 const MT_COLOR = [['mtColBri', 'cBri'], ['mtColCon', 'cCon'], ['mtColMid', 'cMid'], ['mtColSat', 'cSat'], ['mtColTemp', 'cTemp'], ['mtColTint', 'cTint']];
-function mtFramePanel() { mtTextFill(); mtShapeFill(); mtFrameFill(); mtAdjFill(); liveFill(); kfAnimFill(); mtTabs(); kfDiamonds(); }
+function mtFramePanel() { mtTextFill(); mtShapeFill(); mtFrameFill(); mtAdjFill(); mtCompFill(); liveFill(); kfAnimFill(); mtTabs(); kfDiamonds(); }
 function mtSoundPanel() { mtSoundFill(); mtTabs(); kfDiamonds(); }
 function mtFrameFill() {
   const clips = mtFrameClips(), one = mtFrameOne();

@@ -93,7 +93,7 @@ function fmtTc(x) {
 // ---------- отмена и сохранение ----------
 // Проект целиком: основной монтаж, за ним композиции, если они есть. Без композиций запись та же, что была до них.
 const tkDocOut = (d, clip = c => c) => ({tracks: kfTracks(d.tracks).map(tr => ({...tr, clips: tr.clips.map(clip)})), in: d.in, out: d.out, markers: d.markers, canvas: d.canvas});
-const tkCompsOut = (clip, more = () => ({})) => tkComps.length ? {comps: tkCompDocs().map(d => ({id: d.id, name: d.name, ...tkDocOut(d, clip), guides: d.guides, ...more(d)}))} : {};
+const tkCompsOut = (clip, more = () => ({})) => tkComps.length ? {comps: tkCompDocs().map(d => ({id: d.id, name: d.name, ...(d.back ? {back: d.back} : {}), ...tkDocOut(d, clip), guides: d.guides, ...more(d)}))} : {};
 const tkProj = (files, clip) => { const m = tkMainDoc(); return {...tkDocOut(m, clip), subs: m.subs, guides: m.guides, files}; };
 // tab — где сделана правка: отмена и возврат открывают эту вкладку. Последним, чтобы tkSame его отрезал. Записан, даже если композиции
 // в этом состоянии уже нет («Очистить» изнутри неё): иначе после отмены, возврата и ещё одной отмены открылся бы основной монтаж
@@ -118,6 +118,7 @@ function tkCommit(before) {
 }
 function tkDo(fn) { const before = tkState(); fn(); tkCommit(before); }
 function tkChanged() {
+  cmFresh();   // миниатюры композиций (comppic.js)
   const ids = new Set(tkClips().map(c => c.id));
   tkSel = new Set([...tkSel].filter(id => ids.has(id) && !tkTrackOf(tkById(id)).lock));
   tkRender(); mtRender(); mtPanel(); mvShow();
@@ -234,7 +235,7 @@ function tkLoad(o, path) {
   tkComps = rawComps.map((d, i) => {
     const id = ids.get(d.id);
     if (scale(d.pps)) tkViews.set(id, {at: num(d.at, 0), pps: scale(d.pps)});
-    return {id, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 60) : t('tk.compN', {n: i + 1}), ...loadDoc(d)};
+    return {id, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 60) : t('tk.compN', {n: i + 1}), ...tkBackLoad(d.back), ...loadDoc(d)};
   });
   tkCompsLost = tkCompsTrim(tkComps);
   tkTabs = [...new Set((Array.isArray(o.tabs) ? o.tabs : []).map(id => ids.get(id)).filter(Boolean))];
@@ -292,8 +293,9 @@ function tkPaint(el, c, tr) {
   el.className = `tk-clip ${tr.kind}${type}${c.label ? ' lb-' + c.label : ''}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
   if (tkTracks.some(x => x.lock) && tkLocked(c)) el.classList.add('held');   // заперт сам или его пара
   el.title = c.adj || c.comp ? tkClipName(c) : c.path;
-  const pics = !tkSmall(tr) && tr.kind === 'v' && !c.adj && !c.comp, first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a' && !c.comp;
-  const sig = [c.path, tkClipName(c), c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src].join('|');   // имя фигуры зависит от языка
+  const pics = !tkSmall(tr) && tr.kind === 'v' && !c.adj, first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
+  const made = c.comp && first ? [cmPic(c.comp, cmPicAt(c)), last ? cmPic(c.comp, cmPicAt(c, true)) : ''].map(s => s.length + s.slice(-24)) : '';   // миниатюра композиции рисуется не сразу
+  const sig = [c.path, tkClipName(c), c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src, made].join('|');   // имя фигуры зависит от языка
   if (el.dataset.sig !== sig) tkPaintBody(el, c, sig, first, last, wave);
   tkPaintMarks(el, c);
   tkLivePaint(el, c);   // плавность, ключи и полоски анимаций (clipfade.js)
@@ -302,11 +304,12 @@ function tkPaint(el, c, tr) {
 function tkPaintBody(el, c, sig, first, last, wave) {
   el.dataset.sig = sig;
   const a = c.reverse ? c.from + c.len : c.from, b = c.reverse ? c.from : c.from + Math.max(c.len - .05, 0);
+  const pic = (end, s) => { const url = c.comp ? cmPic(c.comp, cmPicAt(c, end)) : tkThumb(c, s); return url ? `<img class="tk-pic${end ? ' end' : ''}" src="${url}" alt="" draggable="false" onerror="this.remove()">` : ''; };
   const tag = (c.speed !== 1 ? `<i class="tk-spd">${esc(tkSpeedText(c))} </i>` : '') + (c.reverse ? '⇄ ' : '');
   el.innerHTML = (wave && c.src ? '<canvas class="tk-wave"></canvas>' : '') +
-    (first ? `<img class="tk-pic" src="${tkThumb(c, a)}" alt="" draggable="false" onerror="this.remove()">` : '') +
+    (first ? pic(false, a) : '') +
     `<span class="tk-name">${tag}${esc(tkClipName(c))}</span>` +
-    (last ? `<img class="tk-pic end" src="${tkThumb(c, b)}" alt="" draggable="false" onerror="this.remove()">` : '') +
+    (last ? pic(true, b) : '') +
     '<i class="tk-edge l"></i><i class="tk-edge r"></i><div class="tk-mks"></div>';
 }
 // Волна: настоящие пики звука (makeWave в media.go). Холст — только на видимый кусок клипа с запасом в экран по бокам,
@@ -325,20 +328,30 @@ function tkWavePeaks(path, rate, dn) {
   }).catch(() => {});
   return null;
 }
+// во сколько раз звук клипа громче исходного на секунде t от его начала: громкость или её ключи, плавность
+function tkWaveGain(c) {
+  const len = tkLen(c), lvl = sfGain(c), vol = (c.vol ?? 1) * lvl, keys = kfOn(c, 'v') ? kfList(c, 'v') : null, fi = tkFdLen(c, 'i'), fo = tkFdLen(c, 'o');
+  return t => {
+    let gain = keys ? kfAt(keys, t) * lvl : vol;
+    if (fi > 0 && t < fi) gain *= t / fi;
+    if (fo > 0 && len - t < fo) gain *= Math.max((len - t) / fo, 0);
+    return gain;
+  };
+}
 function tkWaveDraw(el, c, tr = tkTrackOf(c)) {
   const cv = el.querySelector('canvas.tk-wave'), clean = sfWave(c), dn = clean && cv && tkWavePeaks(c.path, TK_WAVE_RATE, clean) ? clean : 0;   // пока пиков чистого звука нет, рисуется исходный
-  const coarse = cv && tkWavePeaks(c.path, TK_WAVE_RATE, dn);
+  const peaksOf = rate => c.comp ? cmPeaks(c.comp, rate) : tkWavePeaks(c.path, rate, dn), coarse = cv && peaksOf(TK_WAVE_RATE);   // у композиции — сумма звуков внутри (comppic.js)
   if (!coarse) return;
   const dpr = devicePixelRatio || 1, pps = tkPps;
-  const fine = pps * dpr > TK_WAVE_RATE * 1.5 && tkWavePeaks(c.path, TK_WAVE_FINE, dn);
+  const fine = pps * dpr > TK_WAVE_RATE * 1.5 && peaksOf(TK_WAVE_FINE);
   const peaks = fine || coarse, rate = fine ? TK_WAVE_FINE : TK_WAVE_RATE;
   // всё в точках от левого края клипа: сколько его есть, что видно сейчас и что рисуем
   const sc = $('tkScroll'), view = sc.clientWidth ? sc.clientWidth - TK_HEAD : innerWidth, left = sc.scrollLeft - c.at * pps;
   const W = Math.max(tkLen(c) * pps, 2) - 2, want0 = Math.max(left - view, 0), want1 = Math.min(left + 2 * view, W);
   if (want1 <= want0) { if (cv.width) { cv.width = 0; cv.dataset.sig = ''; } return; }
-  const H = Math.max(Math.round((tkRowH(tr) - 4) * dpr), 1), len = tkLen(c), lvl = sfGain(c), vol = (c.vol ?? 1) * lvl;
+  const H = Math.max(Math.round((tkRowH(tr) - 4) * dpr), 1), lvl = sfGain(c), vol = (c.vol ?? 1) * lvl;
   const keys = kfOn(c, 'v') ? kfList(c, 'v') : null, fi = tkFdLen(c, 'i'), fo = tkFdLen(c, 'o');
-  const sig = [peaks.length, dn, c.from, c.len, c.speed, c.reverse, pps, H, dpr, vol, lvl, fi, fo,
+  const gainAt = tkWaveGain(c), sig = [peaks.length, peaks.ver || 0, dn, c.from, c.len, c.speed, c.reverse, pps, H, dpr, vol, lvl, fi, fo,
     keys ? keys.map(k => `${k.t}:${k.v}:${k.e}`) : '', c.label, document.documentElement.dataset.theme].join();
   if (cv.dataset.sig === sig && +cv.dataset.a <= Math.max(left, 0) && +cv.dataset.b >= Math.min(left + view, W)) return;
   const a = Math.floor(want0 * dpr) / dpr, n = Math.max(Math.ceil((want1 - a) * dpr), 1);
@@ -356,10 +369,7 @@ function tkWaveDraw(el, c, tr = tkTrackOf(c)) {
     const i0 = Math.max(Math.floor(Math.min(s0, s1)), 0), i1 = Math.min(Math.max(i0 + 1, Math.floor(Math.max(s0, s1))), peaks.length);
     let p = 0;
     for (let i = i0; i < i1; i++) if (peaks[i] > p) p = peaks[i];
-    let gain = keys ? kfAt(keys, t) * lvl : vol;
-    if (fi > 0 && t < fi) gain *= t / fi;
-    if (fo > 0 && len - t < fo) gain *= Math.max((len - t) / fo, 0);
-    const h = Math.min(Math.max(p / 255 * gain * H, 1), H);
+    const h = Math.min(Math.max(p / 255 * gainAt(t) * H, 1), H);
     g.fillRect(x, (H - h) / 2, 1, h);
   }
 }
@@ -686,7 +696,7 @@ function tkSeek(x) { tkAt = tkRound(Math.max(x, 0)); tkDrawHead(true); mvShow();
 function tkSelChanged() { tkRender(); mtPanel(); mvFrameDraw(); mvSubsDraw(); }
 function tkNewClip(it, at) {
   const photo = it.kind === 'p';
-  return {id: tkNext++, path: it.path, at, from: 0, len: photo ? TK_PHOTO : it.dur, speed: 1, reverse: false, src: photo ? 0 : it.dur};
+  return {id: tkNext++, path: it.path, ...(it.comp ? {comp: it.comp, ...(it.kind === 'a' ? {part: 'a'} : {})} : {}), at, from: 0, len: photo ? TK_PHOTO : it.dur, speed: 1, reverse: false, src: photo ? 0 : it.dur};
 }
 const tkFitsTrack = (it, tr) => (it.kind === 'a') === (tr.kind === 'a');
 // Видео со звуком встаёт парой: картинка на tr, звук на первую звуковую дорожку, где это место свободно. Занято везде: новая дорожка, чтобы не разъехаться.
@@ -710,7 +720,7 @@ function tkAddSound(c, link) {
 }
 // Склеить можно картинку и звук; расклеить — любую пару. Клип целиком (из старого проекта) при расклейке получает отдельный звук.
 const tkCanLink = list => list.some(c => tkTrackOf(c).kind === 'v') && list.some(c => tkTrackOf(c).kind === 'a');
-const tkCanSplitOff = c => { const it = mtFile(c.path); return !c.part && !tkPhoto(c) && tkTrackOf(c).kind === 'v' && !!it && it.kind === 'v' && !!it.audio; };
+const tkCanSplitOff = c => { if (c.comp) return tkTrackOf(c).kind === 'v' && cmLoud(c); const it = mtFile(c.path); return !c.part && !tkPhoto(c) && tkTrackOf(c).kind === 'v' && !!it && it.kind === 'v' && !!it.audio; };
 function tkLinkToggle() {
   const list = tkSelected();
   if (!list.length) return;
@@ -1176,6 +1186,7 @@ const TK_HELP = [
   ['kh.g.tools', [[['V'], 'kh.select'], [['C'], 'kh.razor'], [['Y'], 'kh.slip'], [['T'], 'kh.text'], [['U'], 'kh.shape'], [['P'], 'kh.pen'], [['A'], 'kh.pts'], [['S'], 'kh.snap'], [['Esc'], 'kh.esc']]],
   ['kh.g.edit', [[['Ctrl+Z'], 'kh.undo'], [['Ctrl+Shift+Z', 'Ctrl+Y'], 'kh.redo'], [['Ctrl+K'], 'kh.cut'], [['Delete'], 'kh.del'], [['Shift+Delete'], 'kh.ripple'], [['Ctrl+C', 'Ctrl+X', 'Ctrl+V'], 'kh.clip'], [['Ctrl+D'], 'kh.dup'], [['Ctrl+Alt+V'], 'kh.attr'], [['Ctrl+Shift+K'], 'kh.freeze'], [['D'], 'kh.trans'], [['Ctrl+A'], 'kh.all'], [['Ctrl+A'], 'kh.cueAll']]],
   ['kh.g.link', [[['Ctrl+L'], 'kh.unlink'], [['kh.altMouse'], 'kh.alt']]],
+  ['kh.g.comp', [[['Ctrl+G'], 'cm.make'], [['Ctrl+Shift+G'], 'cm.unmake'], [['kh.m.dblComp'], 'cm.open']]],
   ['kh.g.marks', [[['I', 'O'], 'kh.io'], [['Ctrl+Shift+X'], 'kh.ioOff'], [['M'], 'kh.marker'], [['kh.rightClick'], 'kh.markerOff']]],
   ['kh.g.zoom', [[['+', '−'], 'kh.zoom'], [['kh.ctrlWheel'], 'kh.wheel'], [['\\'], 'kh.fit'], [['kh.ctrlWheel'], 'kh.viewZoom'], [['Shift+\\'], 'kh.viewFit']]],
   ['kh.g.mouse', [[['kh.m.shiftCorner'], 'kh.m.free'], [['kh.m.shiftRot'], 'kh.m.rot15'], [['kh.m.dblLayer'], 'kh.m.refit'],
@@ -1238,6 +1249,7 @@ const TK_KEYS = {
 const TK_CTRL_KEYS = {
   KeyK: tkCutHere,
   KeyL: tkLinkToggle,
+  KeyG: () => cmMake(),   // собрать в композицию (compmake.js); на «Доске» той же клавишей собирается группа
   KeyZ: () => tkBack(tkUndoList, tkRedoList),
   KeyY: () => tkBack(tkRedoList, tkUndoList),
   KeyC: tkCopy,
@@ -1258,6 +1270,7 @@ document.addEventListener('keydown', e => {
   let fn;
   if (e.altKey) fn = caOpen;
   else if (ctrl && e.shiftKey && e.code === 'KeyK') fn = fzGo;
+  else if (ctrl && e.shiftKey && e.code === 'KeyG') fn = cmUnmake;
   else if (ctrl && e.shiftKey && e.code === 'KeyZ') fn = () => tkBack(tkRedoList, tkUndoList);
   else if (ctrl && e.shiftKey && e.code === 'KeyS') fn = () => mtProjectSave(true);
   else if (ctrl && e.shiftKey && e.code === 'KeyX') fn = tkMarksOff;
@@ -1270,6 +1283,7 @@ document.addEventListener('keydown', e => {
   if (!fn) return;
   e.preventDefault();
   if (e.target.blur && e.target !== document.body) e.target.blur();   // иначе пробел нажмёт кнопку, на которой фокус
+  if (e.repeat && e.code === 'KeyG') return;   // зажатая клавиша не собирает композицию в композицию
   if (e.repeat && (e.code === 'Space' || (!ctrl && (e.code === 'KeyJ' || e.code === 'KeyL')))) return;   // J и L: скорость растёт от нажатий, а не от удержания   // зажатый пробел — это рука, а не череда нажатий
   fn();
 });
