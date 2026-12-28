@@ -9,7 +9,7 @@ var TK_TR_DEF = {k: 'fade', d: 1};   // клавиша D и звук рядом 
 function tkTrKey(side) { return side === 'i' ? 'trIn' : 'trOut'; }
 function tkTrOf(s) { const c = s && tkById(s.id), t = c && c[tkTrKey(s.side)]; return t ? {c, t} : null; }
 // вплотную, как tlMeet и mvTrMap (щель короче кадра тоже стык): картинка с картинкой одного режима наложения, звук со звуком
-function tkTrMeet(tr, a, b) { return Math.abs(tkEnd(a) - b.at) < mvJoinGap() && (tr.kind === 'a' || (a.blend || '') === (b.blend || '')); }
+function tkTrMeet(tr, a, b) { return !a.adj && !b.adj && Math.abs(tkEnd(a) - b.at) < mvJoinGap() && (tr.kind === 'a' || (a.blend || '') === (b.blend || '')); }
 function tkTrPrev(c) { const tr = tkTrackOf(c); return tr.clips.find(o => o !== c && tkTrMeet(tr, o, c)) || null; }
 function tkTrNext(c) { const tr = tkTrackOf(c); return tr.clips.find(o => o !== c && tkTrMeet(tr, c, o)) || null; }
 // край клипа: конец перед соседом вплотную — это начало соседа (стык хранится у правого клипа)
@@ -27,6 +27,7 @@ function tkTrClamp(c, side, d) {
 // Поставить переход. withSound: и на связанный звук той же длины, если его край там же
 function tkTrPut(c, side, t, withSound) {
   ({c, side} = tkTrNorm(c, side));
+  if (c.adj) return;
   const k = tkTrSound(c) ? 'fade' : t.k, d = tkTrClamp(c, side, t.d);
   c[tkTrKey(side)] = {k, d};
   if (side === 'i') { const p = tkTrPrev(c); if (p) delete p.trOut; }   // у левого соседа уход в пустоту больше не действует
@@ -122,7 +123,7 @@ function tkTrEdgeAt(ev) {
   if (!hit) for (const c of tr.clips) for (const [side, at] of [['i', c.at], ['o', tkEnd(c)]]) {
     if (Math.abs(x - at) < dist) { dist = Math.abs(x - at); best = {c, side}; }
   }
-  return best && !tkLocked(best.c) && {...tkTrNorm(best.c, best.side), r};
+  return best && !best.c.adj && !tkLocked(best.c) && {...tkTrNorm(best.c, best.side), r};
 }
 function trCardDrag(e, k) {
   const x0 = e.clientX, y0 = e.clientY, drop = $('tkDrop');

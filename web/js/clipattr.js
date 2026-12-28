@@ -49,6 +49,7 @@ function caApply(groups) {
       if (!s || g === 'anim') continue;
       for (const c of caTargets(g)) {
         caPasteStatic(c, s, g);
+        if (c.adj) mtAdjStrip(c);
         // свои ключи этих свойств перебили бы вставленное; у звука берутся ключи источника
         for (const p of CA_GROUPS[g].kf) kfSet(c, p, g === 'sound' ? caKeys(c, kfList(s, p)) : []);
         if (g !== 'sound' && c.anim) {

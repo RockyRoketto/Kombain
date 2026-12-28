@@ -759,6 +759,8 @@
   .mt-group{margin-top:10px;font-size:11px;color:var(--dim)}
   .mt-panel .mt-row.mt-seg{display:block}
   .mt-panel .mt-row.mt-seg>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .mt-adj-go{flex-wrap:wrap}
+  .mt-segs[data-for="mtAdjK"] button{flex:1 1 auto}
   .mt-segs{display:flex;gap:3px;padding:2px;border-radius:7px;background:var(--s3)}
   .mt-segs button{flex:1 1 0;min-width:0;height:22px;padding:0 3px;border:0;border-radius:5px;background:none;color:var(--tx2);font:inherit;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
   .mt-segs button:hover{color:var(--tx)}
@@ -928,6 +930,11 @@
   .tk-clip.text{--tkbg:var(--tk-t-bg);--tkbr:var(--tk-t-br)}
   .tk-clip.shape{--tkbg:var(--tk-f-bg);--tkbr:var(--tk-f-br)}
   .tk-clip.a{--tkbg:var(--tk-a-bg);--tkbr:var(--tk-a-br)}
+  /* корректировка: серая штриховка; со своей меткой цвета штриховки нет */
+  .tk-clip.adj{--tkbg:#2f3238;--tkbr:#a3a9b5;--adj1:#33363d;--adj2:#2a2d33}
+  :root[data-theme="light"] .tk-clip.adj{--tkbg:#dfe1e6;--tkbr:#6b7280;--adj1:#dfe1e6;--adj2:#eceef1}
+  .tk-clip.adj:not([class*=" lb-"]){background:repeating-linear-gradient(135deg,var(--adj1) 0 6px,var(--adj2) 6px 12px)}
+  .tk-clip.adj.off{opacity:.45}
   /* своя метка цвета клипа (clipfx.js): стоит после цветов типов и перебивает их; кружки в меню берут те же переменные */
   .tk-clip.lb-red,.ctx-dot.lb-red{--tkbg:#5a2228;--tkbr:#d0606a;--tk-wave:#f08f97}
   .tk-clip.lb-yellow,.ctx-dot.lb-yellow{--tkbg:#4a4610;--tkbr:#cfc23a;--tk-wave:#e6da62}

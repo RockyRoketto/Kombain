@@ -344,10 +344,16 @@ try { mtTab = localStorage.getItem('konv9000.mtTab2') || 'frame'; } catch (err) 
 const MT_CLIP_TAB = {
   clip: ['mt.tab.clip', '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M10 2.5h4M18.5 5.5l1.5 1.5"/>'],
   text: ['mt.tab.text', '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'],
+  adj: ['mt.tab.adj', '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14 14 4M10 20 20 10M4 20 20 4"/>'],
   shape: ['mt.tab.shape', '<rect x="3.5" y="3.5" width="11" height="11" rx="1.5"/><circle cx="15" cy="15" r="5.5"/>'],
 };
+// слой-корректировка (adjpanel.js): здесь, потому что mtTabs зовётся раньше, чем выполнится тот файл
+const mtAdjClips = () => tkSelected().filter(c => c.adj);
+const mtAllAdj = () => { const list = tkSelected(); return list.length > 0 && list.every(c => c.adj); };
+// клипы с картинкой: у корректировки нет удаления фона, тени и режима наложения
+const mtPicClips = () => mtFrameClips().filter(c => !c.adj);
 function mtClipTab() {
-  const c = tkOne(), kind = c && c.text ? 'text' : c && c.shape ? 'shape' : 'clip', [key, icon] = MT_CLIP_TAB[kind];
+  const c = tkOne(), kind = c && c.text ? 'text' : c && c.shape ? 'shape' : mtAllAdj() ? 'adj' : 'clip', [key, icon] = MT_CLIP_TAB[kind];
   const b = $('mtTabs').querySelector('[data-tab=clip]'), label = b.querySelector('.mt-tl');
   MT_TAB_KEY.clip = key;
   if (b.dataset.kind !== kind) { b.dataset.kind = kind; b.querySelector('svg').innerHTML = icon; }
@@ -484,21 +490,21 @@ const mtSame = (list, get) => { const v = get(list[0]); return list.every(c => g
 const mtRnd = (v, n) => +v.toFixed(n);
 const mtPut = (c, key, v, none) => { if (v === none) delete c[key]; else c[key] = v; };
 const MT_COLOR = [['mtColBri', 'cBri'], ['mtColCon', 'cCon'], ['mtColMid', 'cMid'], ['mtColSat', 'cSat'], ['mtColTemp', 'cTemp'], ['mtColTint', 'cTint']];
-function mtFramePanel() { mtTextFill(); mtShapeFill(); mtFrameFill(); liveFill(); kfAnimFill(); mtTabs(); kfDiamonds(); }
+function mtFramePanel() { mtTextFill(); mtShapeFill(); mtFrameFill(); mtAdjFill(); liveFill(); kfAnimFill(); mtTabs(); kfDiamonds(); }
 function mtSoundPanel() { mtSoundFill(); mtTabs(); kfDiamonds(); }
 function mtFrameFill() {
   const clips = mtFrameClips(), one = mtFrameOne();
   $('mtPanel').querySelectorAll('.mt-one').forEach(e => e.classList.toggle('hide', !one));
   if (!clips.length) return;
-  const keyOn = clips.every(c => c.key);
+  const pics = mtPicClips(), keyOn = pics.length > 0 && pics.every(c => c.key);
   mtSecOn('key', keyOn);
   $('mtKeyPick').classList.toggle('hide', !one);
   $('mtKeyPick').classList.toggle('on', chromaPicking());
   if (keyOn) {
-    $('mtKeyColor').value = clips[0].key;
-    mtVal('mtKeySim', mtSame(clips, c => mtRnd((c.keySim || 0) * 100, 0)));
-    mtVal('mtKeyBlend', mtSame(clips, c => mtRnd((c.keyBlend || 0) * 100, 0)));
-    mtVal('mtKeySpill', mtSame(clips, c => mtRnd((c.keySpill || 0) * 100, 0)));
+    $('mtKeyColor').value = pics[0].key;
+    mtVal('mtKeySim', mtSame(pics, c => mtRnd((c.keySim || 0) * 100, 0)));
+    mtVal('mtKeyBlend', mtSame(pics, c => mtRnd((c.keyBlend || 0) * 100, 0)));
+    mtVal('mtKeySpill', mtSame(pics, c => mtRnd((c.keySpill || 0) * 100, 0)));
   }
   mtSum('mtSumKey', clips.some(c => c.key) ? '●' : '');
   MT_COLOR.forEach(([id, key]) => mtVal(id, mtSame(clips, c => mtRnd((c[key] || 0) * 100, 0))));
@@ -511,16 +517,16 @@ function mtFrameFill() {
   const alpha = one && one.op !== undefined ? mtRnd(one.op * 100, 0) + '%' : '';
   mtSum('mtSumBlend', [alpha, blends.size > 1 ? '●' : sel.value ? sel.selectedOptions[0].textContent : ''].filter(Boolean).join(' · '));
   mtSecOn('blur', clips.some(c => c.blur || kfOn(c, 'bl')));
-  const blur = mtSame(clips, c => mtRnd((c.blur || 0) * 100, 2)), shOn = clips.every(c => c.shA || kfOn(c, 'sa'));
+  const blur = mtSame(clips, c => mtRnd((c.blur || 0) * 100, 2)), shOn = pics.length > 0 && pics.every(c => c.shA || kfOn(c, 'sa'));
   mtVal('mtBlur', blur);
   mtSum('mtSumBlur', blur ? blur + '%' : clips.some(c => c.blur) ? '●' : '');
   mtSecOn('shadow', shOn);
   if (shOn) {
-    $('mtShC').value = clips[0].shC || '#000000';
-    mtVal('mtShA', mtSame(clips, c => mtRnd((c.shA || 0) * 100, 0)));
-    mtVal('mtShX', mtSame(clips, c => mtRnd((c.shX || 0) * 100, 2)));
-    mtVal('mtShY', mtSame(clips, c => mtRnd((c.shY || 0) * 100, 2)));
-    mtVal('mtShB', mtSame(clips, c => mtRnd((c.shB || 0) * 100, 2)));
+    $('mtShC').value = pics[0].shC || '#000000';
+    mtVal('mtShA', mtSame(pics, c => mtRnd((c.shA || 0) * 100, 0)));
+    mtVal('mtShX', mtSame(pics, c => mtRnd((c.shX || 0) * 100, 2)));
+    mtVal('mtShY', mtSame(pics, c => mtRnd((c.shY || 0) * 100, 2)));
+    mtVal('mtShB', mtSame(pics, c => mtRnd((c.shB || 0) * 100, 2)));
   }
   mtSum('mtSumShadow', clips.some(c => c.shA || kfOn(c, 'sa')) ? '●' : '');
   const fadeIn = mtSame(clips, c => c.fadeIn || 0), fadeOut = mtSame(clips, c => c.fadeOut || 0);
@@ -671,7 +677,7 @@ mtKeyRow('mtKeyBlend', 'keyBlend', 0);
 mtKeyRow('mtKeySpill', 'keySpill', 0);
 $('mtKeyOn').addEventListener('change', e => {
   const on = e.target.checked;
-  tkDo(() => mtFrameClips().forEach(c => {
+  tkDo(() => mtPicClips().forEach(c => {
     if (on) { if (!c.key) Object.assign(c, {key: '#00b140', keySim: .25, keyBlend: .08, keySpill: .5}); }
     else { delete c.key; delete c.keySim; delete c.keyBlend; delete c.keySpill; }
   }));
@@ -703,17 +709,17 @@ $('mtLutPick').onclick = () => dialog(async () => {
   tkDo(() => ids.map(tkById).filter(Boolean).forEach(c => { c.lut = r.path; }));
 });
 mtRow('mtLutA', .5, v => mtFrameClips().forEach(c => { if (c.lut) mtPut(c, 'lutA', mtRnd(Math.min(Math.max(v, 0), 100) / 100, 3), 1); }));
-$('mtBlend').addEventListener('change', e => { const v = e.target.value; tkDo(() => mtFrameClips().forEach(c => mtPut(c, 'blend', v, ''))); });
+$('mtBlend').addEventListener('change', e => { const v = e.target.value; tkDo(() => mtPicClips().forEach(c => mtPut(c, 'blend', v, ''))); });
 // размытие и тень: в панели проценты высоты кадра, в клипе доли; предел как tlMaxBlur в timeline.go
-const mtFxRow = (id, key, lo, hi, on) => mtRow(id, .05, v => mtFrameClips().forEach(c => { if (!on || c.shA || kfOn(c, 'sa')) mtPut(c, key, mtRnd(Math.min(Math.max(v, lo), hi) / 100, 4), 0); }));
+const mtFxRow = (id, key, lo, hi, on) => mtRow(id, .05, v => (on ? mtPicClips() : mtFrameClips()).forEach(c => { if (!on || c.shA || kfOn(c, 'sa')) mtPut(c, key, mtRnd(Math.min(Math.max(v, lo), hi) / 100, 4), 0); }));
 mtFxRow('mtBlur', 'blur', 0, 20);
 mtFxRow('mtShX', 'shX', -50, 50, true);
 mtFxRow('mtShY', 'shY', -50, 50, true);
 mtFxRow('mtShB', 'shB', 0, 20, true);
-mtRow('mtShA', .5, v => mtFrameClips().forEach(c => { if (c.shA || kfOn(c, 'sa')) mtPut(c, 'shA', mtRnd(Math.min(Math.max(v, kfOn(c, 'sa') ? 0 : 1), 100) / 100, 3), 0); }));
+mtRow('mtShA', .5, v => mtPicClips().forEach(c => { if (c.shA || kfOn(c, 'sa')) mtPut(c, 'shA', mtRnd(Math.min(Math.max(v, kfOn(c, 'sa') ? 0 : 1), 100) / 100, 3), 0); }));
 $('mtShOn').addEventListener('change', e => {
   const on = e.target.checked;
-  tkDo(() => mtFrameClips().forEach(c => {
+  tkDo(() => mtPicClips().forEach(c => {
     if (on) { if (!c.shA) Object.assign(c, {shA: .6, shX: .01, shY: .015, shB: .015, shC: '#000000'}); }
     else { ['shA', 'shX', 'shY', 'shB', 'shC'].forEach(key => delete c[key]); ['sa', 'sx', 'sy', 'sb'].forEach(p => kfSet(c, p, [])); }
   }));

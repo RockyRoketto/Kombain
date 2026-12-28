@@ -133,7 +133,7 @@ function mvfPass(G, name, from, to, w, h, set) {
 function mvfBlock(c) { const n = Math.round((c.adj.px || 0) * mvCanvasDims().h); return n >= 2 ? Math.min(n, 1024) : 0; }
 const mvfOp = (c, at) => (c.op ?? 1) * mvFadeAt(c, at);
 // меняет ли корректировка что-нибудь сейчас
-const mvfActs = (c, at) => mvfOp(c, at) > 0 && (chromaGraded(c) || c.blur > 0 || mvfBlock(c) > 0);
+const mvfActs = (c, at) => !c.adj.off && mvfOp(c, at) > 0 && (chromaGraded(c) || c.blur > 0 || mvfBlock(c) > 0);
 // корректировка c меняет холст g; no — какая она по счёту снизу: у каждой своя таблица LUT
 function mvfAdjust(g, c, at, no) {
   const G = mvfGL(), W = g.canvas.width, H = g.canvas.height;

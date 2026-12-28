@@ -52,7 +52,7 @@ function tkShapeLoad(x) {
 const TK_ADJ_PX = .25, TK_ADJ_KEEP = ['id', 'at', 'len', 'x', 'y', 'w', 'h', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'fadeIn', 'fadeOut', 'blur', 'cBri', 'cCon', 'cMid', 'cSat', 'cTemp', 'cTint', 'lut', 'lutA', 'label', 'link', 'marks', 'kf', 'anim'];
 function tkAdjLoad(x) {
   const n = (v, hi) => Number.isFinite(v) ? Math.min(Math.max(v, 0), hi) : 0;
-  return {k: x.k === 'ell' ? 'ell' : 'rect', f: n(x.f, 1), px: n(x.px, TK_ADJ_PX)};
+  return {k: x.k === 'ell' ? 'ell' : 'rect', f: n(x.f, 1), px: n(x.px, TK_ADJ_PX), ...(x.off ? {off: true} : {})};
 }
 const tkAdjFit = (c, adj) => ({...Object.fromEntries(TK_ADJ_KEEP.filter(k => c[k] !== undefined).map(k => [k, c[k]])), path: '', from: 0, speed: 1, reverse: false, src: 0, adj: tkAdjLoad(adj)});
 const tkShown = () => [...tkTracks.filter(x => x.kind === 'v').reverse(), ...tkTracks.filter(x => x.kind === 'a')];
@@ -234,7 +234,7 @@ function tkPaint(el, c, tr) {
   const w = Math.max(tkLen(c) * tkPps, 2), it = mtFile(c.path);
   el.style.left = c.at * tkPps + 'px';
   el.style.width = w + 'px';
-  const type = tr.kind === 'a' ? '' : c.text ? ' text' : c.shape ? ' shape' : tkPhoto(c) ? ' photo' : '';   // цвет по типу, style.css
+  const type = tr.kind === 'a' ? '' : c.adj ? (c.adj.off ? ' adj off' : ' adj') : c.text ? ' text' : c.shape ? ' shape' : tkPhoto(c) ? ' photo' : '';   // цвет по типу, style.css
   el.className = `tk-clip ${tr.kind}${type}${c.label ? ' lb-' + c.label : ''}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
   if (tkTracks.some(x => x.lock) && tkLocked(c)) el.classList.add('held');   // заперт сам или его пара
   el.title = c.adj ? tkClipName(c) : c.path;

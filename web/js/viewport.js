@@ -836,7 +836,7 @@ function mvFrameDraw() {
   const b = mvBox(c), o = mvCropOf(c), W = mvCv.offsetWidth, H = mvCv.offsetHeight, bw = b.w * W, bh = b.h * H;
   const top = mvCv.offsetTop + b.y * H + o.t * bh;
   mvFrame.classList.toggle('crop', mv.crop === c.id);
-  mvFrame.classList.toggle('text', !!(c.text || c.shape) && mv.crop !== c.id);   // у надписи и фигуры ручки и на сторонах, как у субтитров
+  mvFrame.classList.toggle('text', !!(c.text || c.shape || c.adj) && mv.crop !== c.id);   // у надписи, фигуры и корректировки ручки и на сторонах, как у субтитров
   mvFrame.classList.toggle('rotin', top < 26);   // ручке поворота нет места над кадром
   Object.assign(mvFrame.style, {left: mvCv.offsetLeft + b.x * W + o.l * bw + 'px', top: top + 'px', width: (1 - o.l - o.r) * bw + 'px', height: (1 - o.t - o.b) * bh + 'px',
     transformOrigin: `${(.5 - o.l) * bw}px ${(.5 - o.t) * bh}px`, transform: c.rot ? `rotate(${c.rot}deg)` : ''});
@@ -881,12 +881,18 @@ function mvInside(c, ev) {
   const u = (dx * Math.cos(a) - dy * Math.sin(a)) / (b.w * r.width) + .5, v = (dx * Math.sin(a) + dy * Math.cos(a)) / (b.h * r.height) + .5;
   return u >= o.l && u <= 1 - o.r && v >= o.t && v <= 1 - o.b;
 }
+// корректировка на весь кадр: щелчок достаётся слою под ней, иначе она заслонила бы всё
+function mvAdjFull(c) {
+  if (!c.adj) return false;
+  const r = mvCv.getBoundingClientRect();
+  return [[.01, .01], [.99, .01], [.01, .99], [.99, .99]].every(([x, y]) => mvInside(c, {clientX: r.left + x * r.width, clientY: r.top + y * r.height}));
+}
 // верхний слой под мышью в текущий момент
 function mvHit(ev) {
   for (const tr of tkShown()) {
     if (tr.kind !== 'v' || tr.off) continue;
     const c = tr.clips.find(q => mvUnder(q, tkAt));
-    if (c && mvInside(c, ev) && !tkLocked(c)) return c;
+    if (c && !mvAdjFull(c) && mvInside(c, ev) && !tkLocked(c)) return c;
   }
   return null;
 }
@@ -925,7 +931,7 @@ function mvFrameDrag(e, c, corner, pick) {
       const kx = v => (left ? -v : v) / seenW, ky = v => (up ? -v : v) / seenH;
       let sw, sh, gx = -1, gy = -1;
       // свободно: каждая сторона сама по себе; у текста рамка всегда свободна, у фигуры свободна без Shift
-      if (ev.shiftKey !== !!c.shape || c.text || corner.length < 2) {
+      if (ev.shiftKey !== !!(c.shape || c.adj) || c.text || corner.length < 2) {
         // ручка на стороне (есть только у текста и фигуры) меняет один размер, другой остаётся
         const horz = corner.length > 1 || /[we]/.test(corner), vert = corner.length > 1 || /[ns]/.test(corner);
         sw = horz ? kx(lxs) : 1; sh = vert ? ky(lys) : 1;
@@ -1031,7 +1037,7 @@ mvStage.addEventListener('pointerdown', e => {
     else mvFrameDrag(e, cur, h.dataset.c);
     return;
   }
-  if (cur && mvInside(cur, e)) { e.preventDefault(); mvFrameDrag(e, cur, '', top); return; }
+  if (cur && mvInside(cur, e) && !(top && mvAdjFull(cur))) { e.preventDefault(); mvFrameDrag(e, cur, '', top); return; }
   if (!top) { if (tkSel.size) { tkSel.clear(); tkSelChanged(); } return; }
   e.preventDefault();
   tkSel = new Set(tkIds(top));

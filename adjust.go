@@ -22,9 +22,10 @@ import (
 
 // Adj: поле adj клипа
 type Adj struct {
-	K  string  `json:"k"`            // область: "rect" или "ell"
-	F  float64 `json:"f,omitempty"`  // мягкий край внутрь области: 0 — резкий, 1 — до середины
-	Px float64 `json:"px,omitempty"` // сторона «пикселя» в долях высоты кадра, 0 — выключено
+	K   string  `json:"k"`             // область: "rect" или "ell"
+	F   float64 `json:"f,omitempty"`   // мягкий край внутрь области: 0 — резкий, 1 — до середины
+	Px  float64 `json:"px,omitempty"`  // сторона «пикселя» в долях высоты кадра, 0 — выключено
+	Off bool    `json:"off,omitempty"` // выключена: клип стоит на месте, но ничего не меняет
 }
 
 const (
@@ -62,7 +63,7 @@ func (c Clip) blurred() bool { return c.Blur > 0 || len(c.Keys.blur()) > 0 }
 // adjIdle: корректировка ничего не меняет, в граф её не берём
 func (c Clip) adjIdle(h int) bool {
 	hidden := c.opacity() == 0 && (c.Keys == nil || len(c.Keys.O) == 0)
-	return hidden || !(c.graded() || c.blurred() || c.adjBlock(h) > 0)
+	return c.Adj.Off || hidden || !(c.graded() || c.blurred() || c.adjBlock(h) > 0)
 }
 
 // tlAdjClip: у корректировки нет файла, только время показа, как у фото

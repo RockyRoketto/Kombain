@@ -361,6 +361,26 @@ __CSS__
           </div>
         </details>
         </div>
+        <div class="hide" id="mtAdjBox">
+        <details class="mt-sec" data-sec="adj" open>
+          <summary><span data-i18n="mt.secAdj"></span><em id="mtSumAdj"></em></summary>
+          <div class="note" data-i18n="mt.adjNote"></div>
+          <div class="mt-row mt-seg"><span data-i18n="mt.adjArea"></span>
+            <div class="mt-segs" data-for="mtAdjK" role="group" data-i18n-aria="mt.adjArea"><button type="button" data-v="rect" data-i18n="mt.shape.rect" data-i18n-title="mt.shape.rect"></button><button type="button" data-v="ell" data-i18n="mt.adjEll" data-i18n-title="mt.adjEll"></button></div>
+            <select class="hide" id="mtAdjK"><option value="rect" data-i18n="mt.shape.rect"></option><option value="ell" data-i18n="mt.shape.ell"></option></select>
+          </div>
+          <div class="mt-row" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.adjSoft"></span><input type="range" class="vol" id="mtAdjSoftR" data-fill="left" data-origin="0" min="0" max="100" step="1" data-i18n-aria="mt.adjSoft"><input type="number" id="mtAdjSoft" min="0" max="100" step="1" data-i18n-aria="mt.adjSoft"></div>
+          <div class="mt-row" data-n data-i18n-title="mt.adjPxTip"><span data-i18n="mt.adjPx"></span><input type="range" class="vol" id="mtAdjPxR" data-fill="left" data-origin="0" min="0" max="25" step="0.25" data-i18n-aria="mt.adjPx"><input type="number" id="mtAdjPx" min="0" max="25" step="0.25" data-i18n-aria="mt.adjPx"></div>
+          <div class="mt-group" data-i18n="mt.adjMore"></div>
+          <div class="mt-btns mt-adj-go">
+            <button type="button" class="btn sm" data-go="color light" data-i18n="mt.tab.color"></button>
+            <button type="button" class="btn sm" data-go="color lut" data-i18n="mt.secLut"></button>
+            <button type="button" class="btn sm" data-go="fx blur" data-i18n="mt.secBlur"></button>
+            <button type="button" class="btn sm" data-go="frame mix" data-i18n="mt.opacity"></button>
+          </div>
+          <label class="sw mt-each"><span data-i18n="mt.adjOff"></span><input type="checkbox" id="mtAdjOff"><i></i></label>
+        </details>
+        </div>
         <div class="hide" id="mtShapeBox">
         <details class="mt-sec" data-sec="shape" open>
           <summary><span data-i18n="mt.secShape"></span><em id="mtShapeName"></em></summary>
@@ -428,7 +448,7 @@ __CSS__
           <div class="mt-one">
           <div class="mt-row" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.opacity"></span><input type="range" class="vol" id="mtOpacityR" data-fill="left" data-origin="100" min="0" max="100" step="1" data-i18n-aria="mt.opacity"><input type="number" id="mtOpacity" min="0" max="100" step="1" data-i18n-aria="mt.opacity"></div>
           </div>
-          <label class="mt-row" data-i18n-title="mt.blendTip"><span data-i18n="mt.blend"></span>
+          <label class="mt-row" id="mtBlendRow" data-i18n-title="mt.blendTip"><span data-i18n="mt.blend"></span>
             <select id="mtBlend"><option value="" data-i18n="mt.blendNormal"></option><option value="screen" data-i18n="mt.blendScreen"></option><option value="plus-lighter" data-i18n="mt.blendAdd"></option><option value="lighten" data-i18n="mt.blendLighten"></option><option value="multiply" data-i18n="mt.blendMultiply"></option><option value="darken" data-i18n="mt.blendDarken"></option><option value="overlay" data-i18n="mt.blendOverlay"></option><option value="hard-light" data-i18n="mt.blendHard"></option><option value="difference" data-i18n="mt.blendDiff"></option></select>
           </label>
         </details>
@@ -836,6 +856,7 @@ __CSS__
         <button class="ctl-b" id="tkFitBtn" data-i18n-title="tk.fit" data-i18n-aria="tk.fit"><svg viewBox="0 0 24 24" class="line"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg></button>
         <button class="ctl-b" id="tkKeysBtn" data-i18n-title="tk.keysTitle" data-i18n-aria="tk.keysTitle"><svg viewBox="0 0 24 24" class="line"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></button>
         <span class="mt-gap"></span>
+        <button class="btn sm" id="tkAddAdj" data-i18n="mt.adjAdd" data-i18n-title="mt.adjAddTip"></button>
         <button class="ctl-b" id="mtOpenProject" data-i18n-title="mt.openProject" data-i18n-aria="mt.openProject"><svg viewBox="0 0 24 24" class="line"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v1M3 7v10a2 2 0 0 0 2 2h13l3-9H7l-3 9"/></svg></button>
         <button class="ctl-b" id="mtSaveProject" data-i18n-title="mt.saveProject" data-i18n-aria="mt.saveProject"><svg viewBox="0 0 24 24" class="line"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2zM8 3v5h7V3M7 21v-7h10v7"/></svg></button>
         <button class="btn primary sm mt-send" id="mtSend" data-i18n="mt.send"></button>

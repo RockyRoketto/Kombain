@@ -373,7 +373,7 @@ func TestAdjFit(t *testing.T) {
 	p := tracks([]Clip{{Path: "b.mp4"}}, []Clip{{Path: "x", Adj: a, Speed: 3, Reverse: true, Blend: "screen", KeyColor: "#00ff00", TrIn: &Trans{Kind: "fade", Dur: 1}}})
 	p.fit()
 	c := p.Tracks[1].Clips[0]
-	if *c.Adj != (Adj{"rect", 1, 0}) || c.Path != "" || c.Speed != 1 || c.Reverse || c.Blend != "" || c.KeyColor != "" || c.TrIn != nil || c.W != 1 || c.H != 1 {
+	if *c.Adj != (Adj{K: "rect", F: 1}) || c.Path != "" || c.Speed != 1 || c.Reverse || c.Blend != "" || c.KeyColor != "" || c.TrIn != nil || c.W != 1 || c.H != 1 {
 		t.Errorf("%+v %+v", c, *c.Adj)
 	}
 	if a.F != 7 {
@@ -500,5 +500,21 @@ func TestAdjRow(t *testing.T) {
 				m.near(fmt.Sprintf("%s%s: кадр %d справа", ext, what, n), pxAt(f, w, 240, 120), right, 5)
 			}
 		}
+	}
+}
+
+// Выключенная корректировка в граф не идёт, каким бы ни был эффект
+func TestAdjOff(t *testing.T) {
+	c := Clip{Adj: &Adj{K: "rect", Px: .1}, Blur: .02}
+	if c.adjIdle(720) {
+		t.Fatal("включённая считается пустой")
+	}
+	c.Adj.Off = true
+	if !c.adjIdle(720) {
+		t.Fatal("выключенная идёт в граф")
+	}
+	c.fitAdj()
+	if !c.Adj.Off {
+		t.Fatal("fit потерял «выключена»")
 	}
 }
