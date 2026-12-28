@@ -819,10 +819,10 @@ mvDraw.addEventListener('dblclick', e => {
   }
   tkDo(() => { mtShapeFitWorld(c, x, pts); mtShapeRedraw(c); });
 });
-// Ctrl+щелчок по пути выбранного слоя: точка в ближайшем месте кривой, форма не меняется (деление де Кастельжо)
-$('mtStage').addEventListener('pointerdown', e => {
+// ближайшее к мыши место на пути выбранного слоя, не дальше 8 точек экрана: {c, xs, pts, i, t} или null
+function mtPtsNear(e) {
   const c = mtPtsOn && mtPtsClip();
-  if (!c || !(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+  if (!c || !(e.ctrlKey || e.metaKey)) return null;
   const xs = mtShapePathOf(c.shape), pts = mtShapeWorld(c), q = mvPx(e), k = mvScreenK(), cnt = xs.closed ? pts.length : pts.length - 1;
   let best = null;
   for (let i = 0; i < cnt; i++) {
@@ -833,10 +833,17 @@ $('mtStage').addEventListener('pointerdown', e => {
       if (!best || d < best.d) best = {d, i, t};
     }
   }
-  if (!best || best.d > 8) return;
+  return best && best.d <= 8 ? {c, xs, pts, ...best} : null;
+}
+// с Ctrl над путём курсор-перо: щелчок поставит точку
+mvStage.addEventListener('pointermove', e => { if (!e.buttons) mvStage.classList.toggle('pt-add', !!mtPtsNear(e)); });
+// Ctrl+щелчок по пути выбранного слоя: точка в ближайшем месте кривой, форма не меняется (деление де Кастельжо)
+$('mtStage').addEventListener('pointerdown', e => {
+  const near = e.button === 0 && mtPtsNear(e);
+  if (!near) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  const {i, t} = best, a = pts[i], b = pts[(i + 1) % pts.length], L = (p, r) => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
+  const {c, xs, pts, i, t} = near, a = pts[i], b = pts[(i + 1) % pts.length], L = (p, r) => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
   const p1 = L([a[0], a[1]], [a[4], a[5]]), p2 = L([a[4], a[5]], [b[2], b[3]]), p3 = L([b[2], b[3]], [b[0], b[1]]), m1 = L(p1, p2), m2 = L(p2, p3), m = L(m1, m2);
   a[4] = p1[0]; a[5] = p1[1]; b[2] = p3[0]; b[3] = p3[1];
   pts.splice(i + 1, 0, [m[0], m[1], m1[0], m1[1], m2[0], m2[1]]);

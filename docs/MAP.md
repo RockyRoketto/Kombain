@@ -252,6 +252,7 @@
 | `i18n.json` | тексты страницы на обоих языках; значения могут содержать HTML, подстановки `{имя}`, формы числа через `|` |
 | `js/i18n.js` | словарь в странице, `lang`, `t`, `tn`, `applyLang` (смена языка без перезапуска) |
 | `js/core.js` | `TOKEN`, `FORMATS`, `fmtName`, `GROUPS`, `PRESET_BASE`, `PRESETS`, общие переменные `files`, `fmt`, `snap`; `api`, `esc`, `fmtSize`; подсветка следующего шага `nextGlow`/`nextGlowSync` (класс `.next-glow` в style.css) |
+| `js/cursor.js` | курсор во время жеста, один на всю программу: `curHold` держит его до отпускания (класс `html.cur-hold`, переменная `--cur-hold`), `curAsk` после отпускания и при Shift/Alt/Ctrl просит обработчики наведения решить заново. Новому жесту нужен только курсор при наведении; если жест другой, чем показывало наведение, он зовёт `curHold(…)` сам |
 | `js/settings.js` | `save`, `load`, `renderOut`, `renderParamSum`, `renderPresets`, `applyKind`, `buildFormats`, свои пресеты (`userPresets`, `buildPresets`), разделы-аккордеон, `setPanel`, `renderTheme`, `renderLang`, обработчики настроек |
 | `js/filelist.js` | `render`, `addInfos`, `addMontage` (строка монтажа), `dropItems`, выделение |
 | `js/drop.js` | `dialog`, кнопки «+ Файлы»/«+ Папка», перетаскивание, `enqueueUpload`; при открытом редакторе вырезки картинка уходит в него (`ceDropPaths`) |

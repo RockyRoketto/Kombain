@@ -185,8 +185,8 @@ function bdHoverCursor(px, py, alt) {
   if (bd.crop) { if (bdInRect(bd.crop.p, ...bdLocal(bd.crop.p, x, y))) bdCv.style.cursor = 'move'; return; }
   if (bd.tool !== 'select') return;
   if (bdEndAt(px, py) >= 0) { bdCv.style.cursor = 'move'; return; }
-  const p = alt ? bdHit(x, y) : null;
-  if (p && !p.lock && (!bdIsSec(p) || bd.sel.has(p.id) || bdSecGrab(p, x, y))) bdCv.style.cursor = BD_COPY_CURSOR;
+  const p = bdHit(x, y);
+  if (p && !p.lock && (!bdIsSec(p) || bd.sel.has(p.id) || bdSecGrab(p, x, y))) bdCv.style.cursor = alt ? BD_COPY_CURSOR : 'move';
   else if (bd.items.some(q => bdIsSec(q) && !q.lock && bdOnPill(q, x, y))) bdCv.style.cursor = 'move';
 }
 bdCv.addEventListener('pointerleave', () => { bdHover = null; });

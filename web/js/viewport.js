@@ -860,6 +860,15 @@ function mvFrameClip() {
   const c = tkOne();
   return c && mvUnder(c, tkAt) && tkTrackOf(c).kind === 'v' && !tkTrackOf(c).off ? c : null;
 }
+// Повёрнутый слой: стрелки на углах и сторонах поворачиваются вместе с ним, с шагом 45°
+const MV_LOOK = {nw: 315, n: 0, ne: 45, e: 90, se: 135, s: 180, sw: 225, w: 270};
+let mvTurned = 0;
+function mvTurnCur(rot) {
+  if (rot === mvTurned) return;
+  mvTurned = rot;
+  for (const h of mvFrame.querySelectorAll('i[data-c]')) if (h.dataset.c in MV_LOOK)
+    h.style.cursor = rot ? ['ns', 'nesw', 'ew', 'nwse'][((Math.round((MV_LOOK[h.dataset.c] + rot) / 45) % 4) + 4) % 4] + '-resize' : '';
+}
 function mvFrameDraw() {
   const c = mvFrameClip();
   mvFrame.classList.toggle('hide', !c);
@@ -875,6 +884,7 @@ function mvFrameDraw() {
   mvFrame.classList.toggle('rotin', top < 26);   // ручке поворота нет места над кадром
   Object.assign(mvFrame.style, {left: mvCv.offsetLeft + b.x * W + o.l * bw + 'px', top: top + 'px', width: (1 - o.l - o.r) * bw + 'px', height: (1 - o.t - o.b) * bh + 'px',
     transformOrigin: `${(.5 - o.l) * bw}px ${(.5 - o.t) * bh}px`, transform: c.rot ? `rotate(${c.rot}deg)` : ''});
+  mvTurnCur(c.rot || 0);
   mvOffDraw(c);   // слой целиком вне вида: стрелка у края (viewzoom.js)
 }
 // на сколько сдвинуть, чтобы одно из значений list встало на край или середину кадра, а с axis ещё и на направляющую
@@ -1080,6 +1090,13 @@ mvStage.addEventListener('pointerdown', e => {
   tkSelChanged();
   mvFrameDrag(e, top, '');
 });
+// Мышь над слоем: нажатие выберет его и потянет, поэтому курсор «двигать». Условия те же, что у нажатия выше
+mvStage.addEventListener('pointermove', e => {
+  if (e.buttons) return;
+  const cur = mvFrameClip(), free = !mv.file && !chromaPick && tkClips().length > 0;
+  mvStage.classList.toggle('over', free && !!(cur && mvInside(cur, e) || mvHit(e)));
+});
+mvStage.addEventListener('pointerleave', e => { if (!e.buttons) mvStage.classList.remove('over'); });
 // двойной щелчок: как было, вписан в кадр по центру
 mvStage.addEventListener('dblclick', e => {
   const c = mvFrameClip();

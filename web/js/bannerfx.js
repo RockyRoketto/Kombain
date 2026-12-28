@@ -757,6 +757,7 @@ function bmGrab(e, kind, hd, sl, f, box) {
     }
   }
   f.classList.add('drag');
+  if (!hd) curHold('move');   // у «Крупно» с приближением под объектом лежит «рука»
   return true;
 }
 // в «Крупно»: то же на баннере лупы

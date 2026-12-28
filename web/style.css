@@ -48,6 +48,8 @@
   /* окно меньше минимального (бывает только в браузере): прокрутка лучше обрезанных кнопок */
   html{height:100%;overflow:auto;background:var(--bg)}
   input,textarea,select{user-select:text}
+  /* пока держат кнопку мыши, курсор один на всю страницу: web/js/cursor.js. :not(#x) — чтобы перебить правила инструментов */
+  html.cur-hold:not(#x#x#x),html.cur-hold:not(#x#x#x) *{cursor:var(--cur-hold)!important}
   body{margin:0;user-select:none;color:var(--tx);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
     background:radial-gradient(1000px 500px at 85% -10%,rgba(var(--acc-rgb),.06),transparent 60%),var(--bg);
     height:100%;min-width:720px;min-height:540px;overflow:hidden;display:flex;flex-direction:column;
@@ -296,7 +298,7 @@
   .mt-files .drop-head{gap:2px;flex-wrap:nowrap;margin-bottom:6px}
   .mt-files .f{gap:8px;padding:5px 6px}
   .mt-files .badge.th{width:52px;height:34px;cursor:grab}
-  .mt-file{cursor:grab}
+  .mt-files .mt-file{cursor:grab}
   .mt-file.used .n{color:var(--acct)}
   #mtDrop .empty b{font-size:14px}
   .mt-view{min-width:0;min-height:0;display:flex;flex-direction:column;padding:8px 10px}
@@ -420,6 +422,8 @@
   .mv-subs[data-pos=center]{top:50%;transform:translateY(-50%)}
   .stage .mv-layer{position:absolute;inset:auto;margin:0;max-width:none;max-height:none;display:block;pointer-events:none}
   .stage .mv-layer.mv-off{visibility:hidden}
+  /* над слоем, который нажатие выберет и потянет (mvOver в viewport.js) */
+  .stage.over{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
   .mv-frame{position:absolute;z-index:2;box-sizing:border-box;border:1px solid var(--acc);cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
   .mv-frame i{position:absolute;width:11px;height:11px;margin:-6px;background:var(--acc);border:1px solid var(--on-acc);border-radius:2px}
   .mv-frame i::after{content:"";position:absolute;inset:-7px}
@@ -896,6 +900,8 @@
   .tk-fill{flex:1;display:flex;min-height:0;border-top:1px solid var(--line)}
   .tk-rulerrow{position:sticky;top:0;z-index:7;display:flex;height:30px;background:var(--s3)}
   .tk-corner{position:sticky;left:0;z-index:8;flex:none;box-sizing:border-box;width:124px;background:var(--s3);border-right:1px solid var(--line2)}
+  /* мышь у метки: нажатие возьмёт её, а не линию кадра (tkMarkAt) */
+  .tk-ruler.near,.tk-ruler.near *{cursor:ew-resize!important}
   .tk-ruler{position:relative;flex:1;overflow:hidden;cursor:pointer}
   .tk-ruler i{position:absolute;top:0;bottom:0;padding:5px 0 0 4px;font-style:normal;font-size:10.5px;color:var(--dim);border-left:1px solid var(--line3);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
   .tk-ruler u{position:absolute;bottom:0;height:6px;border-left:1px solid var(--line2);pointer-events:none}
@@ -918,7 +924,7 @@
   .tk-mini.flash{animation:tk-flash .3s ease-in-out 3}
   @keyframes tk-flash{50%{background:var(--acc);color:#201706}}
   .tk-row.lock .tk-lane::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(135deg,transparent 0 7px,rgba(128,128,128,.22) 7px 10px)}
-  .tk-scroll .tk-clip.held{cursor:default}
+  .tk-scroll .tk-clip.held,.tk-scroll .tk-clip.held *{cursor:default}
   .tk-clip.held .tk-edge,.tk-clip.held .tk-tre,.tk-clip.held .tk-fdot{display:none}
   .tk-scroll.slip .tk-clip:not(.held),.tk-scroll.slip .tk-clip:not(.held) .tk-edge{cursor:ew-resize}
   .tk-sliptip{position:fixed;z-index:60;pointer-events:none;padding:4px 8px;border-radius:7px;background:var(--s3);border:1px solid var(--line2);color:var(--tx);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -1060,7 +1066,7 @@
   .tk-row.thin .tk-an{height:4px;border:0;border-radius:0;background:var(--acc)}
   #tkDragTip{position:fixed;z-index:60;padding:3px 8px;border-radius:6px;background:#000;color:#fff;font-size:12px;white-space:nowrap;pointer-events:none}
   /* курсоры: чёрная обводка под белым, чтобы были видны на любом фоне. У ножниц точка реза в шарнире, на линии разреза */
-  .tk-scroll.razor .tk-clip,.tk-scroll.razor .tk-edge{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-width='4'%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Cpath d='M4 4l11.9 11.9M14.5 9.5 20 4M8.1 15.9 12 12'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2'%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Cpath d='M4 4l11.9 11.9M14.5 9.5 20 4M8.1 15.9 12 12'/%3E%3C/g%3E%3C/svg%3E") 12 12,crosshair}
+  .tk-scroll.razor .tk-clip,.tk-scroll.razor .tk-clip:not(.held) *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-width='4'%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Cpath d='M4 4l11.9 11.9M14.5 9.5 20 4M8.1 15.9 12 12'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2'%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Cpath d='M4 4l11.9 11.9M14.5 9.5 20 4M8.1 15.9 12 12'/%3E%3C/g%3E%3C/svg%3E") 12 12,crosshair}
   .stage.mv-texting,.stage.mv-texting *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='4' d='M5 7V4h14v3M12 4v16M9 20h6'/%3E%3Cpath stroke='%23fff' stroke-width='2' d='M5 7V4h14v3M12 4v16M9 20h6'/%3E%3C/svg%3E") 12 12,text}
   /* фигура — маленький крестик, перо — перо с остриём внизу слева, над первой точкой у пера колечко: путь замкнётся */
   .stage.mv-shaping,.stage.mv-shaping *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' viewBox='0 0 17 17' fill='none'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8.5 1v15M1 8.5h15'/%3E%3Cpath stroke='%23fff' stroke-width='1' d='M8.5 1.5v14M1.5 8.5h14'/%3E%3C/svg%3E") 8 8,crosshair}
@@ -1079,6 +1085,7 @@
   /* правка точек (A, в пере — Alt): белая стрелка, как у прямого выбора; рамки слоя нет, над точкой — курсор сдвига */
   .stage.mv-ptsel,.stage.mv-ptsel *,.stage.mv-pen.mv-ptsel,.stage.mv-pen.mv-ptsel *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' stroke='%23000' stroke-width='1.4' stroke-linejoin='round' fill='%23fff'%3E%3Cpath d='M3 1.5v16l4.3-4.1 2.9 6.6 2.7-1.2-2.9-6.4H16z'/%3E%3Crect x='16.5' y='16.5' width='4.5' height='4.5' rx='.6'/%3E%3C/svg%3E") 3 2,default}
   .stage.mv-ptsel .mv-frame{display:none}
+  .stage.mv-ptsel.pt-add,.stage.mv-ptsel.pt-add *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='4' d='M2 22l2.5-8.5L14 4l6 6-9.5 9.5zM2 22l6-6M12 6l6 6'/%3E%3Cpath stroke='%23fff' stroke-width='2' d='M2 22l2.5-8.5L14 4l6 6-9.5 9.5zM2 22l6-6M12 6l6 6'/%3E%3C/svg%3E") 2 22,crosshair}
   .stage.mv-ptsel .mv-pt,.stage.mv-pen.mv-ptsel .mv-pt{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
   .mt-shape-edit{margin:6px 0}
   .stage.mv-pen .mv-pt{pointer-events:none}

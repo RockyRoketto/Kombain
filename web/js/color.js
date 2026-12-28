@@ -413,26 +413,34 @@ function clMarkers(pw, ph) {
 // тяга по полю: точка цвета — двигается по линии, лучу или кольцу; иначе линейный — направление (угол), круговой — середина,
 // конический — середина, а за белый кружок на стрелке — поворот; Shift — шаг 15°
 let clDrag = null;
-clCv.addEventListener('pointerdown', e => {
-  if (e.button !== 0) return;
-  clDrag = {id: e.pointerId, turn: false, stop: null, moved: false, x0: e.clientX, y0: e.clientY};
-  const g = cl.g, r = clCv.getBoundingClientRect(), k = clCv.width / r.width;
+// что под мышью: точка цвета (ближайшая в пределах кружка, при равенстве выбранная) или ручка поворота конического
+function clHitAt(e) {
+  const g = cl.g, r = clCv.getBoundingClientRect(), k = clCv.width / r.width, hit = {stop: null, turn: false};
   const px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k, reach = 14 * (devicePixelRatio || 1);
   let best = reach;
-  for (const m of clMarkers(clCv.width, clCv.height).pts) {   // ближайшая точка в пределах кружка; при равенстве выбранная
+  for (const m of clMarkers(clCv.width, clCv.height).pts) {
     const d = Math.hypot(px - m.x, py - m.y) - (m.s === clSel ? 1 : 0);
-    if (d <= best) { best = d; clDrag.stop = m.s; }
+    if (d <= best) { best = d; hit.stop = m.s; }
   }
-  if (clDrag.stop) { clSel = clDrag.stop; clRender(); }
-  else if (g.k === 'conic') {   // попали в кружок на конце стрелки — крутим, иначе двигаем середину
+  if (!hit.stop && g.k === 'conic') {   // кружок на конце стрелки — крутим, иначе двигаем середину
     const len = Math.min(r.width, r.height) * .22, A = g.ang * Math.PI / 180;
     const hx = r.left + g.cx * r.width + Math.sin(A) * len, hy = r.top + g.cy * r.height - Math.cos(A) * len;
-    clDrag.turn = Math.hypot(e.clientX - hx, e.clientY - hy) <= 16;
+    hit.turn = Math.hypot(e.clientX - hx, e.clientY - hy) <= 16;
   }
+  return hit;
+}
+clCv.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  clDrag = {id: e.pointerId, ...clHitAt(e), moved: false, x0: e.clientX, y0: e.clientY};
+  if (clDrag.stop) { clSel = clDrag.stop; clRender(); }
   clCv.setPointerCapture(e.pointerId);
   if (!clDrag.stop) clAim(e);
 });
-clCv.addEventListener('pointermove', e => { if (clDrag && clDrag.id === e.pointerId) clAim(e); });
+clCv.addEventListener('pointermove', e => {
+  if (clDrag && clDrag.id === e.pointerId) { clAim(e); return; }
+  const hit = clHitAt(e);
+  clCv.style.cursor = hit.stop || hit.turn ? 'grab' : '';
+});
 function clDragEnd(e) {
   const d = clDrag;
   if (!d) return;

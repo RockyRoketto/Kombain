@@ -380,6 +380,7 @@ window.addEventListener('pointermove', e => {
   d.mark.className = 'pg-ins';
   grid.appendChild(d.mark);
   grid.classList.add('pg-moving');
+  curHold('grabbing');
   grid.querySelectorAll('.pg-c').forEach(c => { if (d.ids.has(+c.dataset.id)) c.classList.add('pg-lift'); });
   d.raf = requestAnimationFrame(pgGhostMove);
 });

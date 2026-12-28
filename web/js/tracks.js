@@ -1124,6 +1124,7 @@ $('tkScroll').addEventListener('pointerdown', e => {
   else tkMoveDrag(e, c, wasSel);
   if (fx) tkFxDown(e, fx.dataset.fx);
 });
+$('tkRuler').addEventListener('pointermove', e => { if (!e.buttons) $('tkRuler').classList.toggle('near', !['', 'mid'].includes(tkMarkAt(e))); });
 // правый клик по метке удаляет её
 $('tkScroll').addEventListener('contextmenu', e => {
   const mk = e.target.closest('.tk-mk'), c = mk && tkById(+mk.closest('.tk-clip').dataset.id), mark = tkMarkAt(e);

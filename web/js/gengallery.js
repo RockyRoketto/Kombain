@@ -157,6 +157,7 @@ document.addEventListener('pointermove', e => {
     if (!gg.sel) { gg.sel = new Set(); ggSelUI(); }   // плитки перерисуются с галочками
     d.base = d.add ? new Set(gg.sel) : new Set();
     document.body.classList.add('gg-banding');
+    curHold('crosshair');
   }
   const g = $('gnGalGrid'), gr = g.getBoundingClientRect();
   if (e.clientY < gr.top + 30) g.scrollTop -= 20; else if (e.clientY > gr.bottom - 30) g.scrollTop += 20;
