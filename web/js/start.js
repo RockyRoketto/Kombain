@@ -7,7 +7,7 @@ function currentReq() {
     height: $('height').value, fps: $('fps').value, extra: $('extra').value,
     outDir: outMode === 'folder' ? $('outDir').value.trim() : '', dropOut,
     sameDir: outMode === 'same', overwrite: $('overwrite').checked, copy: $('copyDup').checked,
-    jobs: +$('jobs').value || 1,
+    jobs: +$('jobs').value || 1, hw: $('hwenc').value,
     codec: $('codec').value, targetMB: +$('target').value > 0 ? +$('target').value : 0,
     join: joinOn(), joinFps: $('joinFps').value, gifPalette: $('gifPalette').value,
     trims: Object.fromEntries(files.filter(f => f.trim && f.path).map(f => [f.path, f.trim])),

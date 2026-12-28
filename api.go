@@ -83,6 +83,18 @@ func (s *Server) routes() *http.ServeMux {
 		writeJSON(w, getMediaInfo(ffm, body.Path))
 	}))
 
+	// чем кодировать видео: что нашла пробная кодировка
+	mux.HandleFunc("/api/hw-encoder", s.api(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		ffm := s.ffmpeg
+		s.mu.Unlock()
+		if ffm == "" {
+			writeJSON(w, map[string]string{"error": tr("err.ffmpegMissing")})
+			return
+		}
+		writeJSON(w, hwEncInfo(ffm))
+	}))
+
 	// копия для просмотра того, что проигрыватель не умеет: первый запрос запускает, следующие узнают процент
 	mux.HandleFunc("/api/proxy", s.api(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {

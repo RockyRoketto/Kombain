@@ -1,8 +1,8 @@
 // ---------- настройки ----------
-const FIELDS = ['crf','speed','abr','height','fps','jobs','extra','outDir','codec','target','jpgDir','webpDir','gifPalette','joinFps'];
+const FIELDS = ['crf','speed','abr','height','fps','jobs','hwenc','extra','outDir','codec','target','jpgDir','webpDir','gifPalette','joinFps'];
 const CHECKS = ['overwrite', 'copyDup', 'bAutoDirs'];
 // Что переживает новый запуск. Остальные поля, формат и вкладка возвращаются к начальным значениям.
-const FIELDS_KEEP = ['jobs', 'outDir', 'jpgDir', 'webpDir'];
+const FIELDS_KEEP = ['jobs', 'hwenc', 'outDir', 'jpgDir', 'webpDir'];
 // Новый запуск программы, а не перезагрузка страницы: sessionStorage живёт, пока открыто окно
 const NEW_RUN = (() => {
   try {
@@ -202,6 +202,7 @@ function setpShow(p) {
   if (p === 'store' || p === 'about') storeLoad();
   if (p === 'about') aboutRender(snap);
   if (p === 'learn') learnRender();
+  if (p === 'conv') hwLoad();
 }
 $('setpNav').addEventListener('click', e => {
   const b = e.target.closest('.setp-tab');
@@ -212,6 +213,27 @@ function setPanel(open) {
   $('gearBtn').setAttribute('aria-expanded', open);
   if (open) setpShow(setpPage);
 }
+// ---------- «Кодирование видео»: что умеет видеокарта (hwenc.go) ----------
+let hwInfo = null;   // null — ещё проверяется
+function hwRender() {
+  const v = $('hwenc').value, i = hwInfo;
+  let s;
+  if (!i) s = t('hw.wait');
+  else if (i.error) s = i.error;
+  else if (!i.name) s = t('hw.none');
+  else {
+    s = t('hw.found', {name: i.name});
+    if (!i.h264 || !i.h265) s += ' ' + t('hw.only', {codec: i.h264 ? 'H.264' : 'H.265'});
+    s += ' ' + t(v === 'auto' ? (i.auto ? 'hw.autoNote' : 'hw.autoOff') : v === 'gpu' ? 'hw.gpuNote' : 'hw.cpuNote');
+  }
+  $('hwNote').textContent = s;
+}
+async function hwLoad() {
+  hwRender();
+  hwInfo = await api('hw-encoder');
+  hwRender();
+}
+$('hwenc').addEventListener('change', hwRender);
 // ---------- раздел «Хранилище»: что сколько весит ----------
 let storeData = null;
 // части полосы: модели и их недокачанные хвосты одной частью, копии просмотра вместе с остальным кэшем
@@ -371,7 +393,7 @@ $('langSeg').addEventListener('click', async e => {
   const b = e.target.closest('.segb');
   if (!b || b.dataset.v === lang) return;
   lang = b.dataset.v;
-  applyLang(); renderLang(); tkRender(); mtRender(); mtPanel(); clRelang(); gnRelang(); qrRelang();
+  applyLang(); renderLang(); hwRender(); tkRender(); mtRender(); mtPanel(); clRelang(); gnRelang(); qrRelang();
   pdfLast = ''; pdfPv.key = ''; pdfRender();   // строки списка и подписи просмотра PDF собираются в коде
   const r = await api('settings', {lang});
   if (r.error) say('warn', t('lang.saveFailed'), r.error);

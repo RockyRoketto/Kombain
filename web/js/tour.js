@@ -12,6 +12,7 @@ const TOURS = {
     {id: 'hi.any', sel: '#accFmt', kind: 'base'},
     {id: 'hi.out', sel: '#accOut .acc-h', kind: 'base'},
     {id: 'hi.start', sel: '#start', kind: 'base'},
+    {id: 'hi.hw', sel: '#gearBtn', kind: 'new'},
   ],
   mont: [
     {id: 'mt.anim', sel: '#mtTabs [data-tab="anim"]', kind: 'new'},

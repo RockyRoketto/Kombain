@@ -158,7 +158,22 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 		return s.runFF(ctx, i, ffm, buildArgs(f, req, src, out, si, safe, nil), si.dur, "", 0, 1)
 	}
 
-	stderr, err := encode(req, false)
+	var stderr string
+	var err error
+	gpuFailed := false
+	enc, gpu := hwPick(ffm, f, req, si)
+	if gpu {
+		stderr, err = s.runFF(ctx, i, ffm, enc.swap(buildArgs(f, req, src, out, si, false, nil), req.CRF), si.dur, "", 0, 1)
+		if err != nil && ctx.Err() == nil && !strings.Contains(stderr, "Error opening input") {
+			os.Remove(out)
+			s.logT("log.gpuFail", name, errSummary(stderr, err, 6))
+			s.set(i, func(fs *FileState) { fs.Pct = 0; fs.Msg = tr("conv.gpuRetry") })
+			gpu, gpuFailed = false, true
+		}
+	}
+	if !gpu {
+		stderr, err = encode(req, false)
+	}
 	if err != nil && ctx.Err() == nil && (f.moving() || f.Kind == "gif") && !strings.Contains(stderr, "Error opening input") {
 		os.Remove(out)
 		s.logT("log.retry", name, errSummary(stderr, err, 6))
@@ -221,6 +236,9 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 		return
 	}
 	msg := ""
+	if gpuFailed {
+		msg = tr("conv.gpuFailed")
+	}
 	if twoPass && r.height != "" && r.height != num(req.Height) {
 		msg = tr("conv.heightReduced", r.height)
 	}
@@ -228,7 +246,11 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 		msg = tr("conv.slightlyOver", mbStr(req.TargetMB))
 	}
 	s.set(i, func(fs *FileState) { fs.Status = "ok"; fs.Pct = 100; fs.DstSize = size; fs.Msg = msg })
-	s.addLog("[ok] %s", filepath.Base(dst))
+	if gpu {
+		s.logT("log.gpuOk", filepath.Base(dst))
+	} else {
+		s.addLog("[ok] %s", filepath.Base(dst))
+	}
 }
 
 // runFF запускает ffmpeg и обновляет процент выполнения: lo..lo+span от всей работы над файлом

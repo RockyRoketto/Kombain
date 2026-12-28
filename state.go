@@ -88,6 +88,7 @@ type StartReq struct {
 	Overwrite bool     `json:"overwrite"`
 	Copy      bool     `json:"copy"` // если результат уже есть — сделать копию «имя (1).mp4»
 	Jobs      int      `json:"jobs"`
+	HW        string   `json:"hw"`       // чем кодировать H.264 и H.265: auto, gpu, остальное — процессор (hwenc.go)
 	Codec     string   `json:"codec"`    // режим «Сжать»: h265 (по умолчанию) или h264
 	TargetMB  float64  `json:"targetMB"` // уложить видео в столько МБ (0 — не ограничивать)
 

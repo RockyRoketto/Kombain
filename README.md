@@ -42,6 +42,7 @@ Theme, language and settings are behind the gear icon in the top right.
 - Frame-accurate trimming, ready-made and custom presets, up to 4 files at once.
 - The original is never changed: by default the result is saved next to it.
 - Video to PNG sequence and back, fine control of codec, CRF, FPS and bitrate.
+- H.264 and H.265 can be encoded by an NVIDIA, Intel or AMD graphics card, in the Editor too. In Auto mode an NVIDIA card takes over when it is clearly faster, for example with 4K; if it fails, the processor finishes the file.
 
 <img src="docs/screens/en/converter.jpg" width="100%" alt="Converter: file list on the left, format picker on the right">
 
