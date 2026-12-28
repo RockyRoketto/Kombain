@@ -274,7 +274,7 @@ func tlLuts(tracks [][]tlClip) error {
 	for t := range tracks {
 		for i := range tracks[t] {
 			c := &tracks[t][i]
-			if !c.si.video || !c.hasLut() {
+			if (!c.si.video && c.Adj == nil) || !c.hasLut() {
 				continue
 			}
 			name, err := lutBake(c.Lut, c.lutAmount(), c.gradeDeep())

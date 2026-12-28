@@ -59,7 +59,7 @@ func (e tlEdge) span() int {
 // tlMeet: стоят ли клипы вплотную так, что между ними возможен переход. Картинка с картинкой одного режима наложения
 // (клипы с разными режимами собираются в разных слоях), звук со звуком.
 func tlMeet(a, b tlClip) bool {
-	if a.end != b.start {
+	if a.end != b.start || a.Adj != nil || b.Adj != nil {
 		return false
 	}
 	if a.si.video || b.si.video {

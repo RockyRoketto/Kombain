@@ -96,6 +96,8 @@ type Clip struct {
 	Seq    string  `json:"seq,omitempty"`
 	SeqN   int     `json:"seqN,omitempty"`
 	SeqFps float64 `json:"seqFps,omitempty"`
+	// Слой-корректировка (adjust.go): файла нет, эффекты клипа действуют на всё, что ниже
+	Adj *Adj `json:"adj,omitempty"`
 }
 
 // opacity: непрозрачность без ключей
@@ -210,6 +212,9 @@ func (p *Project) fit() {
 				}
 			}
 			c.TrIn, c.TrOut = c.TrIn.fit(), c.TrOut.fit()
+			if c.Adj != nil {
+				c.fitAdj()
+			}
 		}
 	}
 }
@@ -228,7 +233,7 @@ func (p Project) paths() []string {
 	var out []string
 	for _, t := range p.Tracks {
 		for _, c := range t.Clips {
-			if !slices.Contains(out, c.Path) {
+			if c.Adj == nil && !slices.Contains(out, c.Path) {
 				out = append(out, c.Path)
 			}
 		}
@@ -239,8 +244,9 @@ func (p Project) paths() []string {
 // lead: файл, по которому назван результат: самый ранний клип самой нижней непустой дорожки
 func (p Project) lead() string {
 	for _, t := range p.Tracks {
-		if len(t.Clips) > 0 {
-			return slices.MinFunc(t.Clips, func(a, b Clip) int { return cmp.Compare(a.At, b.At) }).Path
+		files := slices.DeleteFunc(slices.Clone(t.Clips), func(c Clip) bool { return c.Adj != nil })
+		if len(files) > 0 {
+			return slices.MinFunc(files, func(a, b Clip) int { return cmp.Compare(a.At, b.At) }).Path
 		}
 	}
 	return ""
@@ -259,6 +265,7 @@ type tlClip struct {
 	pad        int          // сколько кадров стоп-кадра в начале: на стык не хватило файла
 	noise      noiseProfile // шум файла, если у клипа включено «Убрать шум»
 	lut        string       // временный .cube для ffmpeg с учтённой силой (tlLuts)
+	cmdAt      float64      // у корректировки: секунда ролика, с которой она идёт; к ней прибавляются метки sendcmd
 }
 
 // deepColor: цвет клипа считается в 16 битах. Удаление фона считается в 8, больше тут не сохранить.
@@ -285,6 +292,10 @@ func tlRead(ctx context.Context, ffm string, p Project) ([][]tlClip, error) {
 	for _, t := range p.Tracks {
 		var list []tlClip
 		for _, c := range t.Clips {
+			if c.Adj != nil {
+				list = append(list, tlAdjClip(c))
+				continue
+			}
 			si, ok := known[c.Path]
 			if !ok {
 				si = probe(ctx, ffm, c.Path)
@@ -398,11 +409,14 @@ func tlPlace(tracks [][]tlClip, fps float64) ([][]tlClip, int) {
 			if c.end > c.start {
 				c.whole = c.end - c.start
 				kept = append(kept, c)
-				total = max(total, c.end)
+				if c.Adj == nil {
+					total = max(total, c.end)
+				}
 			}
 		}
 		out = append(out, kept)
 	}
+	tlAdjTrim(out, total)
 	return out, total
 }
 
@@ -510,7 +524,7 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 	var reversed []montClip
 	for _, list := range tracks {
 		for _, c := range list {
-			if first == "" {
+			if first == "" && c.Adj == nil {
 				first = c.path
 			}
 			anyAudio = anyAudio || c.si.audio
@@ -535,11 +549,21 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 		}
 	}
 
+	if wantV {
+		adj, err := tlAdjPrep(tracks, w, h, fps, deep)
+		if err != nil {
+			return srcInfo{}, err
+		}
+		if adj && !keep && f.Kind != "anim" { // прозрачности в файле не будет: корректировка видит то же, что зритель, слои на чёрном
+			alpha = false
+		}
+	}
+
 	si := srcInfo{w: w, h: h, fps: fps, video: wantV, audio: wantA, dur: float64(total) / fps, alpha: wantV && alpha}
 	inputs := 0
 	for t := range tracks {
 		for i := range tracks[t] { // только те клипы, что что-то дают результату
-			if c := &tracks[t][i]; (wantV && c.si.video) || (wantA && c.si.audio) {
+			if c := &tracks[t][i]; (wantV && (c.si.video || c.Adj != nil)) || (wantA && c.si.audio) {
 				c.input = inputs
 				inputs++
 				si.inputs = append(si.inputs, tlInput(*c, fps)...)
@@ -617,6 +641,9 @@ func rateStr(fps float64) string { return strconv.FormatFloat(fps, 'f', 3, 64) }
 
 func tlInput(c tlClip, fps float64) []string {
 	var a []string
+	if c.Adj != nil { // маска: один кадр, дальше его держит tpad
+		return append(a, "-framerate", rateStr(fps), "-i", c.path)
+	}
 	if c.si.decoder != "" {
 		a = append(a, "-c:v", c.si.decoder)
 	}
@@ -634,7 +661,11 @@ func tlInput(c tlClip, fps float64) []string {
 // Нижняя занимает всё время, пустоты в ней чёрные (прозрачные, если в монтаже есть слой с прозрачностью).
 // Верхняя начинается со своего первого клипа и заканчивается с последним: вне их overlay отдаёт то, что ниже.
 func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, deep, keep bool) []string {
-	layers := tlLayers(tracks)
+	layers := tlLayers(tracks, h, alpha)
+	// корректировка в формат без прозрачности: прозрачный нижний слой ложится на чёрное (tlPlan)
+	if !alpha && len(layers) > 0 && slices.ContainsFunc(layers[0].clips, func(c tlClip) bool { return c.si.alpha }) {
+		layers = slices.Insert(layers, 0, tlLayer{})
+	}
 	// одна непрозрачная дорожка формат не трогает: 10 бит исходника доходят до результата как в обычной склейке
 	mainFmt, upperFmt := "", "yuva420p"
 	if deep {
@@ -651,6 +682,15 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 	var graph []string
 	under := ""
 	for l, lay := range layers {
+		if lay.adj {
+			next := fmt.Sprintf("[o%d]", l)
+			if l == len(layers)-1 {
+				next = "[v]"
+			}
+			graph = append(graph, tlAdjGraph(lay.clips, under, next, l, w, h, fps, mainFmt, alpha, deep)...)
+			under = next
+			continue
+		}
 		layer, blend := lay.clips, tlBlends[lay.blend]
 		bottom := l == 0
 		bg, pix := "black@0", upperFmt
@@ -771,11 +811,12 @@ var tlBlends = map[string]string{
 type tlLayer struct {
 	clips []tlClip
 	blend string
+	adj   bool // корректировки одной дорожки, меняют всё, что ниже
 }
 
 // tlLayers: слои графа снизу вверх. Клипы одной дорожки во времени не пересекаются, поэтому клипы с разными режимами
 // можно разнести по отдельным слоям. Под самым нижним режимом лежит пустой слой: режим считается от чёрного кадра, как в просмотре.
-func tlLayers(tracks [][]tlClip) []tlLayer {
+func tlLayers(tracks [][]tlClip, h int, alpha bool) []tlLayer {
 	var layers []tlLayer
 	for _, list := range tracks {
 		var modes []string
@@ -792,10 +833,11 @@ func tlLayers(tracks [][]tlClip) []tlLayer {
 					clips = append(clips, c)
 				}
 			}
-			layers = append(layers, tlLayer{clips, m})
+			layers = append(layers, tlLayer{clips: clips, blend: m})
 		}
+		layers = append(layers, tlAdjLayers(list, h, alpha)...)
 	}
-	if len(layers) > 0 && layers[0].blend != "" {
+	if len(layers) > 0 && (layers[0].blend != "" || layers[0].adj) {
 		layers = slices.Insert(layers, 0, tlLayer{})
 	}
 	return layers
@@ -1038,7 +1080,7 @@ func tlFxChain(c tlClip, w, h int, fps float64, pix string, still bool) []string
 			a, s, a, w+2*m, h+2*m, m, m, lut, r, g, b, strconv.FormatFloat(fa(0), 'f', 4, 64), soft, w, h,
 			shift(k.shadowX(), c.ShadowX), shift(k.shadowY(), c.ShadowY), pix, o, o, s, pix))
 	}
-	if cmd := tlFxCmds(cmds, c.shown(), fps); cmd != "" {
+	if cmd := tlFxCmds(cmds, c.shown(), fps, 0); cmd != "" {
 		chain = append([]string{cmd}, chain...)
 	}
 	return chain
@@ -1053,7 +1095,8 @@ type fxCmd struct {
 
 // tlFxCmds: sendcmd для эффектов с ключами. Команды идут в тот кадр, где значение стало другим (первое задано в самом фильтре),
 // метка времени чуть раньше кадра, потому что команда действует на кадры с меткой не меньше своей.
-func tlFxCmds(cmds []fxCmd, frames int, fps float64) string {
+// from — секунда потока, с которой идёт клип: у обычных клипов ноль, у корректировки её место в ролике.
+func tlFxCmds(cmds []fxCmd, frames int, fps, from float64) string {
 	if len(cmds) == 0 {
 		return ""
 	}
@@ -1073,7 +1116,7 @@ func tlFxCmds(cmds []fxCmd, frames int, fps float64) string {
 			}
 		}
 		if len(now) > 0 {
-			fmt.Fprintf(&b, "%s %s;", kfNum((float64(n)-0.25)/fps), strings.Join(now, ","))
+			fmt.Fprintf(&b, "%s %s;", kfNum(from+(float64(n)-0.25)/fps), strings.Join(now, ","))
 		}
 	}
 	if b.Len() == 0 {
@@ -1182,7 +1225,7 @@ func tlGradeChain(c tlClip, fps float64, deep bool) []string {
 			}
 			lastC, lastM = cc, mm
 			if len(now) > 0 {
-				fmt.Fprintf(&b, "%s %s;", kfNum(max(t-step/2, 0.0001)), strings.Join(now, ","))
+				fmt.Fprintf(&b, "%s %s;", kfNum(c.cmdAt+max(t-step/2, 0.0001)), strings.Join(now, ","))
 			}
 		}
 		if b.Len() > 0 {
