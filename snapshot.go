@@ -103,7 +103,7 @@ func snapPublish(tmp, dst string) (string, error) {
 
 // saveMontFrame сохраняет кадр монтажа в момент at: все слои в полном разрешении, собранные тем же движком, что и результат.
 func saveMontFrame(ffm string, p Project, at float64, to ...string) (string, error) {
-	p.In, p.Out = max(at, 0), max(at, 0)+1e-6 // tlRange сам расширит до одного кадра
+	p.In, p.Out, p.still = max(at, 0), max(at, 0)+1e-6, true // tlPlan расширит до кадра или до перехода вокруг него
 	if p.Subs != nil && p.Subs.Mode == subsModeTrk {
 		p.Subs = nil // дорожка не часть кадра
 	} else if p.Subs != nil && p.Subs.Mode == subsModeBoth {
@@ -133,6 +133,9 @@ func saveMontFrame(ffm string, p Project, at float64, to ...string) (string, err
 	args = append(args, montGraphArgs(si, "")...)
 	if si.alpha {
 		args = append(args, "-pix_fmt", "rgba")
+	}
+	if si.still > 0 { // кадры перехода до нужного отбрасываются
+		args = append(args, "-ss", secs((float64(si.still)-0.5)/si.fps))
 	}
 	args, clean, err := spillGraph(append(args, "-frames:v", "1", "-update", "1", "-c:v", "png", "-f", "image2", tmp))
 	if err != nil {

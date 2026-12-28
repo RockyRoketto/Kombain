@@ -27,6 +27,7 @@ type Project struct {
 	Out    float64 `json:"out,omitempty"` // метка конца; 0 — до конца монтажа
 	Tracks []Track `json:"tracks"`
 	Subs   *Subs   `json:"subs,omitempty"` // субтитры из файла, см. subtitles.go
+	still  bool    // нужен один кадр в момент In (saveMontFrame)
 }
 
 type Track struct {
@@ -513,6 +514,12 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 	if total == 0 {
 		return srcInfo{}, errT("mont.noClips")
 	}
+	still := 0
+	if p.still { // один кадр: вместе с переходом, внутри которого он стоит
+		at := int(p.In*fps + 0.5)
+		lo, hi := tlStillRange(tracks, fps, at)
+		p.In, p.Out, still = float64(lo)/fps, float64(hi)/fps, at-lo
+	}
 	tracks, total, err := tlRange(tracks, p, fps, total)
 	if err != nil {
 		return srcInfo{}, err
@@ -559,7 +566,7 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 		}
 	}
 
-	si := srcInfo{w: w, h: h, fps: fps, video: wantV, audio: wantA, dur: float64(total) / fps, alpha: wantV && alpha}
+	si := srcInfo{w: w, h: h, fps: fps, still: still, video: wantV, audio: wantA, dur: float64(total) / fps, alpha: wantV && alpha}
 	inputs := 0
 	for t := range tracks {
 		for i := range tracks[t] { // только те клипы, что что-то дают результату
@@ -719,8 +726,14 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 			return label
 		}
 		xfade := func(a, b, kind string, d, off int) string {
-			label := name("x")
-			graph = append(graph, fmt.Sprintf("%s%sxfade=transition=%s:duration=%s:offset=%s%s", a, b, kind, secs(float64(d)/fps), secs(float64(off)/fps), label))
+			label, tail := name("x"), ""
+			if kind == "fadeblack" || kind == "fadewhite" {
+				before, after := tlFadeLevel(kind, off, d, fps)
+				from, to := name("y"), name("y")
+				graph = append(graph, a+before+from, b+tlFadeFirst(kind, d, fps)+to)
+				a, b, tail = from, to, ","+after
+			}
+			graph = append(graph, fmt.Sprintf("%s%sxfade=transition=%s:duration=%s:offset=%s%s%s", a, b, kind, secs(float64(d)/fps), secs(float64(off)/fps), tail, label))
 			return label
 		}
 		// run: длина последнего куска склейки в кадрах; клипы со стыком-переходом сливаются в один кусок
@@ -779,6 +792,11 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 			rgb := "format=gbrp"
 			if deep {
 				rgb = "format=gbrp10le"
+			}
+			if blend == "addition" && alpha {
+				graph = append(graph, tlLightGraph(under, out, next, l, upperFmt, rgb)...)
+				under = next
+				continue
 			}
 			base, top := fmt.Sprintf("[u%d]", l), fmt.Sprintf("[m%d]", l)
 			graph = append(graph, tlBlendGraph(under, out, base, top, l, upperFmt, rgb, blend)...)
@@ -849,15 +867,55 @@ func tlLayers(tracks [][]tlClip, h int, alpha bool) []tlLayer {
 // весь слой в gbrp ещё до split, а тогда alphaextract падает. Какой выход победит, зависит от остального графа (в PNG падало, в MP4 нет).
 func tlBlendGraph(under, top, base, out string, l int, pix, rgb, mode string) []string {
 	name := func(s string) string { return fmt.Sprintf("[%s%d]", s, l) }
-	return []string{
-		under + "split=2" + base + name("ub"),
-		top + "format=" + pix + ",split=2" + name("ta") + name("tb"),
-		name("ub") + "scale," + rgb + name("uc"),
-		name("ta") + "scale," + rgb + name("tc"),
-		name("tc") + name("uc") + "blend=all_mode=" + mode + name("bl"),
-		name("tb") + "alphaextract" + name("am"),
-		name("bl") + name("am") + "alphamerge" + out,
+	if mode != "addition" {
+		return []string{
+			under + "split=2" + base + name("ub"),
+			top + "format=" + pix + ",split=2" + name("ta") + name("tb"),
+			name("ub") + "scale," + rgb + name("uc"),
+			name("ta") + "scale," + rgb + name("tc"),
+			name("tc") + name("uc") + "blend=all_mode=" + mode + name("bl"),
+			name("tb") + "alphaextract" + name("am"),
+			name("bl") + name("am") + "alphamerge" + out,
+		}
 	}
+	// plus-lighter складывает слой, уже ослабленный прозрачностью, поэтому разбавлять сумму ещё раз нельзя
+	white := 255
+	if strings.Contains(rgb, "10") {
+		white = 1023
+	}
+	g := []string{under + "split=2" + base + name("ub"), name("ub") + "scale," + rgb + name("uc")}
+	g = append(g, tlWeakGraph(top, name("tc"), name("tb"), name("t"), pix, rgb)...)
+	return append(g,
+		name("tc")+name("uc")+"blend=all_mode=addition"+name("bl"),
+		name("tb")+fmt.Sprintf(`lut=c0=if(gt(val\,0)\,%d\,0)`, white)+name("am"),
+		name("bl")+name("am")+"alphamerge"+out)
+}
+
+// tlWeakGraph: слой in без прозрачности: color — цвет, умноженный на неё, mask — она сама. id отличает метки внутри.
+// Фильтр premultiply тут не годится: он помечает поток как «умноженный», и новый ffmpeg ниже по графу сам делит цвет обратно.
+func tlWeakGraph(in, color, mask, id, pix, rgb string) []string {
+	n := func(s string) string { return "[" + s + strings.Trim(id, "[]") + "]" }
+	return []string{
+		in + "format=" + pix + ",split=2" + n("wa") + n("wb"),
+		n("wa") + "scale," + rgb + n("wc"),
+		n("wb") + "alphaextract,split=2" + mask + n("wd"),
+		n("wd") + "scale," + rgb + n("we"),
+		n("wc") + n("we") + "blend=all_mode=multiply" + color,
+	}
+}
+
+// tlLightGraph: plus-lighter в монтаже с прозрачностью. Складываются цвет, умноженный на прозрачность, и сама прозрачность:
+// на прозрачном слой остаётся собой, на непрозрачном светит.
+func tlLightGraph(under, top, out string, l int, pix, rgb string) []string {
+	n := func(s string) string { return fmt.Sprintf("[%s%d]", s, l) }
+	g := tlWeakGraph(top, n("tc"), n("ta"), n("t"), pix, rgb)
+	g = append(g, tlWeakGraph(under, n("uc"), n("ua"), n("u"), pix, rgb)...)
+	return append(g,
+		n("tc")+n("uc")+"blend=all_mode=addition"+n("sc"),
+		n("ta")+n("ua")+"blend=all_mode=addition,split=2"+n("sa")+n("sb"),
+		n("sb")+"scale,"+rgb+n("sd"),
+		n("sc")+n("sd")+"blend=all_mode=divide"+n("sq"), // цвет обратно к обычному виду
+		n("sq")+n("sa")+"alphamerge,scale,format="+pix+out)
 }
 
 // tlClipChain: кадры одного клипа: нужный размер и частота, реверс, скорость и точная длина.
@@ -1271,6 +1329,10 @@ func tlFades(c tlClip, fps float64, fade, setpts string, alpha bool) []string {
 		out = 0
 	}
 	shift := float64(c.head-c.tin.ext()) / fps // у стыка клип начинается раньше своего места
+	outAt := whole - out
+	if shift < 0 { // метки меньше нуля fade и afade не понимают: уход начинался бы сразу. Появления тут нет, его заменил переход
+		outAt, shift = outAt-shift, 0
+	}
 	wantIn, wantOut := in > head, out > 0 && whole-out < shownTo
 	if !wantIn && !wantOut {
 		return nil
@@ -1287,7 +1349,7 @@ func tlFades(c tlClip, fps float64, fade, setpts string, alpha bool) []string {
 		chain = append(chain, fmt.Sprintf("%s=t=in:st=0:d=%s%s", fade, secs(in), tail))
 	}
 	if wantOut {
-		chain = append(chain, fmt.Sprintf("%s=t=out:st=%s:d=%s%s", fade, secs(whole-out), secs(out), tail))
+		chain = append(chain, fmt.Sprintf("%s=t=out:st=%s:d=%s%s", fade, secs(outAt), secs(out), tail))
 	}
 	if shift != 0 {
 		chain = append(chain, setpts+"=PTS-STARTPTS")

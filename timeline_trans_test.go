@@ -54,6 +54,26 @@ func TestTimelineTransEdge(t *testing.T) {
 	}
 }
 
+// Плавный уход клипа после стыка идёт в своём конце, а не с начала перехода: и картинка, и звук
+func TestTimelineTransFadeOut(t *testing.T) {
+	m := newMontFixture(t)
+	white := m.color("white.mp4", "white", 160, 120, 30, 4, 440)
+	out := m.render(tracks([]Clip{{Path: white, Len: 1}, {Path: white, From: 1, Len: 2, At: 1, FadeOut: 0.5, TrIn: &Trans{"fade", 1}}}), "mp4")
+	s := m.pcm(out)
+	steady := rms(s, 0.1, 0.4)
+	for _, at := range []float64{1.2, 1.7, 2.3} {
+		if got := m.lumaAt(out, at, 0.5, 0.5); got < 215 {
+			t.Errorf("в %.1f с яркость %d, уход ещё не начался", at, got)
+		}
+		if v := rms(s, at, at+0.1); v < steady*0.7 {
+			t.Errorf("звук в %.1f с: %.3f при обычном %.3f", at, v, steady)
+		}
+	}
+	if got := m.lumaAt(out, 2.95, 0.5, 0.5); got > 60 {
+		t.Errorf("в конце яркость %d, клип не погас", got)
+	}
+}
+
 // Звук на стыке плавно перетекает без провала, верхняя дорожка уходит в прозрачность, метка вывода внутри перехода не ломает сборку
 func TestTimelineTransSoundAndLayers(t *testing.T) {
 	m := newMontFixture(t)
@@ -102,6 +122,36 @@ func TestTransKindsJS(t *testing.T) {
 		for k := range tlTransKinds {
 			if dict["tr.k."+k] == "" {
 				t.Errorf("%s: нет названия вида tr.k.%s", lang, k)
+			}
+		}
+	}
+}
+
+// Переход через чёрный и белый: точки сходятся с формулой xfade для настоящих чёрного и белого, её же считает просмотр (mvTrLook)
+func TestTimelineTransLevels(t *testing.T) {
+	m := newMontFixture(t)
+	a, b := m.color("a.mp4", "0x806040", 160, 120, 10, 4, 0), m.color("b.mp4", "0x4070a0", 160, 120, 10, 4, 0)
+	deep := m.make("deep.mov", "-f", "lavfi", "-i", "color=c=0x806040:s=160x120:r=10:d=4", "-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le")
+	full := m.make("full.mp4", "-f", "lavfi", "-i", "color=c=0x806040:s=160x120:r=10:d=4", "-vf", "scale=out_range=pc,format=yuv420p", "-c:v", "libx264", "-color_range", "pc")
+	pic := m.png("pic.png", "color=0x806040:s=160x120")
+	smooth := func(lo, hi, x float64) float64 { return adjSmooth((x - lo) / (hi - lo)) }
+	for _, s := range []struct{ name, path, format string }{
+		{"8 бит", a, "mp4"}, {"прозрачность", a, "webm"}, {"10 бит", deep, "prores422"}, {"10 бит с прозрачностью", deep, "prores4444"}, {"полный диапазон", full, "mp4"}, {"фото", pic, "mp4"},
+	} {
+		for kind, level := range map[string]float64{"fadeblack": 0, "fadewhite": 255} {
+			p := tracks([]Clip{{Path: s.path, Len: 2, From: 0}, {Path: b, From: 1, Len: 2, At: 2, TrIn: &Trans{kind, 2}}})
+			p.FPS = 10
+			fr, w := m.adjFrames(p, formats[s.format])
+			ca, cb := rgb3(pxAt(fr[2], w, 80, 60)), rgb3(pxAt(fr[35], w, 80, 60))
+			m.near(s.name+": "+kind+", до перехода", pxAt(fr[2], w, 80, 60), [3]float64{128, 96, 64}, 4)
+			for n := 10; n < 30; n += 3 {
+				P := 1 - float64(n-10)/20
+				wa, wb := P*smooth(0.8, 1, P), (1-P)*(1-smooth(0.2, 1, P))
+				var want [3]float64
+				for i := range want {
+					want[i] = ca[i]*wa + cb[i]*wb + level*(1-wa-wb)
+				}
+				m.near(s.name+": "+kind, pxAt(fr[n], w, 80, 60), want, 5.5) // 8 бит: xfade отбрасывает дробную часть дважды
 			}
 		}
 	}

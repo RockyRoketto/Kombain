@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"os/exec"
 	"testing"
 )
 
@@ -132,4 +133,71 @@ func TestTimelineBlendPlace(t *testing.T) {
 			t.Fatalf("цвет съехал: %v и %v", plain, mixed)
 		}
 	}
+}
+
+// plus-lighter с полупрозрачным слоем: складывается ослабленный слой, как в браузере, а не разбавляется обрезанная по белому сумма
+func TestTimelineBlendLight(t *testing.T) {
+	m := newMontFixture(t)
+	under := m.color("under.mp4", "0x9080c0", 160, 120, 10, 1, 0)
+	top := m.color("top.mp4", "0xe04080", 160, 120, 10, 1, 0)
+	deep := m.make("deep.mov", "-f", "lavfi", "-i", "color=c=0x9080c0:s=160x120:r=10:d=1", "-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le")
+	layer := Clip{Path: top, Blend: "plus-lighter", Op: opv(0.6), W: 0.5, H: 1}
+	light := func(b [3]float64) (v [3]float64) {
+		for i, s := range [3]float64{224, 64, 128} {
+			v[i] = min(b[i]+0.6*s, 255)
+		}
+		return v
+	}
+	for _, s := range []struct{ name, path, format string }{{"8 бит", under, "mp4"}, {"8 бит, WebM", under, "webm"}, {"10 бит", deep, "prores422"}, {"10 бит, 4444", deep, "prores4444"}} {
+		fr, w := m.adjFrames(tracks([]Clip{{Path: s.path}}, []Clip{layer}), formats[s.format])
+		m.near(s.name+": слой", pxAt(fr[5], w, 40, 60), light([3]float64{144, 128, 192}), 5)
+		m.near(s.name+": рядом", pxAt(fr[5], w, 120, 60), [3]float64{144, 128, 192}, 4)
+		if a := pxAt(fr[5], w, 40, 60)[3]; a < 254 {
+			t.Errorf("%s: прозрачность %v", s.name, a)
+		}
+	}
+	// на прозрачном слой остаётся собой, вне его пусто; на полупрозрачном прозрачности складываются
+	fr, w := m.adjFrames(tracks([]Clip{layer}), formats["webm"])
+	p := pxAt(fr[5], w, 40, 60)
+	m.near("на прозрачном", p, [3]float64{224, 64, 128}, 6)
+	if math.Abs(p[3]-153) > 2 || pxAt(fr[5], w, 120, 60)[3] > 1 {
+		t.Errorf("прозрачность %v и %v", p[3], pxAt(fr[5], w, 120, 60)[3])
+	}
+}
+
+// Тот же расчёт на HD с меткой BT.709 и рамкой внутри кадра: тут ffmpeg сам отменял умножение на прозрачность
+func TestTimelineBlendLightHD(t *testing.T) {
+	m := newMontFixture(t)
+	hd := func(name, color, size string) string {
+		return m.make(name, "-f", "lavfi", "-i", "color=c="+color+":s="+size+":r=10:d=1", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+			"-c:v", "libx264", "-preset", "ultrafast", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv")
+	}
+	under, top := hd("under.mp4", "0x406080", "1920x1080"), hd("top.mp4", "0xe04080", "1920x1080")
+	p := tracks([]Clip{{Path: under}}, []Clip{{Path: top, Blend: "plus-lighter", Op: opv(0.3), X: 0.2, Y: 0.2, W: 0.5, H: 0.5}})
+	p.W, p.H = 1280, 720
+	plain := func(path string) [3]float64 { // цвет ролика, каким он выходит без наложения
+		one := tracks([]Clip{{Path: path}})
+		one.W, one.H = 1280, 720
+		fr, w := m.adjFrames(one, formats["mp4"])
+		return rgb3(pxAt(fr[5], w, 400, 200))
+	}
+	below, light := plain(under), plain(top)
+	var want [3]float64
+	for i := range want {
+		want[i] = below[i] + 0.3*light[i]
+	}
+	for _, f := range []string{"mp4", "webm"} {
+		fr, w := m.adjFrames(p, formats[f])
+		m.near(f+": слой", pxAt(fr[5], w, 400, 200), want, 5)
+		m.near(f+": рядом", pxAt(fr[5], w, 1200, 200), below, 4)
+	}
+	shot, err := saveMontFrame(m.ffm, p, 0.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := exec.Command(m.ffm, "-v", "error", "-i", shot, "-f", "rawvideo", "-pix_fmt", "rgba", "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.near("снимок", pxAt(got, 1280, 400, 200), want, 5)
 }

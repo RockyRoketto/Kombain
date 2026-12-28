@@ -28,6 +28,7 @@ type srcInfo struct {
 	w, h  int
 	fps   float64
 	audio bool
+	still int // снимок кадра монтажа: сколько кадров графа стоит до нужного
 
 	decoder string // чем открыть файл, чтобы не потерять прозрачность (VP8, VP9)
 	pngFmt  string // в каком формате писать кадры PNG; пусто — ffmpeg подберёт сам

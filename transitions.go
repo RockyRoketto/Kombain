@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Переходы на краю клипа. Переход лежит в поле TrIn клипа (из соседа слева) и TrOut (в пустоту справа).
 // Если слева вплотную стоит клип той же дорожки, TrIn — переход между ними: он стоит по центру стыка и берёт
@@ -116,6 +119,46 @@ func tlTransitions(tracks [][]tlClip, fps float64) {
 			c.extend(fps)
 		}
 	}
+}
+
+// tlStillRange: кусок монтажа в кадрах, который нужен для одного кадра at. Обычно это сам кадр. Если он внутри перехода, то весь
+// переход: срезанный до одного кадра стык потерял бы соседа, а свободный край — свою длину. Клипы уже на сетке (tlPlace).
+func tlStillRange(tracks [][]tlClip, fps float64, at int) (lo, hi int) {
+	lo, hi = at, at+1
+	full := make([][]tlClip, len(tracks))
+	for t := range tracks {
+		full[t] = slices.Clone(tracks[t])
+	}
+	tlTransitions(full, fps)
+	take := func(a, b int) {
+		if at >= a && at < b {
+			lo, hi = min(lo, max(a, 0)), max(hi, b)
+		}
+	}
+	for _, list := range full {
+		for _, c := range list {
+			take(c.start-c.tin.ext(), c.start+c.tin.n)
+			take(c.end-c.tout.n, c.end+c.tout.ext())
+		}
+	}
+	return lo, hi
+}
+
+// tlFadeLevel: xfade в YUV берёт за чёрный 0, а за белый 255, хотя у видео это 16 и 235: ролик выходил темнее (светлее) просмотра.
+// Поэтому на время перехода яркость сдвигается так, чтобы нужный уровень встал на край, а после xfade возвращается.
+// off и d — начало и длина перехода в кадрах первого входа, у второго он идёт с нуля (tlFadeFirst).
+func tlFadeLevel(kind string, off, d int, fps float64) (before, after string) {
+	on := fmt.Sprintf(":enable='between(t,%s,%s)'", secs((float64(off)-0.5)/fps), secs((float64(off+d)+0.5)/fps))
+	down, up := "val-minval", "val+minval"
+	if kind == "fadewhite" {
+		down, up = "val+floor(minval*1.28)", "val-floor(minval*1.28)"
+	}
+	return "scale=out_range=tv,lutyuv=y=" + down + on, "lutyuv=y=" + up + on
+}
+
+func tlFadeFirst(kind string, d int, fps float64) string {
+	before, _ := tlFadeLevel(kind, 0, d, fps)
+	return before
 }
 
 // extend: клип читает файл дальше своих краёв на длину стыков. Сколько в файле нет, добирает стоп-кадр:
