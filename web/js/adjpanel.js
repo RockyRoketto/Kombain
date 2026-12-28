@@ -40,7 +40,7 @@ $('mtAdjBox').querySelector('.mt-adj-go').onclick = e => {
   d.classList.remove('mt-flash'); d.offsetWidth; d.classList.add('mt-flash');
 };
 
-// «+ Корректировка»: 5 секунд от линии кадра на верхней видеодорожке, а занято — на новой над ней
+// Значок корректировки (#tkAddAdj): 5 секунд от линии кадра на верхней видеодорожке, а занято — на новой над ней
 function mtAdjAdd() {
   mvFileOff();
   const at = tkAt, v = tkTracks.filter(tr => tr.kind === 'v'), top = v[v.length - 1];

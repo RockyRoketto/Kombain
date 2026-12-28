@@ -157,9 +157,8 @@ function tkTabClose(id) {
 }
 let tkTabsLast = '';
 function tkTabsDraw() {
-  const row = $('tkTabsRow'), on = tkTabs.length > 0, adj = $('tkAddAdj'), home = on ? row : document.querySelector('.tk-bar');
+  const row = $('tkTabsRow'), on = tkTabs.length > 0;
   row.classList.toggle('hide', !on);
-  if (adj.parentNode !== home) { if (on) home.append(adj); else $('mtOpenProject').before(adj); }   // «+ Корректировка» справа в ряду вкладок
   $('mtCompNote').classList.toggle('hide', !tkTab);
   $('mtStage').classList.toggle('incomp', !!tkTab);
   const one = (id, name) => `<div class="tk-tab${id === tkTab ? ' on' : ''}"><button type="button" role="tab" aria-selected="${id === tkTab}" data-tab="${id}" title="${esc(name)}">${esc(name)}</button>` +
