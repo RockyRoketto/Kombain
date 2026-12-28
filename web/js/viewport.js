@@ -200,7 +200,8 @@ function mvGuidesSet(id, btn, key, on) {
   $(btn).onclick = () => { mvGuidesSet(id, btn, key, $(id).classList.contains('hide')); $(btn).blur(); };
 });
 // Безопасные зоны площадок: поля в процентах кадра 9:16 (значения для рекламы, у обычных роликов интерфейс похож, но точных цифр площадки не дают).
-// meta: Meta Ads Guide, https://www.facebook.com/business/ads-guide/update/video/instagram-reels (там же указаны 14, 35, 6).
+// meta: Meta Ads Guide, одни и те же 14, 35, 6 для Instagram Reels и Facebook Reels и Stories: https://www.facebook.com/business/ads-guide/update/video/instagram-reels,
+//   .../update/video/facebook-facebook-reels, .../update/video/facebook-story (сверено 2026-12-28).
 // shorts: измерено по оверлею Google 1080×1920 (288, 672, 48, 192 px), https://services.google.com/fh/files/misc/youtubesafezoneoverlay_vertical_final.png
 // tiktok: измерено по Feed.png из «In-Feed-Standard Version LTR.zip», https://ads.tiktok.com/help/article/tiktok-auction-in-feed-ads
 //   кадр 720×1280: поля 160, 440, 80, 80; справа внизу под кнопки вырез 120×280 px (cut: его доля от ширины и высоты зоны).
@@ -211,6 +212,13 @@ const MV_ZONES = {
 };
 let mvSafeNow = '';
 const mvSafeKey = v => 'mv.safe.' + v;
+// Зона всегда в кадре 9:16: на другом формате берётся такой кадр по центру, чтобы поля не растягивались.
+function mvSafeFit(d = mvCanvasDims()) {
+  const z = MV_ZONES[mvSafeNow];
+  if (!z) return;
+  const k = d.w / d.h * 16 / 9, w = Math.min(1, 1 / k), h = Math.min(1, k), x = (1 - w) / 2, y = (1 - h) / 2;
+  $('mvSafeZone').style.inset = [y + h * z.t / 100, x + w * z.r / 100, y + h * z.b / 100, x + w * z.l / 100].map(v => v * 100 + '%').join(' ');
+}
 function mvSafeSet(v) {
   const z = MV_ZONES[v], el = $('mvSafeZone');
   mvSafeNow = v;
@@ -218,17 +226,22 @@ function mvSafeSet(v) {
   $('mvSafe').classList.toggle('zone', !!z);
   $('mvSafeBtn').classList.toggle('on', !!v);
   if (z) {
-    el.style.inset = `${z.t}% ${z.r}% ${z.b}% ${z.l}%`;
+    mvSafeFit();
     $('mvSafeName').dataset.i18n = mvSafeKey(v);
     $('mvSafeName').textContent = t(mvSafeKey(v));
     $('mvSafeCut').classList.toggle('hide', !z.cut);
-    if (z.cut) { $('mvSafeCut').style.width = z.cut[0] + '%'; $('mvSafeCut').style.height = z.cut[1] + '%'; }
+    const [cw, ch] = z.cut || [0, 0];
+    el.style.setProperty('--cw', cw + '%');
+    el.style.setProperty('--ch', ch + '%');
+    $('mvSafeCut').style.width = cw + '%';
+    $('mvSafeCut').style.height = ch + '%';
   }
   storeSet('konv9000.mvSafe', v);
 }
 {
   const saved = storeGet('konv9000.mvSafe');   // '1' писали прежние версии: телезоны
-  mvSafeSet(saved === '1' ? 'tv' : saved === 'tv' || MV_ZONES[saved] ? saved : '');
+  // после загрузки всех скриптов: размер холста (mvCanvasDims) объявлен ниже
+  setTimeout(() => mvSafeSet(saved === '1' ? 'tv' : saved === 'tv' || MV_ZONES[saved] ? saved : ''));
 }
 $('mvSafeBtn').onclick = () => {
   const r = $('mvSafeBtn').getBoundingClientRect();
@@ -1182,6 +1195,7 @@ function mvCanvasBtn() {
   $('mvCanvasRatio').classList.toggle('hide', !ratio);
   $('mvCanvasSize').textContent = d.w + '×' + d.h;
   $('mvCanvasBtn').classList.toggle('on', !!tkCanvas);
+  mvSafeFit(d);
 }
 function mvCanvasMenu() {
   const cur = tkCanvas;
