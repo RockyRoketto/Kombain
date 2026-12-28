@@ -373,7 +373,9 @@ func (s *Server) mediaHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := q.Get("p")
-	if !mediaExt[strings.ToLower(filepath.Ext(p))] {
+	if key := q.Get("copy"); compCopyKey(key) { // копия композиции (compcopy.go)
+		p, _ = proxyReady(filepath.Join(proxyDir(), key))
+	} else if !mediaExt[strings.ToLower(filepath.Ext(p))] {
 		http.NotFound(w, r)
 		return
 	}

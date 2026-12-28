@@ -124,6 +124,16 @@ func (s *Server) routes() *http.ServeMux {
 		writeJSON(w, map[string]any{"ok": true})
 	}))
 
+	// «Подготовить для просмотра»: копия композиции (compcopy.go)
+	mux.HandleFunc("/api/comp-copy", s.api(func(w http.ResponseWriter, r *http.Request) {
+		var req compCopyReq
+		json.NewDecoder(r.Body).Decode(&req)
+		s.mu.Lock()
+		ffm := s.ffmpeg
+		s.mu.Unlock()
+		writeJSON(w, compCopy(ffm, req))
+	}))
+
 	// «Выровнять громкость»: замер куска, в ответ прибавка в децибелах (soundfix.go)
 	mux.HandleFunc("/api/sound-level", s.api(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -248,6 +258,7 @@ func (s *Server) routes() *http.ServeMux {
 			Project Project `json:"project"`
 			At      float64 `json:"at"`
 			Board   bool    `json:"board"` // кадр сразу на доску: в её папку
+			Still   bool    `json:"still"` // стоп-кадр композиции: пустота в ней остаётся прозрачной
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		s.mu.Lock()
@@ -257,6 +268,7 @@ func (s *Server) routes() *http.ServeMux {
 			writeJSON(w, map[string]any{"error": tr("snap.noFrame")})
 			return
 		}
+		body.Project.glass = body.Still
 		p, err := saveMontFrame(ffm, body.Project, body.At, boardOutIf(body.Board))
 		if err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})

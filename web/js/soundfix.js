@@ -1,7 +1,7 @@
 // ---------- «Убрать шум» (c.dn: ступень 1…3) и «Выровнять громкость» (c.lvl: прибавка в дБ) у звукового клипа ----------
 // Считает soundfix.go. Для шума программа готовит копию звука тем же фильтром, что и в результате; пока её нет, играет исходный звук.
 // Прибавка громкости слышна сразу: это усилитель и лимитер на пути клипа (sfNodes).
-const sfHeard = c => !tkPhoto(c) && c.part !== 'v' && (c.part === 'a' || !!(mtFile(c.path) || {}).audio || (mtFile(c.path) || {}).kind === 'a');
+const sfHeard = c => c.comp ? c.part === 'a' || cmLoud(c) : !tkPhoto(c) && c.part !== 'v' && (c.part === 'a' || !!(mtFile(c.path) || {}).audio || (mtFile(c.path) || {}).kind === 'a');
 const sfOn = c => c.dn > 0 && !c.comp && sfHeard(c);
 const sfGain = c => c && c.lvl ? Math.pow(10, c.lvl / 20) : 1;
 const sfDb = v => t('sf.db', {v: (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(mtRnd(v, 1))).replace('.', lang === 'ru' ? ',' : '.')});
@@ -93,6 +93,7 @@ function sfNodes(e, c) {
 const sfMeasuring = new Set();   // id клипов, громкость которых сейчас измеряется
 // Замер идёт в фоне. fresh: включили сейчас, это один шаг отмены; иначе прибавка уточняется молча (сменили «Убрать шум»)
 async function sfMeasure(clips, fresh) {
+  sfNoComp(clips, 'sf.level');
   const jobs = clips.filter(c => !c.comp).map(c => ({id: c.id, path: c.path, from: c.from, len: c.len, dn: c.dn || 0}));   // у композиции файла нет
   jobs.forEach(j => sfMeasuring.add(j.id));
   sfFill();
@@ -111,9 +112,12 @@ async function sfMeasure(clips, fresh) {
   if (fresh) tkDo(put); else { put(); tkChanged(); }
   if (bad) say('warn', t('sf.level'), bad);
 }
+// «Убрать шум» и «Выровнять громкость» считаются по файлу: у композиции их ставят клипам внутри
+function sfNoComp(clips, title) { if (clips.some(c => c.comp)) say('info', t(title), t('sf.comp')); }
 function sfDenoise(n) {
-  const clips = mtSoundClips().filter(c => (c.dn || 0) !== n);
-  if (!clips.length) return;
+  if (n) sfNoComp(mtSoundClips(), 'mt.secNoise');
+  const clips = mtSoundClips().filter(c => !c.comp && (c.dn || 0) !== n);
+  if (!clips.length) { sfFill(); return; }
   tkDo(() => clips.forEach(c => mtPut(c, 'dn', n, 0)));
   const again = clips.filter(c => c.lvl !== undefined);   // без шума клип звучит тише: прибавку надо уточнить
   if (again.length) sfMeasure(again, false);

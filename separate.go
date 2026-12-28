@@ -283,7 +283,7 @@ func sepCopy(src, dst string) error {
 	return err
 }
 
-func sepRun(ctx context.Context, ffm, src, model string, from, to float64) (sepResult, error) {
+func sepRun(ctx context.Context, ffm, src, home, model string, from, to float64) (sepResult, error) {
 	var res sepResult
 	_, probe := runQuiet(ffm, 20*time.Second, "-hide_banner", "-i", src)
 	dur := parseMediaInfo(string(probe)).Dur
@@ -348,7 +348,7 @@ func sepRun(ctx context.Context, ffm, src, model string, from, to float64) (sepR
 		return res, err
 	}
 	res.start = start
-	if res.voice, res.music, err = sepPlace(src, in("voice.flac"), in("music.flac")); err != nil {
+	if res.voice, res.music, err = sepPlace(home, in("voice.flac"), in("music.flac")); err != nil {
 		return res, err
 	}
 	sepMu.Lock()
@@ -357,8 +357,8 @@ func sepRun(ctx context.Context, ffm, src, model string, from, to float64) (sepR
 	return res, nil
 }
 
-// sepStart запускает разделение в фоне
-func sepStart(ffm, src, model string, from, to float64) error {
+// sepStart запускает разделение в фоне. home: рядом с каким файлом и под каким именем класть результат; у звука композиции это не src
+func sepStart(ffm, src, home, model string, from, to float64) error {
 	sepMu.Lock()
 	defer sepMu.Unlock()
 	if sepSt.Active {
@@ -369,7 +369,7 @@ func sepStart(ffm, src, model string, from, to float64) error {
 	sepSt = sepStatus{Active: true, Stage: "prep", Pct: -1, id: sepSt.id + 1, t0: time.Now()}
 	go func() {
 		defer cancel()
-		res, err := sepRun(ctx, ffm, src, model, from, to)
+		res, err := sepRun(ctx, ffm, src, home, model, from, to)
 		sepSet(func(st *sepStatus) {
 			sepCancel = nil
 			*st = sepStatus{id: st.id, Voice: res.voice, Music: res.music, Start: res.start}
@@ -412,6 +412,9 @@ func (s *Server) sepRoutes(mux *http.ServeMux) {
 			Model string  `json:"model"`
 			From  float64 `json:"from"`
 			To    float64 `json:"to"`
+			// у композиции: файл, рядом с которым класть голос и музыку, и её имя
+			Near string `json:"near"`
+			Name string `json:"name"`
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		s.mu.Lock()
@@ -425,7 +428,11 @@ func (s *Server) sepRoutes(mux *http.ServeMux) {
 			writeJSON(w, map[string]any{"error": tr("sep.notInstalled")})
 			return
 		}
-		if err := sepStart(ffm, body.Path, body.Model, max(body.From, 0), max(body.To, 0)); err != nil {
+		home := body.Path
+		if body.Near != "" {
+			home = filepath.Join(filepath.Dir(body.Near), safeName(body.Name)+".flac")
+		}
+		if err := sepStart(ffm, body.Path, home, body.Model, max(body.From, 0), max(body.To, 0)); err != nil {
 			writeJSON(w, map[string]any{"error": err.Error()})
 			return
 		}

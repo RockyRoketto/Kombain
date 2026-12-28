@@ -35,6 +35,7 @@ const TOURS = {
     {id: 'mt.subemo', sel: '#mtTabs [data-tab="subs"]', kind: 'new'},
     {id: 'mt.adj', sel: '#tkAddAdj', kind: 'new'},
     {id: 'mt.comp', sel: '#mtTabs [data-tab="clip"]', kind: 'new'},
+    {id: 'mt.compcopy', sel: '#mtCompCopy', kind: 'new'},
     {id: 'mt.files', sel: '#mtDrop', kind: 'base'},
     {id: 'mt.tracks', sel: '#tkScroll', kind: 'base'},
     {id: 'mt.tools', sel: ['#tkToolV', '#tkToolC'], kind: 'base'},

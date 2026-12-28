@@ -42,8 +42,8 @@ async function spOpen() {
   const list = spClips();
   if (!list.length) return;
   mvPause();
-  sp.clips = list.map(c => ({id: c.id, path: c.path}));
-  const names = [...new Set(list.map(c => base(c.path)))];
+  sp.clips = list.map(c => ({id: c.id, path: c.path, comp: c.comp}));
+  const names = [...new Set(list.map(cmSndName))];
   $('spName').textContent = names.length === 1 ? names[0] : tn(list.length, 'dk.clips');
   $('spName').title = names.slice(0, 12).join('\n');
   sp.err = '';
@@ -78,7 +78,7 @@ async function spGet(run) {
 }
 // Разделить один файл. null — отменили
 async function spFile(run, f, note) {
-  const r = await api('sep-start', {path: f.path, from: f.from, to: f.to, model: sp.model});
+  const r = await api('sep-start', {path: f.path, from: f.from, to: f.to, model: sp.model, ...(f.near ? {near: f.near, name: f.name} : {})});
   if (r.error) throw new Error(r.error);
   for (;;) {
     const s = await api('sep-state'), j = s.job;
@@ -105,13 +105,15 @@ async function spGo() {
     if (run !== sp.run) return;
     sp.step = 'work';
     // один файл делится один раз, даже если выбрано несколько его кусков
-    const files = new Map();
-    for (const x of sp.clips) {
-      const c = tkAnyClip(x.id);
-      if (!c || c.path !== x.path) continue;
-      const f = files.get(c.path) || {path: c.path, from: Infinity, to: 0};
+    const files = new Map(), mine = sp.clips.map(x => [x, tkAnyClip(x.id)]).filter(([x, c]) => c && spSame(c, x));
+    if (mine.some(([, c]) => c.comp)) spSay(t('cm.snd'));
+    if (!await cmSndReady(mine.map(([, c]) => c), pct => spSay(t('cm.snd'), pct), () => run === sp.run)) return;
+    for (const [x, c] of mine) {
+      const path = x.snd = cmSndOf(c), d = c.comp && tkCompOf(c.comp);
+      // голос и музыку композиции кладём рядом с первым файлом внутри неё: её собственный звук лежит в кэше
+      const f = files.get(path) || {path, from: Infinity, to: 0, ...(d ? {near: mtPathsOf(c)[0], name: d.name} : {})};
       f.from = Math.min(f.from, c.from); f.to = Math.max(f.to, c.from + c.len);
-      files.set(c.path, f);
+      files.set(path, f);
     }
     const done = new Map();
     for (const f of files.values()) {
@@ -126,9 +128,9 @@ async function spGo() {
     if (run !== sp.run) return;
     end();
     tkTabGo(home);   // вкладку могли сменить, пока файл делился
-    const got = spPut(sp.clips, done);
+    const inside = sp.clips.some(x => x.comp), got = spPut(sp.clips, done);
     spClose();
-    if (got) say('ok', t('sp.title'), t('sp.done')); else say('warn', t('sp.title'), t('sp.gone'));
+    if (got) say('ok', t('sp.title'), t('sp.done') + (inside ? ' ' + t('sp.comp') : '')); else say('warn', t('sp.title'), t('sp.gone'));
   } catch (e) {
     end(e.message);
     if (run === sp.run && !spOpened()) say('warn', t('sp.title'), e.message);
@@ -145,7 +147,7 @@ async function spStop() {
 // ---------- дорожки ----------
 // тот же клип, но из нового файла. start: с какой секунды исходного файла он начинается
 function spMove(c, it, start) {
-  c.path = it.path; c.src = it.dur; delete c.part;
+  c.path = it.path; c.src = it.dur; delete c.part; delete c.comp;
   if (!start) return;
   c.from = Math.max(c.from - start, 0);
   if (c.marks) c.marks = c.marks.map(s => s - start).filter(s => s >= 0);
@@ -162,8 +164,11 @@ function spRow(tr, c) {
   tkTracks.splice(i, 0, row);
   return row;
 }
+// тот ли это клип, с которым начинали
+const spSame = (c, x) => c.path === x.path && c.comp === x.comp;
 function spPut(list, done) {
-  const live = list.map(x => tkById(x.id)).filter((c, i) => c && c.path === list[i].path && done.has(c.path) && !tkLocked(c));
+  const from = new Map(list.map(x => [x.id, x.snd]));
+  const live = list.map(x => tkById(x.id)).filter((c, i) => c && spSame(c, list[i]) && done.has(list[i].snd) && !tkLocked(c));
   if (!live.length) return 0;
   tkDo(() => {
     const picked = [];
@@ -173,7 +178,7 @@ function spPut(list, done) {
         tkAddSound(c, tkNext++);
         a = tkGroup(c).find(o => o !== c);
       }
-      const d = done.get(c.path), tr = tkTrackOf(a), m = Object.assign({}, a, {id: tkNext++});
+      const d = done.get(from.get(c.id)), tr = tkTrackOf(a), m = Object.assign({}, a, {id: tkNext++});
       // музыка без связи с видео: иначе вместе с ней выделялся бы и голос, и «Тише под голос» нечего было бы приглушать
       for (const k of ['link', 'marks', 'dn']) delete m[k];
       spMove(a, d.voice, d.start);

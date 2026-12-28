@@ -16,9 +16,11 @@ function mtCompFill() {
   if (!c) return;
   const d = tkCompOf(c.comp), q = mvDocDims(d), n = cmUses(d.id);
   if (document.activeElement !== $('mtCompName')) $('mtCompName').value = d.name;
-  $('mtCompInfo').innerHTML = [[t('cm.frame'), `${q.w}×${q.h}`], [t('mt.clipLen'), fmtTc(cmDur(d))], [t('cm.inside'), cmInside(d)], [t('cm.used'), tn(n, 'cm.n.times')], [t('cm.view'), t('cm.viewLive')]]
+  $('mtCompInfo').innerHTML = [[t('cm.frame'), `${q.w}×${q.h}`], [t('mt.clipLen'), fmtTc(cmDur(d))], [t('cm.inside'), cmInside(d)], [t('cm.used'), tn(n, 'cm.n.times')], [t('cm.view'), cpText(d.id)]]
     .map(([k, x]) => `<div>${esc(k)}<b>${esc(x)}</b></div>`).join('');
   $('mtCompDetach').disabled = n < 2;
+  $('mtCompCopy').textContent = cpLabel(d.id);
+  $('mtCompCopy').classList.toggle('hide', cpState(d.id) === 'ready' || !cpCan(d.id));
 }
 function cmRenameTo(id, name) {
   name = name.trim().slice(0, 60);
@@ -127,6 +129,7 @@ function cmRowMenu(row) {
   return [
     {label: t('cm.open'), off: id === tkTab, run: () => tkTabGo(id)},
     {label: t('cm.put'), run: () => cmPutAt(id, tkAt)},
+    cpItem(id),
     {label: t('cm.rename'), run: () => cmRenameIn($('mtList').querySelector(`[data-comp="${id}"] .meta`), id)},
     '-',
     {label: t('cm.delete'), run: () => cmDelete(id)},
@@ -140,6 +143,7 @@ function cmClipMenu() {
     {label: t('cm.make'), key: 'Ctrl+G', run: () => cmMake()},
     ...(c ? [
       {label: t('cm.detach'), off: cmUses(c.comp) < 2, title: t('cm.detachTip'), run: cmDetach},
+      cpItem(c.comp),
       {label: t('cm.unmake'), key: 'Ctrl+Shift+G', run: cmUnmake},
       {label: t('cm.renameMenu'), run: cmRenameClip}] : []),
     '-',

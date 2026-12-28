@@ -57,6 +57,8 @@ func (p proxyPiece) size() int {
 type proxyJob struct {
 	src, stem string
 	piece     proxyPiece
+	render    func(ctx context.Context, j *proxyJob, ffm string) error // своя копия вместо обычной (compcopy.go)
+	why       string                                                   // чем кончилась неудача
 	pct       float64
 	failed    bool
 	done      bool
@@ -97,7 +99,7 @@ func proxyStem(p string, piece proxyPiece) (string, bool) {
 }
 
 func proxyReady(stem string) (string, bool) {
-	for _, ext := range []string{".mp4", ".webm"} {
+	for _, ext := range []string{".mp4", ".webm", ".flac"} {
 		if fileExists(stem + ext) {
 			return stem + ext, true
 		}
@@ -208,12 +210,17 @@ func (j *proxyJob) run(ctx context.Context, ffm string) {
 	case <-ctx.Done():
 		err = ctx.Err()
 	}
-	if err == nil {
+	if err == nil && j.render != nil {
+		err = j.render(ctx, j, ffm)
+	} else if err == nil {
 		err = j.make(ctx, ffm)
 	}
 	proxyMu.Lock()
 	j.done = true
 	j.failed = err != nil && ctx.Err() == nil
+	if j.failed {
+		j.why = err.Error()
+	}
 	if !j.failed && proxyJobs[j.stem] == j {
 		delete(proxyJobs, j.stem) // готовую копию дальше находит proxyReady; ошибка остаётся, чтобы не повторять её по кругу
 	}
@@ -368,7 +375,7 @@ func proxyPrune() {
 }
 
 func isProxyFile(name string) bool {
-	return strings.HasSuffix(name, ".mp4") || strings.HasSuffix(name, ".webm")
+	return strings.HasSuffix(name, ".mp4") || strings.HasSuffix(name, ".webm") || strings.HasSuffix(name, ".flac")
 }
 
 // proxyUsage: сколько байт занимают готовые копии

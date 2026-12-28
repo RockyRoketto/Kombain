@@ -918,6 +918,7 @@ async function mtFreeCache(call) {
   mvPause(); mvUnload();
   mv.state.clear();
   mvLowReset();
+  cpReset();
   const r = await api(call);
   await mtCopies();
   mvShow();

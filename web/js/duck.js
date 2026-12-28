@@ -80,7 +80,7 @@ function dkTrackName(tr) {
   return (tr.kind === 'v' ? 'V' : 'A') + (same.indexOf(tr) + 1);
 }
 function dkList() {
-  const names = tr => [...new Set(dkVoiceClips(tr).map(c => base(c.path)))];
+  const names = tr => [...new Set(dkVoiceClips(tr).map(cmSndName))];
   $('dkList').innerHTML = dkTracks().map(tr => {
     const n = names(tr), more = n.length > 1 ? ' ' + t('dk.more', {n: n.length - 1}) : '';
     return `<label><input type="checkbox" data-i="${tkTracks.indexOf(tr)}"${dk.off.has(tr) ? '' : ' checked'}><b>${dkTrackName(tr)}</b>` +
@@ -114,15 +114,18 @@ async function dkFind() {
   const tracks = dkTracks(), clips = tracks.filter(tr => !dk.off.has(tr)).flatMap(dkVoiceClips).filter(near);
   if (!tracks.length) return dkTotal(t('dk.noTracks'), true);
   if (!clips.length) return dkTotal(t(tracks.every(tr => dk.off.has(tr)) ? 'dk.pick' : 'dk.none'), true);
-  const byFile = new Map(), spans = [], paths = [...new Set(clips.map(c => c.path))];
-  for (const [i, path] of paths.entries()) {
+  const byFile = new Map(), spans = [];
+  if (clips.some(c => c.comp)) dkTotal(t('cm.snd'));
+  try { if (!await cmSndReady(clips, undefined, () => run === dk.run)) return; } catch (e) { return dkTotal(e.message, true); }
+  const paths = [...new Map(clips.map(c => [cmSndOf(c), cmSndName(c)]))];
+  for (const [i, [path, name]] of paths.entries()) {
     dkTotal(t('dk.search') + (paths.length > 1 ? ` ${i + 1}/${paths.length}` : ''));
     const r = await api('voice-spans', {path, sens});
     if (run !== dk.run) return;   // настройку уже сменили или окно закрыли
-    if (!r || !r.spans) return dkTotal(base(path) + ': ' + ((r && r.error) || t('sf.fail')), true);
+    if (!r || !r.spans) return dkTotal(name + ': ' + ((r && r.error) || t('sf.fail')), true);
     byFile.set(path, r.spans);
   }
-  for (const c of clips) for (const x of byFile.get(c.path)) { const y = dkOnTrack(c, x); if (y) spans.push(y); }
+  for (const c of clips) for (const x of byFile.get(cmSndOf(c))) { const y = dkOnTrack(c, x); if (y) spans.push(y); }
   dk.spans = dkMerge(spans, 0);
   dkTotal();
 }
@@ -141,7 +144,7 @@ function dkOpen() {
   dkList();
   dkShow();
   // имя файла: видно, если вместо музыки выбран сам голос
-  const names = [...new Set(dk.music.map(c => base(c.path)))];
+  const names = [...new Set(dk.music.map(cmSndName))];
   $('dkMusic').textContent = names.length === 1 ? names[0] : tn(dk.music.length, 'dk.clips');
   $('dkMusic').title = names.slice(0, 12).join('\n');
   const alone = !dkTracks().length;   // кроме выбранного ничего не звучит: настраивать нечего

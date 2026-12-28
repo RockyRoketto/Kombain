@@ -262,6 +262,7 @@ const mvTime = (c, x) => c.reverse ? (x - c.at) * c.speed : mvSrc(c, x);
 const mvUnder = (c, x) => x >= c.at - 1e-4 && x < tkEnd(c) - 1e-4;
 const mvRev = c => c.reverse ? {from: +c.from.toFixed(3), len: +c.len.toFixed(3)} : null;
 const mvKey = c => {
+  if (c.copy) return cpKey(c);
   const fix = sfKey(c);
   if (fix) return fix;
   if (c.reverse) return `${mtKey(c.path)}|${c.from.toFixed(3)}|${c.len.toFixed(3)}`;
@@ -348,7 +349,7 @@ $('mvQualBtn').onclick = () => {
   ]);
   $('mvQualBtn').blur();
 };
-const mvFps = c => { const it = mtFile(c.path); return it && it.fps > 0 ? it.fps : 30; };
+const mvFps = c => { if (c.copy) return tkFps(); const it = mtFile(c.path); return it && it.fps > 0 ? it.fps : 30; };
 
 // ---------- холст: тот же размер, что выберет движок (tlCanvas) ----------
 function mvDocDims(d) {
@@ -463,7 +464,7 @@ function mvPrep() {
     }));
   }
 }
-function mvUsable(c) { const st = mv.state.get(mvKey(c)); return !!(st && st.ok); }
+function mvUsable(c) { if (c.copy) return true; const st = mv.state.get(mvKey(c)); return !!(st && st.ok); }
 
 // ---------- набор <video> ----------
 function mvNewEntry() {
@@ -499,9 +500,10 @@ function mvBind(c, id) {
     mvDetach(e);
     const st = mv.state.get(key), me = e, it = mtFile(c.path);
     e.key = key;
-    e.stop = attachMedia(e.el, c.path, !it || it.kind !== 'a', {
+    const ready = () => { if (me.key === key) { me.ready = true; mvShow(); } };
+    e.stop = c.copy ? cpAttach(e.el, c, {ready}) : attachMedia(e.el, c.path, !it || it.kind !== 'a', {
       ...sfSource(c), proxy: st.proxy,
-      ready() { if (me.key === key) { me.ready = true; mvShow(); } },
+      ready,
       wait() {},
       fail() {},
     });
@@ -516,7 +518,7 @@ function mvBind(c, id) {
 function mvActiveSig(x, tracks = tkTracks) {
   let s = '';
   for (const tr of tracks) if (!tr.off) for (const c of tr.clips) if (mvShown(c, x)) {
-    const d = c.comp && tkCompOf(c.comp);
+    const d = c.comp && mvcDoc(c.comp);
     s += c.id + (d ? `(${mvActiveSig(mvcTime(c, x), d.tracks)})` : '') + ',';
   }
   return s;
@@ -555,7 +557,7 @@ function mvNotes() {
   const fail = list.find(st => st.fail), wait = list.filter(st => !st.ok && !st.fail && st.proxy);
   if (fail) mvNote(fail.fail);
   else if (wait.length) mvNote(t('mt.preparing', {pct: Math.round(wait.reduce((a, st) => a + st.pct, 0) / wait.length)}));
-  else if (mv.extra) mvNote(t('mt.tooLayers', {n: MV_LIVE}));
+  else if (mv.extra) mvNote(t('mt.tooLayers', {n: MV_LIVE}) + (mv.nodes.some(n => !n.up && n.sees && !n.d.copy) ? '. ' + t('cp.hint') : ''));
   else mvNote('');
 }
 function mvShow() {
@@ -612,7 +614,7 @@ function mvShow() {
     }
     if (!visual) continue;
     picture = true;
-    if (on) continue;
+    if (on || c.copy) continue;   // копия композиции ещё грузится: на холсте прежний кадр
     // фото, стоп-кадр лишнего слоя или кадр-заместитель, пока файл не готов
     const el = mvPicFor(a), at = mvcAt(n);
     el.classList.remove('hide');

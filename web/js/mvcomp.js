@@ -21,10 +21,10 @@ function mvcWalk(tracks, n, x, ahead, on, take, node) {
     if (!now && !(ahead > 0 && b > x && a - x < ahead)) return;
     const it = {c, z, tr, n, key: mvcKey(n, c), sees: tr.kind === 'v' && (!n || n.sees), hears: !mvMuted(c) && (!n || n.hears), on: now, t0: now ? x : Math.max(a, x)};
     if (!c.comp) {
-      if (!n || it.sees || (it.hears && sfHeard(c))) take(it);
+      if (!n || it.sees || (it.hears && (c.copy ? c.snd : sfHeard(c)))) take(it);
       return;
     }
-    const d = tkCompOf(c.comp);
+    const d = mvcDoc(c.comp);   // с готовой копией вместо содержимого один её клип (mvcopy.js)
     if (!d || (!it.sees && !it.hears)) return;
     const me = {...it, d, up: n, t: 0, rate: 1, vol: 1, held: false}, left = Math.min(ahead - (it.t0 - x), b - it.t0);
     if (now) node(me);
@@ -35,7 +35,7 @@ function mvcWalk(tracks, n, x, ahead, on, take, node) {
 function mvcClips(tracks = tkTracks, seen = new Set()) {
   return tracks.flatMap(tr => tr.clips).flatMap(c => {
     if (!c.comp) return [c];
-    const d = !seen.has(c.comp) && tkCompOf(c.comp);
+    const d = !seen.has(c.comp) && mvcDoc(c.comp);
     seen.add(c.comp);
     return d ? mvcClips(d.tracks, seen) : [];
   });
@@ -100,7 +100,7 @@ function mvcPaint() {
 // W, H — сколько точек занимает кадр, в котором стоит композиция
 function mvcDraw(n, W, H) {
   const o = mv.comps.get(n.key);
-  if (!o) return;
+  if (!o || cpWaits(n)) return;
   for (const tr of n.d.tracks) if (tr.kind === 'v' && !tr.off) for (const c of tr.clips) if (c.kf && mvShown(c, n.t)) kfPose(c, n.t);
   // Не крупнее, чем видно на экране, и не крупнее самого кадра. Шаг в 1/8: при ключах ширины холст не пересоздаётся на каждом кадре.
   const d = mvDocDims(n.d), b = mvBox(n.c), need = Math.max(b.w * W / d.w, b.h * H / d.h), k = Math.min(Math.ceil(need * 8) / 8, 1 / mvQual);

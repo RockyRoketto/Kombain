@@ -29,6 +29,7 @@ type Project struct {
 	Subs   *Subs   `json:"subs,omitempty"`  // субтитры из файла, см. subtitles.go
 	Comps  []Comp  `json:"comps,omitempty"` // композиции (comp.go): на дорожках стоят клипы с их номером
 	still  bool    // нужен один кадр в момент In (saveMontFrame)
+	glass  bool    // копия композиции для просмотра (compcopy.go): пустота прозрачная, лимитера нет, его поставит внешний монтаж
 }
 
 type Track struct {
@@ -696,7 +697,7 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 		}
 	}
 
-	si := srcInfo{w: w, h: h, fps: fps, still: still, video: wantV, audio: wantA, dur: float64(total) / fps, alpha: wantV && alpha}
+	si := srcInfo{w: w, h: h, fps: fps, still: still, video: wantV, audio: wantA, dur: float64(total) / fps, alpha: wantV && (alpha || p.glass)}
 	if err := b.take(tracks, w, h, false, wantV, wantA); err != nil {
 		return srcInfo{}, err
 	}
@@ -706,9 +707,11 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 		if err := tlLuts(tracks); err != nil {
 			return srcInfo{}, err
 		}
-		graph = append(graph, tlVideoGraph(tracks, w, h, fps, total, alpha, deep, keep, "", false)...)
+		graph = append(graph, tlVideoGraph(tracks, w, h, fps, total, si.alpha, deep, keep, "", false)...)
 	}
-	if wantA {
+	if wantA && p.glass {
+		graph = append(append(graph, tlAudioGraph(tracks, fps, total, "_")...), "[a_]anull[a]")
+	} else if wantA {
 		graph = append(graph, tlAudioGraph(tracks, fps, total, "")...)
 	}
 	si.graph = strings.Join(graph, ";")

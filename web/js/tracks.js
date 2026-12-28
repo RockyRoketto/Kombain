@@ -177,6 +177,7 @@ function tkLoad(o, path) {
   if (!o || !Array.isArray(o.tracks)) return false;
   const num = (x, d) => Number.isFinite(x) && x >= 0 ? x : d;
   tkNext = 1;
+  cpReset();   // номера композиций будут другие (mvcopy.js)
   lutTables.clear();   // файлы .cube могли поправить или вернуть на место
   // композиции: номера тоже свои, клип с неизвестным номером отбрасывается
   const ids = new Map(), rawComps = (Array.isArray(o.comps) ? o.comps : []).filter(d => d && Number.isInteger(d.id) && d.id > 0 && Array.isArray(d.tracks) && !ids.has(d.id) && ids.size < TK_COMP_MAX && ids.set(d.id, tkNext++));

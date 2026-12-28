@@ -5,7 +5,9 @@ const LIVE_KINDS = ['in', 'out', 'l', 'r', 'u', 'd'], LIVE_MIX = ['in', 'l', 'ou
 const LIVE_PROPS = ['x', 'y', 'w'];
 let liveStr = .5;   // сила для фото без движения
 // размытый фон (c.bg) стоит на месте, даже если выбрано всё
-const liveIs = c => { const it = !c.text && !c.shape && !c.bg && mtFile(c.path); return !!it && it.kind === 'p' && tkPhoto(c); };
+// Композиция из одних картинок, текста и фигур движется как фото. С видео внутри нет, как и само видео
+const liveStill = (id, seen = new Set()) => { const d = !seen.has(id) && tkCompOf(id); seen.add(id); return !d || d.tracks.filter(tr => tr.kind === 'v').every(tr => tr.clips.every(c => c.comp ? liveStill(c.comp, seen) : tkPhoto(c))); };
+const liveIs = c => { if (c.comp) return !c.bg && c.part !== 'a' && cmHasKind(c.comp, 'v') && liveStill(c.comp); const it = !c.text && !c.shape && !c.bg && mtFile(c.path); return !!it && it.kind === 'p' && tkPhoto(c); };
 const liveClips = () => mtFrameClips().filter(liveIs);
 // ключи для позы отдыха c.live: {x: [начало, конец], y, w}. h — высота рамки отдыха
 function livePath(c, lv) {
@@ -57,7 +59,7 @@ function liveApply(clips, k) {
 }
 // длину фото поменяли: движение снова на весь клип (tkCommit, до записи отмены)
 function liveRefit() {
-  for (const c of tkClips()) if (c.live && liveIntact(c) && Math.abs(c.kf.w[1].s - mvSrc(c, c.at + kfAEnd(c))) > 1e-3) { liveKeys(c); kfPosed.delete(c); }
+  for (const c of tkClips()) if (c.live && liveIntact(c) && (Math.abs(c.kf.w[1].s - mvSrc(c, c.at + kfAEnd(c))) > 1e-3 || Math.abs(c.kf.w[0].s - mvSrc(c, c.at)) > 1e-3)) { liveKeys(c); kfPosed.delete(c); }
 }
 // из файла проекта
 function liveLoad(x) {
@@ -104,7 +106,7 @@ mtRow('mtLiveS', 1, v => {
 
 // ---------- 9:16 с размытым фоном: кадр 1080×1920, под видео — увеличенная размытая копия без звука ----------
 const VERT_BLUR = .02, VERT_OVER = 1.12;   // запас за краями кадра: край размытия уходит в прозрачность
-const vertMedia = c => { const it = !c.text && !c.shape && !c.bg && mtFile(c.path); return !!it && it.w > 0 && (it.kind === 'v' || it.kind === 'p'); };
+const vertMedia = c => { if (c.comp) return !c.bg && c.part !== 'a' && cmHasKind(c.comp, 'v'); const it = !c.text && !c.shape && !c.bg && mtFile(c.path); return !!it && it.w > 0 && (it.kind === 'v' || it.kind === 'p'); };
 // основная дорожка — самая нижняя включённая, где есть видео или фото
 const vertTrack = () => tkTracks.find(x => x.kind === 'v' && !x.off && x.clips.some(vertMedia));
 function vertCopy(c) {
@@ -115,7 +117,7 @@ function vertCopy(c) {
   const fade = {};
   for (const side of ['i', 'o']) if (c.anim && c.anim[side] && c.anim[side].k === 'fade') fade[side] = {...c.anim[side]};
   if (fade.i || fade.o) o.anim = fade;
-  const it = mtFile(c.path), d = mvCanvasDims();
+  const it = mvClipDims(c), d = mvCanvasDims();
   const s = Math.max(d.w / it.w, d.h / it.h) * VERT_OVER;
   let w = it.w * s / d.w, h = it.h * s / d.h;
   const f = Math.min(1, MV_MAX_BOX / Math.max(w, h));

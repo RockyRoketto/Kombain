@@ -8,7 +8,7 @@ const tc = {on: false, view: '', path: '', clips: [], text: null, id: '', items:
 // clips: id клипов одного файла; text: ответ speech-text; cut: ключи вычеркнутого «клип:слово» или «клип:слово:g» для паузы;
 // adjA, adjB: на сколько секунд сдвинут край выреза, ключ — первое и последнее слово; sel: [откуда, докуда] в items
 
-const tcLive = () => tc.clips.map(tkById).filter(c => c && c.path === tc.path);
+const tcLive = () => tc.clips.map(tkById).filter(c => c && cmSndOf(c) === tc.path);
 const tcHas = i => !!tc.items[i] && tc.cut.has(tc.items[i].key);
 const tcSpan = () => tc.sel ? [Math.min(...tc.sel), Math.max(...tc.sel)] : [-1, -2];
 const tcSec = x => { const v = x.toFixed(2); return t('dk.sec', {s: lang === 'ru' ? v.replace('.', ',') : v}); };
@@ -153,7 +153,7 @@ function tcEdge() {
   const c = p.clip;
   if (tc.drag !== 'edge' || !tc.zoom) tc.zoom = [Math.max(p.a - TC_VIEW, c.at), Math.min(p.b + TC_VIEW, tkEnd(c))];
   const [z0, z1] = tc.zoom, pos = x => (x - z0) / (z1 - z0) * 100;
-  const peaks = tkWavePeaks(c.path, TK_WAVE_FINE, 0), g = cv.getContext('2d');
+  const peaks = tkWavePeaks(tc.path, TK_WAVE_FINE, 0), g = cv.getContext('2d');
   if (peaks) {
     const all = [];
     for (let x = 0; x < W; x++) {
@@ -258,7 +258,7 @@ async function tcJoint() {
   mvAudio();
   let buf;
   try {
-    const r = await fetch(`/speech-wav?t=${TOKEN}&p=${encodeURIComponent(c.path)}&a=${from}&b=${from + b - a}`);
+    const r = await fetch(`/speech-wav?t=${TOKEN}&p=${encodeURIComponent(tc.path)}&a=${from}&b=${from + b - a}`);
     buf = r.ok && await mv.audio.decodeAudioData(await r.arrayBuffer());
   } catch (e) {}
   if (run !== tc.jrun || !tc.on) return;
@@ -351,16 +351,22 @@ async function tcOpen() {
   mvPause();
   scShut();
   tcShut();
-  const list = all.filter(c => c.path === all[0].path);
+  const list = all.filter(c => c.path === all[0].path && c.comp === all[0].comp), run = ++tc.run;
   let o = {};
   try { o = JSON.parse(storeGet(TC_KEY)) || {}; } catch (e) {}
-  Object.assign(tc, {on: true, view: '', path: list[0].path, clips: list.map(c => c.id), set: {close: o.close !== false, follow: o.follow !== false}, sel: null, sig: '', err: '', foc: null, list: [], items: []});
+  Object.assign(tc, {on: true, view: '', path: cmSndOf(list[0]), clips: list.map(c => c.id), set: {close: o.close !== false, follow: o.follow !== false}, sel: null, sig: '', err: '', foc: null, list: [], items: []});
   $('tcLang').value = $('mtAutoLang').value;
   $('tcModel').value = $('mtAutoModel').value;
-  $('tcName').textContent = $('tcName').title = base(tc.path);
+  $('tcName').textContent = $('tcName').title = cmSndName(list[0]);
   $('mtPanel').classList.add('tc-on');
   $('tcBox').classList.remove('hide');
-  await tcWatch(++tc.run);
+  if (list[0].comp) {   // сначала звук композиции одним файлом
+    const show = pct => { tc.view = 'run'; $('tcRunText').textContent = t('cm.snd'); $('tcBar').style.width = pct + '%'; tcDraw(); };
+    show(0);
+    try { if (!await cmSndReady(list, show, () => run === tc.run && tc.on)) return; } catch (e) { tcShut(); say('warn', t('tc.title'), e.message); return; }
+    tc.path = cmSndOf(list[0]);
+  }
+  await tcWatch(run);
 }
 function tcShut() {
   if (!tc.on) return;

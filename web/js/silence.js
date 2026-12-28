@@ -9,7 +9,7 @@ const sc = {on: false, clips: [], lv: new Map(), th: null, set: null, keep: [], 
 
 const scOpened = () => sc.on;
 const scTh = path => sc.th ?? (sc.lv.get(path) || {}).auto ?? -40;
-const scLive = () => sc.clips.map(x => { const c = tkById(x.id); return c && c.path === x.path ? c : null; }).filter(Boolean);
+const scLive = () => sc.clips.map(x => { const c = tkById(x.id); return c && cmSndOf(c) === x.path ? c : null; }).filter(Boolean);
 function scSettings() {
   let o = {};
   try { o = JSON.parse(storeGet(SC_KEY)) || {}; } catch (e) {}
@@ -38,7 +38,7 @@ function scLoud(path) {
 // Паузы связанных клипов: [[a, b]]. Звук есть хотя бы в одном из них — это не пауза. У краёв клипа отступа нет: там нечего беречь.
 function scPauses(clips) {
   const s = sc.set, from = Math.min(...clips.map(c => c.at)), to = Math.max(...clips.map(tkEnd)), out = [];
-  const loud = dkMerge(clips.flatMap(c => scLoud(c.path).map(x => dkOnTrack(c, x)).filter(Boolean)), 0);
+  const loud = dkMerge(clips.flatMap(c => scLoud(cmSndOf(c)).map(x => dkOnTrack(c, x)).filter(Boolean)), 0);
   if (!loud.length) return out;   // весь клип тихий: порог не тот, а не клип лишний
   let p = from;
   for (const [a, b] of [...loud, [to, to]]) {
@@ -207,11 +207,11 @@ function scDraw() {
   scFill();
 }
 function scFill() {
-  const list = scLive(), cuts = scCuts(), s = sc.set, names = [...new Set(list.map(c => base(c.path)))];
+  const list = scLive(), cuts = scCuts(), s = sc.set, names = [...new Set(list.map(cmSndName))];
   $('scName').textContent = names.length === 1 ? names[0] : tn(list.length, 'dk.clips');
   $('scName').title = names.slice(0, 12).join('\n');
   for (const k in SC_ROWS) {
-    const id = SC_ROWS[k].id, v = k === 'th' ? scTh(list[0].path) : s[k];
+    const id = SC_ROWS[k].id, v = k === 'th' ? scTh(cmSndOf(list[0])) : s[k];
     if (document.activeElement !== $(id)) $(id).value = v;
     $(id + 'R').value = v;
     slFill($(id + 'R'));
@@ -239,7 +239,7 @@ function scGraph(list) {
   if (!sc.ready) return;
   let x0 = 0;
   for (const c of all) {
-    const w = tkLen(c) / total * W, q = sc.lv.get(c.path), th = scTh(c.path), step = c.len / w * q.rate;
+    const w = tkLen(c) / total * W, q = sc.lv.get(cmSndOf(c)), th = scTh(cmSndOf(c)), step = c.len / w * q.rate;
     for (let x = 0; x < w; x++) {
       const i = Math.floor(c.from * q.rate + (c.reverse ? w - 1 - x : x) * step), end = Math.min(Math.max(i + 1, Math.ceil(i + step)), q.lv.length);
       let v = -100;
@@ -249,7 +249,7 @@ function scGraph(list) {
     }
     x0 += w;
   }
-  const th = scTh(list[0].path), top = y(th) * cv.clientHeight;
+  const th = scTh(cmSndOf(list[0])), top = y(th) * cv.clientHeight;
   $('scLine').style.top = top + 'px';
   $('scLine').classList.toggle('low', top < 22);   // подпись под линией, если над ней не влезает
   $('scLine').firstElementChild.textContent = t('sc.db', {n: th});
@@ -260,15 +260,17 @@ async function scOpen() {
   mvPause();
   tcShut();
   const run = ++sc.run;
-  Object.assign(sc, {on: true, clips: list.map(c => ({id: c.id, path: c.path})), th: null, set: scSettings(), keep: [], list: [], ready: false, err: ''});
+  Object.assign(sc, {on: true, clips: list.map(c => ({id: c.id, path: cmSndOf(c)})), th: null, set: scSettings(), keep: [], list: [], ready: false, err: ''});
   sc.lv.clear(); sc.loud.clear();
   $('mtPanel').classList.add('sc-on');
   $('scBox').classList.remove('hide');
   scDraw();
-  for (const path of new Set(list.map(c => c.path))) {
+  try { if (!await cmSndReady(list, undefined, () => run === sc.run)) return; } catch (e) { sc.err = e.message; scDraw(); return; }
+  sc.clips = list.map(c => ({id: c.id, path: cmSndOf(c)}));
+  for (const [path, name] of new Map(list.map(c => [cmSndOf(c), cmSndName(c)]))) {
     const r = await api('quiet-levels', {path});
     if (run !== sc.run) return;   // панель закрыли или открыли заново
-    if (!r || !r.lv) { sc.err = base(path) + ': ' + ((r && r.error) || t('sf.fail')); scDraw(); return; }
+    if (!r || !r.lv) { sc.err = name + ': ' + ((r && r.error) || t('sf.fail')); scDraw(); return; }
     sc.lv.set(path, r);
   }
   sc.ready = true;

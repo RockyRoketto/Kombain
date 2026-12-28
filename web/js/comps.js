@@ -70,7 +70,7 @@ function tkCompsTrim(comps) {
   return gone;
 }
 // Клип композиции из файла: чего у неё нет, то отбрасывается (реверс держал бы в памяти все кадры, шум и уровень считаются по файлу)
-const TK_COMP_DROP = ['adj', 'text', 'shape', 'seq', 'seqN', 'seqFps', 'nw', 'live', 'bg', 'dn', 'lvl'];
+const TK_COMP_DROP = ['adj', 'text', 'shape', 'seq', 'seqN', 'seqFps', 'nw', 'dn', 'lvl'];
 function tkCompClip(c, id) {
   const o = {...c, path: '', reverse: false, comp: id};
   TK_COMP_DROP.forEach(k => delete o[k]);

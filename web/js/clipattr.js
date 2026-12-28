@@ -12,7 +12,7 @@ const caVisual = () => KF_PROPS.filter(p => p !== 'v');   // KF_PROPS объяв
 function caSources() {
   return {
     v: tkBoard.find(c => tkBoardKind(c) === 'v'),
-    a: tkBoard.find(c => tkBoardKind(c) === 'a' || (!c.part && !!(mtFile(c.path) || {}).audio)),
+    a: tkBoard.find(c => tkBoardKind(c) === 'a' || (!c.part && cmLoud(c))),
   };
 }
 const caSrcOf = (g, src) => g === 'sound' ? src.a : src.v;
@@ -30,7 +30,8 @@ function caPasteStatic(c, s, g) {
     if (s.w > 0) { const b = mvBox(c), w = s.w, h = b.h * w / b.w; Object.assign(c, {w, h, x: (s.x || 0) + s.w / 2 - w / 2, y: (s.y || 0) + s.h / 2 - h / 2}); }
     else ['x', 'y', 'w', 'h'].forEach(f => delete c[f]);
   }
-  for (const f of CA_GROUPS[g].fields) if (s[f] === undefined) delete c[f]; else c[f] = s[f];
+  // «Убрать шум» и «Выровнять громкость» считаются по файлу: композиции их не переносим
+  for (const f of CA_GROUPS[g].fields) if (s[f] === undefined || (c.comp && TK_COMP_DROP.includes(f))) delete c[f]; else c[f] = s[f];
 }
 function caPasteAnim(c, s) {
   // ключи готовых анимаций не копируются: анимация ставится заново, от длины и позы самого клипа
@@ -93,10 +94,15 @@ const FZ_LEN = 2;
 // что можно заморозить: видео под курсором. Сначала выбранное, иначе самое верхнее
 function fzClip() {
   const ok = tkTracks.filter(tr => tr.kind === 'v' && !tr.off).flatMap(tr => tr.clips)
-    .filter(c => !c.text && !c.shape && !c.comp && !tkPhoto(c) && !tkLocked(c) && tkAt >= c.at - 1e-4 && tkAt < tkEnd(c) - 1e-4);
+    .filter(c => !c.text && !c.shape && !tkPhoto(c) && (!c.comp || cmHasKind(c.comp, 'v')) && !tkLocked(c) && tkAt >= c.at - 1e-4 && tkAt < tkEnd(c) - 1e-4);
   return ok.filter(c => tkSel.has(c.id)).pop() || ok.pop() || null;
 }
 let fzBusy = false;
+// кадр композиции собирает движок: пустота в нём прозрачная. Кадр тот же, что в просмотре: последний начавшийся
+function fzComp(c, x) {
+  const fps = tkFps(), last = Math.max(cmDur(tkCompOf(c.comp)) - 1 / fps, 0), at = Math.floor(Math.max(mvSrc(c, x), 0) * fps + 1e-3) / fps;
+  return api('snapshot-montage', {project: cpProject(c.comp), at: Math.min(at, last), still: true});
+}
 async function fzGo() {
   if (fzBusy || mv.file) return;
   mvPause();
@@ -109,7 +115,7 @@ async function fzGo() {
   const at = c.reverse ? Math.max(mvSrc(c, x) - .5 / mvFps(c), 0) : mvSrc(c, x) + .001;
   fzBusy = true;
   try {
-    const r = await api('snapshot', {path: c.path, at, proxy: true, still: true});   // proxy: время от начала файла, как у клипа
+    const r = await (c.comp ? fzComp(c, x) : api('snapshot', {path: c.path, at, proxy: true, still: true}));   // proxy: время от начала файла, как у клипа
     if (r.error) { say('warn', t('mt.freeze'), r.error); return; }
     const it = mtItem(r.path);
     await Promise.allSettled([it.reading]);

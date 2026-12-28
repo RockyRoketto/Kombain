@@ -21,7 +21,7 @@ function cmSig(id) {
   return sig;
 }
 // содержимое могло поменяться: tkChanged и чтение файла (mtRead)
-const cmFresh = () => { cmSigs = new Map(); };
+const cmFresh = () => { cmSigs = new Map(); cpFresh(); };
 
 function cmImg(url) {
   if (cmImgs.has(url)) return Promise.resolve(cmImgs.get(url));
