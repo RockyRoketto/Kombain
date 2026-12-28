@@ -121,18 +121,18 @@ func tlTransitions(tracks [][]tlClip, fps float64) {
 	}
 }
 
-// tlStillRange: кусок монтажа в кадрах, который нужен для одного кадра at. Обычно это сам кадр. Если он внутри перехода, то весь
-// переход: срезанный до одного кадра стык потерял бы соседа, а свободный край — свою длину. Клипы уже на сетке (tlPlace).
-func tlStillRange(tracks [][]tlClip, fps float64, at int) (lo, hi int) {
-	lo, hi = at, at+1
+// tlSpan: кусок монтажа в кадрах, который нужен, чтобы показать кадры от a до b: для снимка один кадр, для композиции её видимая часть.
+// Обычно это сами кадры. Если край внутри перехода, то весь переход: срезанный стык потерял бы соседа, а свободный край — свою длину. Клипы уже на сетке (tlPlace).
+func tlSpan(tracks [][]tlClip, fps float64, a, b int) (lo, hi int) {
+	lo, hi = a, b
 	full := make([][]tlClip, len(tracks))
 	for t := range tracks {
 		full[t] = slices.Clone(tracks[t])
 	}
 	tlTransitions(full, fps)
-	take := func(a, b int) {
-		if at >= a && at < b {
-			lo, hi = min(lo, max(a, 0)), max(hi, b)
+	take := func(from, to int) {
+		if from < b && to > a {
+			lo, hi = min(lo, max(from, 0)), max(hi, to)
 		}
 	}
 	for _, list := range full {

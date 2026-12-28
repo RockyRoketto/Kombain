@@ -156,3 +156,22 @@ func TestTimelineTransLevels(t *testing.T) {
 		}
 	}
 }
+
+// Уход в пустоту и появление из неё на верхней дорожке и в монтаже с прозрачностью: видна доля слоя, а не её квадрат
+func TestTransUpper(t *testing.T) {
+	m := newMontFixture(t)
+	gray, black := m.color("gray.mp4", "0xb0b0b0", 160, 120, 10, 1, 0), m.color("black.mp4", "black", 160, 120, 10, 1, 0)
+	for _, kind := range []string{"fade", "circleclose", "zoomin", "wipeleft", "fadeblack"} {
+		tr := &Trans{Kind: kind, Dur: 0.4}
+		c := Clip{Path: gray, Len: 1, TrIn: tr, TrOut: tr}
+		m.same("верхняя дорожка: "+kind, tracks([]Clip{c}), tracks([]Clip{{Path: black}}, []Clip{c}), formats["mp4"], 4, 1.8)
+	}
+	// в файле с прозрачностью цвет остаётся своим, меняется только прозрачность
+	c := Clip{Path: gray, Len: 1, Op: opv(0.999), TrOut: &Trans{Kind: "fade", Dur: 0.4}}
+	frames, w := m.adjFrames(tracks([]Clip{c}), formats["webm"])
+	p := pxAt(frames[8], w, 80, 60)
+	m.near("webm: цвет", p, [3]float64{0xb0, 0xb0, 0xb0}, 5)
+	if p[3] < 110 || p[3] > 145 {
+		t.Errorf("webm: прозрачность %v вместо половины", p[3])
+	}
+}

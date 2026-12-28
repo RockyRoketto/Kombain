@@ -237,8 +237,8 @@ func tlAdjLayers(list []tlClip, h int, alpha bool) (out []tlLayer) {
 // поэтому вне времени и области корректировки точки остаются прежними.
 // Размытие и пиксели на прозрачном меняют и прозрачность, как у обычной картинки: они считаются с premultiply, сведение тоже,
 // а готовое подставляет blend. Цвет и LUT прозрачность не трогают.
-func tlAdjGraph(clips []tlClip, under, out string, l, w, h int, fps float64, pix string, alpha, deep bool) []string {
-	name := func(s string) string { return fmt.Sprintf("[a%s%d]", s, l) }
+func tlAdjGraph(clips []tlClip, under, out, l string, w, h int, fps float64, pix string, alpha, deep bool) []string {
+	name := func(s string) string { return "[a" + s + l + "]" }
 	on := adjOn(clips, fps)
 	full, gray := "yuv444p", "gray"
 	if alpha {
@@ -332,7 +332,7 @@ func tlAdjGraph(clips []tlClip, under, out string, l, w, h int, fps float64, pix
 }
 
 // tlAdjMask: маски клипов подряд, серым: прозрачность белого слоя. Пустого между ними нет, место во времени ставит adjMaskTime.
-func tlAdjMask(clips []tlClip, l, w, h int, fps float64, gray string, deep bool) (mask string, graph []string) {
+func tlAdjMask(clips []tlClip, l string, w, h int, fps float64, gray string, deep bool) (mask string, graph []string) {
 	work := "yuva420p"
 	if deep {
 		work = "yuva444p10le"
@@ -344,7 +344,7 @@ func tlAdjMask(clips []tlClip, l, w, h int, fps float64, gray string, deep bool)
 			mask = chain + ","
 			break
 		}
-		label := fmt.Sprintf("[ak%d_%d]", l, i)
+		label := fmt.Sprintf("[ak%s_%d]", l, i)
 		graph = append(graph, chain+label)
 		labels += label
 	}

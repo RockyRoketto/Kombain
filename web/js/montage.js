@@ -1001,24 +1001,47 @@ $('mtSaveProject').onclick = () => dialog(() => mtProjectSave(false));
 
 // ---------- в конвертер ----------
 const mtClipOut = (c, at) => ({path: c.path, at, from: c.from, len: c.len, speed: c.speed, reverse: c.reverse, ...(c.part ? {part: c.part} : {}), ...(c.w > 0 ? {x: c.x || 0, y: c.y || 0, w: c.w, h: c.h} : {}),
-  ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'dn', 'lvl', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'lut', 'lutA', 'seq', 'seqN', 'seqFps', 'adj', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
+  ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'dn', 'lvl', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'lut', 'lutA', 'seq', 'seqN', 'seqFps', 'adj', 'comp', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
 // область вывода: от метки до метки, без меток весь монтаж. Всегда основной монтаж, какая бы вкладка ни была открыта
 const mtRange = (d = tkMainDoc()) => { const end = tkEndOf(tkLiveOf(d)), a = d.in !== null ? Math.min(d.in, end) : 0; return [a, d.out !== null ? Math.min(d.out, end) : end]; };
 const mtInRange = (c, d) => { const [a, b] = mtRange(d); return c.at < b - 1e-4 && tkEnd(c) > a + 1e-4; };
-// d — что рендерить: основной монтаж, а для снимка кадра открытая вкладка. Клипы-композиции движок ещё не умеет (К5), они пропускаются
+const mtRowsOf = d => d.tracks.filter(x => !x.off).map(x => x.clips).filter(l => l.length);
+// композиции, которые стоят в этих клипах, вместе с вложенными: движку нужно их содержимое (Project.Comps в Go)
+function mtCompsOut(clips) {
+  const seen = new Map();
+  const walk = list => list.forEach(c => {
+    const d = c.comp && !seen.has(c.comp) && tkCompOf(c.comp);
+    if (!d) return;
+    const rows = mtRowsOf(d);
+    seen.set(c.comp, {id: d.id, ...(d.canvas ? {w: d.canvas.w, h: d.canvas.h} : {}), tracks: rows.map(l => ({clips: l.map(x => mtClipOut(x, x.at))}))});
+    rows.forEach(walk);
+  });
+  walk(clips);
+  return seen.size ? {comps: [...seen.values()]} : {};
+}
+// файлы клипа: свой, а у композиции всё, что внутри; корректировка сама по себе ничего не показывает
+function mtPathsOf(c, seen = new Set()) {
+  if (c.adj) return [];
+  if (!c.comp) return [c.path];
+  const d = !seen.has(c.comp) && tkCompOf(c.comp);
+  if (!d) return [];
+  seen.add(c.comp);
+  return mtRowsOf(d).flatMap(l => [...l].sort((x, y) => x.at - y.at)).flatMap(x => mtPathsOf(x, seen));
+}
+// d — что рендерить: основной монтаж, а для снимка кадра открытая вкладка. Частота у композиции не своя, а основного монтажа
 function mtProject(d = tkMainDoc()) {
-  const own = d.tracks.filter(x => !x.off).map(x => x.clips.filter(c => !c.comp)).filter(l => l.length), tracks = own.map(l => ({clips: l.map(c => mtClipOut(c, c.at))}));
+  const own = mtRowsOf(d), tracks = own.map(l => ({clips: l.map(c => mtClipOut(c, c.at))}));
   const [a, b] = mtRange(d);
-  const project = {...(d.canvas || {}), tracks, in: d.in || 0, out: d.out || 0, ...(d.subs && !d.subs.off ? {subs: d.subs} : {})};
-  return {project, dur: Math.max(b - a, 0), paths: own.flat().filter(c => !c.adj && mtInRange(c, d)).sort((x, y) => x.at - y.at).map(c => c.path)};
+  const project = {...(d.canvas || {}), ...(d.id ? {fps: tkFps()} : {}), tracks, ...mtCompsOut(own.flat()), in: d.in || 0, out: d.out || 0, ...(d.subs && !d.subs.off ? {subs: d.subs} : {})};
+  return {project, dur: Math.max(b - a, 0), paths: own.flat().filter(c => mtInRange(c, d)).sort((x, y) => x.at - y.at).flatMap(c => mtPathsOf(c))};
 }
 const mtListOf = paths => [...new Map(paths.map(p => [mtKey(p), mtFile(p) || {path: p}])).values()];
 $('mtSend').onclick = () => {
   const m = tkMainDoc(), all = tkLiveOf(m);
   if (!all.length) { say('warn', t('start.emptyTitle'), t('mt.empty')); return; }
-  const bad = all.map(c => mtFile(c.path)).filter(it => it && it.bad);
+  const bad = all.flatMap(c => mtPathsOf(c)).map(mtFile).filter(it => it && it.bad);
   if (bad.length) { say('warn', t('mt.badTitle'), [...new Set(bad.map(it => it.name))].join(', ')); return; }
-  const inside = all.filter(c => !c.adj && !c.comp && mtInRange(c));   // корректировка сама по себе ничего не показывает
+  const inside = all.filter(c => mtInRange(c) && mtPathsOf(c).length);   // корректировка и пустая композиция ничего не показывают
   if (!inside.length) { say('warn', t('start.emptyTitle'), t('mt.rangeEmpty')); return; }
   mvPause();
   if ($('mtEach').checked) {
@@ -1029,7 +1052,7 @@ $('mtSend').onclick = () => {
       // клип отдельным файлом, связанная пара одним файлом; остаётся только то, что попало между метками
       const group = c.link ? inside.filter(o => o.link === c.link) : [c];
       const lo = Math.max(a, Math.min(...group.map(o => o.at))), hi = Math.min(b, Math.max(...group.map(tkEnd)));
-      addMontage({...(m.canvas || {}), tracks: group.map(o => ({clips: [mtClipOut(o, o.at)]})), in: lo, out: hi, ...(m.subs ? {subs: m.subs} : {})}, mtListOf(group.map(o => o.path)), hi - lo);
+      addMontage({...(m.canvas || {}), tracks: group.map(o => ({clips: [mtClipOut(o, o.at)]})), ...mtCompsOut(group), in: lo, out: hi, ...(m.subs ? {subs: m.subs} : {})}, mtListOf(group.flatMap(o => mtPathsOf(o))), hi - lo);
     });
   } else {
     const p = mtProject();

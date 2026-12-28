@@ -75,8 +75,10 @@ function tkFpsIn(tracks) {
   for (const tr of tracks) {
     if (tr.kind !== 'v' || tr.off) continue;
     let best = null;
-    for (const c of tr.clips) if (!tkPhoto(c) && (!best || c.at < best.at)) best = c;
-    const doc = best && best.comp && tkCompOf(best.comp), f = doc ? tkFpsIn(doc.tracks) : ((best && mtFile(best.path)) || {}).fps;
+    // композиция из одних картинок частоту не задаёт, как в tlVideoRate
+    const inside = c => { const doc = tkCompOf(c.comp); return doc ? tkFpsIn(doc.tracks) : 0; };
+    for (const c of tr.clips) if (!tkPhoto(c) && (!best || c.at < best.at) && (!c.comp || inside(c) > 0)) best = c;
+    const f = best && (best.comp ? inside(best) : (mtFile(best.path) || {}).fps);
     if (f > 0) return Math.min(f, 240);
   }
   return 0;

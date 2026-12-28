@@ -22,8 +22,12 @@ func (m *montFixture) adjFrames(p Project, f Format) (frames [][]byte, w int) {
 	if err != nil {
 		m.t.Fatal(err)
 	}
+	graph := si.graph
+	if si.audio { // звук тут не нужен, но выход графа должен куда-то идти
+		graph += ";[a]anullsink"
+	}
 	args, clean, err := spillGraph(append(append([]string{"-nostdin", "-v", "error"}, si.inputs...),
-		"-filter_complex", si.graph+";[v]format=rgba[z]", "-map", "[z]", "-f", "rawvideo", "-"))
+		"-filter_complex", graph+";[v]format=rgba[z]", "-map", "[z]", "-f", "rawvideo", "-"))
 	if err != nil {
 		m.t.Fatal(err)
 	}
