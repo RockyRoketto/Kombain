@@ -865,7 +865,7 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 		// уходящий в пустоту, темнел бы дважды, цветом и прозрачностью.
 		xfade := func(a, b, kind string, d, off int) string {
 			label, tail := name("x"), ""
-			if bg != "black" && kind != "fadeblack" && kind != "fadewhite" {
+			if bg != "black" {
 				full := "yuva444p"
 				if deep {
 					full += "10le"
@@ -881,7 +881,7 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 				before, after := tlFadeLevel(kind, off, d, fps)
 				from, to := name("y"), name("y")
 				graph = append(graph, a+before+from, b+tlFadeFirst(kind, d, fps)+to)
-				a, b, tail = from, to, ","+after
+				a, b, tail = from, to, ","+after+tail // сдвиг яркости снимается до деления цвета обратно
 			}
 			graph = append(graph, fmt.Sprintf("%s%sxfade=transition=%s:duration=%s:offset=%s%s%s", a, b, kind, secs(float64(d)/fps), secs(float64(off)/fps), tail, label))
 			return label

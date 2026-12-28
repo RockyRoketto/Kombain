@@ -2,7 +2,8 @@
 // mvFlat рисует то же, что вьюпорт собирает из <video> и <img> (mvPlace, mvFx, mvTrPlace, chromaShow): рамка, кадрирование, поворот,
 // режим наложения, непрозрачность, размытие, тень, переходы, цвет. Корректировка (adjust.go) меняет уже нарисованное под ней.
 // Во вьюпорте готовый холст непрозрачный и лежит над слоями, которые в него вошли: они играют под ним как обычно.
-// Нет видимой корректировки — нет и холста, просмотр идёт прежним путём.
+// Тем же холстом показываются стыки с переходом, где у клипа есть просветы (mvfSummed): обычными слоями их не сложить.
+// Нет ни того, ни другого — нет и холста, просмотр идёт прежним путём.
 const mvf = {cv: null, g: null, on: false, tmp: null, gl: null, grades: [], own: null, pads: []};
 
 // ---------- корректировка на WebGL: цвет (chroma.js) → размытие → пиксели → сведение по маске ----------
@@ -207,9 +208,10 @@ function mvFlatEl(c, n, at) {
 }
 // Слой c картинкой src (el или холст цвета) на g. Порядок как в mvPlace и mvTrPlace: кадрирование, поворот вокруг середины рамки,
 // размытие и тень, увеличение и сдвиг перехода в координатах кадра, срез и непрозрачность. d — кадр монтажа, где лежит клип.
-function mvFlatDraw(g, c, src, at, d) {
+// sum — слой сведения стыка (mvFlat): свою долю берёт каждая сторона, а не только уходящая.
+function mvFlatDraw(g, c, src, at, d, sum = false) {
   const W = g.canvas.width, H = g.canvas.height, sw = chromaW(src), sh = chromaH(src);   // у битой картинки 0: drawImage оборвал бы весь кадр
-  const b = mvBox(c), o = mvCropOf(c), cw = 1 - o.l - o.r, ch = 1 - o.t - o.b, st = mvTrAt(c, at), L = st && mvTrLook(st);
+  const b = mvBox(c), o = mvCropOf(c), cw = 1 - o.l - o.r, ch = 1 - o.t - o.b, st = mvTrAt(c, at), L = st && mvTrLook(sum ? {...st, cut: false} : st);
   const op = Math.min(Math.max((c.op ?? 1) * mvFadeAt(c, at) * (L ? L.op : 1), 0), 1);
   if (!sw || !sh || !(cw > 0 && ch > 0) || op <= 0) return;
   const paint = to => {
@@ -238,7 +240,7 @@ function mvFlatDraw(g, c, src, at, d) {
   };
   const put = () => {
     g.globalAlpha = op;
-    g.globalCompositeOperation = c.blend === 'plus-lighter' ? 'lighter' : c.blend || 'source-over';   // остальные названия у холста те же, что у mix-blend-mode
+    g.globalCompositeOperation = mvfMode(c.blend);
   };
   g.save();
   if (L && L.circle) {   // мягкий круг: слой на отдельном холсте, лишнее стирается
@@ -257,6 +259,8 @@ function mvFlatDraw(g, c, src, at, d) {
   } else { put(); paint(g); }
   g.restore();
 }
+// название режима наложения для холста: кроме сложения, те же, что у mix-blend-mode
+const mvfMode = blend => blend === 'plus-lighter' ? 'lighter' : blend || 'source-over';
 // Режимы, которые над пустотой композиции считаются от чёрного, как в движке (tlBlendGraph): холст оставил бы там сам слой.
 // У остальных режимов слой над чёрным такой же, как без него.
 const MVF_VOID = ['multiply', 'darken', 'overlay', 'hard-light'];
@@ -266,16 +270,33 @@ function mvfPad(i, W, H) {
   return g;
 }
 function mvFlatVoid(g, c, src, at, d) {
-  const W = g.canvas.width, H = g.canvas.height, lay = mvfPad(0, W, H), black = mvfPad(1, W, H);
-  const put = (to, from, mode) => { to.save(); to.globalCompositeOperation = mode; to.drawImage(from.canvas, 0, 0); to.restore(); };
+  const lay = mvfPad(0, g.canvas.width, g.canvas.height);
   mvFlatDraw(lay, {...c, blend: ''}, src, at, d);
+  mvFlatOnVoid(g, lay, c.blend);
+}
+// готовый слой lay в режиме blend поверх g
+function mvFlatOnVoid(g, lay, blend) {
+  const W = g.canvas.width, H = g.canvas.height, black = mvfPad(1, W, H);
+  const put = (to, from, mode) => { to.save(); to.globalCompositeOperation = mode; to.drawImage(from.canvas, 0, 0); to.restore(); };
   black.fillStyle = '#000';
   black.fillRect(0, 0, W, H);
-  put(black, lay, c.blend);
+  put(black, lay, blend);
   put(black, lay, 'destination-in');   // слой над чёрным
   put(lay, g, 'destination-in');       // слой там, где под ним что-то есть
-  put(g, lay, c.blend);
+  put(g, lay, blend);
   put(g, black, 'destination-over');
+}
+// Стык с переходом. xfade смешивает клипы вместе с их прозрачностью и только потом кладёт на нижние дорожки: A × доля + B × доля.
+// Наложение «A поверх целого B» даёт то же, лишь когда оба клипа непрозрачны на весь кадр, иначе сквозь A виден весь B, а слой ниже пропадает.
+// Поэтому стороны складываются в отдельном слое. Шторки и сдвиги делят кадр между клипами, там складывать нечего.
+const MVF_SUM = ['fade', 'fadeblack', 'fadewhite', 'circleopen', 'circleclose', 'zoomin'];
+const mvfSummed = st => !!st && st.cut && MVF_SUM.includes(st.k);
+// закрывает ли клип весь кадр без просветов: тогда стык верен и из обычных слоёв вьюпорта
+function mvfSolid(c, at) {
+  if (c.comp || c.seq || c.adj || c.key || c.blend || c.blur || c.shA || c.rot || (c.op ?? 1) < 1 || mvFadeAt(c, at) < 1) return false;
+  if (c.cl || c.ct || c.cr || c.cb || !/\.(mp4|m4v|mpe?g|ts|m2ts|avi|wmv|flv|jpe?g|bmp)$/i.test(c.path)) return false;
+  const b = mvBox(c);
+  return b.x < 1e-3 && b.y < 1e-3 && b.x + b.w > .999 && b.y + b.h > .999;
 }
 // Кадр дорожек tracks в момент at на чёрном холсте g, у композиции n — на прозрачном. top — номер верхней дорожки, skip — id клипа, который не рисуется,
 // drawn — холсты цвета, уже посчитанные в этом кадре (chromaShow). Клипы уже стоят в позе момента at (kfPose).
@@ -292,7 +313,8 @@ function mvFlat(tracks, g, at, {top = Infinity, skip = -1, drawn, n = null} = {}
     if (tr.off || tr.kind !== 'v' || z > top) return;
     // у стыка с переходом уходящий клип лежит над приходящим, плашка цвета над обоими
     const list = tr.clips.filter(c => c.id !== skip && mvShown(c, at)).map(c => ({c, st: mvTrAt(c, at)})).sort((a, b) => (a.st && a.st.role === 'a' ? 1 : 0) - (b.st && b.st.role === 'a' ? 1 : 0));
-    for (const {c} of list) {
+    const sum = list.some(x => mvfSummed(x.st)) && mvfPad(2, W, H);
+    for (const {c, st} of list) {
       if (c.adj) { if (mvfActs(c, at, d)) mvfAdjust(g, c, at, n ? -1 : no++, d); continue; }
       const {el, ready: here} = mvFlatEl(c, n, at);
       if (!here) ready = false;
@@ -303,28 +325,37 @@ function mvFlat(tracks, g, at, {top = Infinity, skip = -1, drawn, n = null} = {}
         if (n) src = l && w && h && chromaRun(l, el, c, w, h) ? l.cv : el;
         else src = l && drawn && drawn.has(l.cv) ? l.cv : chromaPaint(el, c) || el;
       }
-      if (n && MVF_VOID.includes(c.blend)) mvFlatVoid(g, c, src, at, d);
+      if (sum && mvfSummed(st)) mvFlatDraw(sum, {...c, blend: 'plus-lighter'}, src, at, d, true);
+      else if (n && MVF_VOID.includes(c.blend)) mvFlatVoid(g, c, src, at, d);
       else mvFlatDraw(g, c, src, at, d);
     }
     for (const {c, st} of list) {
       const bg = st && (st.role === 'b' || !st.cut) && mvTrLook(st).bg;
       if (!bg) continue;
-      g.save();
-      g.globalAlpha = bg.a;
-      g.globalCompositeOperation = c.blend === 'plus-lighter' ? 'lighter' : c.blend || 'source-over';
-      g.fillStyle = bg.color;
-      g.fillRect(0, 0, W, H);
-      g.restore();
+      const to = sum && mvfSummed(st) ? sum : g;   // цвет стыка входит в смесь до наложения
+      to.save();
+      to.globalAlpha = bg.a;
+      to.globalCompositeOperation = to === g ? mvfMode(c.blend) : 'source-over';
+      to.fillStyle = bg.color;
+      to.fillRect(0, 0, W, H);
+      to.restore();
+    }
+    if (sum) {
+      const blend = list.find(x => mvfSummed(x.st)).c.blend;   // у стыка режим наложения общий (mvTrMap)
+      if (n && MVF_VOID.includes(blend)) mvFlatOnVoid(g, sum, blend);
+      else { g.save(); g.globalCompositeOperation = mvfMode(blend); g.drawImage(sum.canvas, 0, 0); g.restore(); }
     }
   });
   return ready;
 }
 
 // ---------- холст во вьюпорте ----------
-// номер дорожки верхней корректировки, которая сейчас что-то меняет; -1 — такой нет
+// Номер верхней дорожки, которой нужен холст: корректировка, которая сейчас что-то меняет, или стык с переходом у клипа с просветами.
+// -1 — такой нет
 function mvFlatTop(at) {
   let top = -1;
-  tkTracks.forEach((tr, z) => { if (tr.kind === 'v' && !tr.off && tr.clips.some(c => c.adj && mvShown(c, at) && mvfActs(c, at))) top = z; });
+  const needs = c => mvShown(c, at) && (c.adj ? mvfActs(c, at) : mvfSummed(mvTrAt(c, at)) && !mvfSolid(c, at));
+  tkTracks.forEach((tr, z) => { if (tr.kind === 'v' && !tr.off && tr.clips.some(needs)) top = z; });
   return top;
 }
 // Из mvLook, когда слои уже на местах. drawn — холсты цвета этого кадра.

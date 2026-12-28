@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"regexp"
@@ -161,10 +162,22 @@ func TestTimelineTransLevels(t *testing.T) {
 func TestTransUpper(t *testing.T) {
 	m := newMontFixture(t)
 	gray, black := m.color("gray.mp4", "0xb0b0b0", 160, 120, 10, 1, 0), m.color("black.mp4", "black", 160, 120, 10, 1, 0)
-	for _, kind := range []string{"fade", "circleclose", "zoomin", "wipeleft", "fadeblack"} {
+	for _, kind := range []string{"fade", "circleclose", "zoomin", "wipeleft", "fadeblack", "fadewhite"} {
 		tr := &Trans{Kind: kind, Dur: 0.4}
 		c := Clip{Path: gray, Len: 1, TrIn: tr, TrOut: tr}
-		m.same("верхняя дорожка: "+kind, tracks([]Clip{c}), tracks([]Clip{{Path: black}}, []Clip{c}), formats["mp4"], 4, 1.8)
+		mean := 1.8
+		if kind == "fadewhite" {
+			mean = 2.5 // белый цвет перехода делится на малую прозрачность, округление до двух уровней
+		}
+		m.same("верхняя дорожка: "+kind, tracks([]Clip{c}), tracks([]Clip{{Path: black}}, []Clip{c}), formats["mp4"], 4, mean)
+	}
+	// через белое поверх серого: под краем перехода из пустоты виден нижний слой, цвет плашки не темнеет
+	under := Clip{Path: m.color("under.mp4", "0x606060", 160, 120, 10, 1, 0)}
+	over := Clip{Path: gray, Len: 1, W: 0.4, H: 0.4, TrIn: &Trans{Kind: "fadewhite", Dur: 0.4}}
+	white, ww := m.adjFrames(tracks([]Clip{under}, []Clip{over}), formats["mp4"])
+	// доли плашки по формуле xfade: 0, 0.94, 0.66; если цвет темнеет дважды, выходит 232 и 143
+	for i, want := range []float64{0x60, 246, 201} {
+		m.near(fmt.Sprintf("через белое, кадр %d", i), pxAt(white[i], ww, 150, 110), [3]float64{want, want, want}, 6)
 	}
 	// в файле с прозрачностью цвет остаётся своим, меняется только прозрачность
 	c := Clip{Path: gray, Len: 1, Op: opv(0.999), TrOut: &Trans{Kind: "fade", Dur: 0.4}}

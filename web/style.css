@@ -982,7 +982,8 @@
   /* композиции: имя на месте строки или вкладки, раздел инспектора */
   .cm-ren[type=text]{position:absolute;left:4px;right:4px;top:50%;transform:translateY(-50%);box-sizing:border-box;width:calc(100% - 8px);height:24px;padding:0 6px;font-size:12px;border:1px solid var(--acc);border-radius:6px;outline:0;z-index:3}
   .mt-comp .meta,.tk-tab{position:relative}
-  .mt-panel .cm-name input{flex:1;min-width:0}
+  .mt-panel .mt-row.cm-name{grid-template-columns:auto minmax(0,1fr);gap:10px}
+  .mt-panel .cm-name input{width:100%;min-width:0;box-sizing:border-box}
   #mtCompInfo>div{display:flex;justify-content:space-between;gap:12px}
   #mtCompInfo b{display:inline;margin:0;text-align:right}
   .tk-wave{position:absolute;left:0;top:0;height:100%;opacity:.8;pointer-events:none}

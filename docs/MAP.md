@@ -182,6 +182,8 @@
 | `subs_chunks.go` | «Слов на экране»: `Subs.Chunk`, нарезка реплик на куски `subsChunks` (в `subsPlan` до вжигания и дорожки), времена `subsChunkTimes`; зеркало `subChunks` в `web/js/subfx.js` (вызов в `mvSubsDraw`), список `#mtSubsChunk`. Проверка: `TestSubsChunks` |
 | `files.go` | `dataDir`, `ffDir`, `cacheDir`, `modelDir`, `toolDir`, `migrateData`, `dropDir`, `ffPath`, `findFFmpeg`, `isTemp`, `fileExists`, `fileSize`, `walkMedia`, `expandPaths`, `openFolder`, `safeName`, `outPath` |
 | `cache.go` | чистка кэша: `cacheTidy`, `textDir`, `textPrune` |
+| `hide_windows.go`, `hide_other.go` | `hide`: дочерние процессы без чёрного окна консоли |
+| `screenloupe_windows.go` | лупа пипетки поверх всего экрана: заменяет курсор, рисует из снимка экрана |
 | `storage.go` | что занимает программа, очистка кэша, удаление моделей, статистика: `dirSize`, `storageParts`, `cacheClear`, `whisperRemove`, `Stats`, `statsAdd`, `readStats` |
 | `ffargs.go` | `probe`, `gifFilter`, `planRate`, `rateArgs`, `fitCodecLimits`, `isStandardFPS`, `buildArgs`, `num`, `mbStr` |
 | `convert.go` | `run`, `finishBatch`, `convert`, `encodeTarget`, `runFF`, `set`, `kept`; пишет всегда во временный файл (`partPath`, `partDir`, `seqPlace` в `sequence.go`) |
