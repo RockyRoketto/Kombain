@@ -4,9 +4,10 @@
 // Настройки всех эффектов лежат вместе: выбрал другой эффект и вернулся — свои настройки на месте.
 const SUBFX_CPS = 20, SUBFX_BLINK = .5, SUBFX_END = .85, SUBFX_CUR_W = .06;   // ширина курсора от высоты строки, как subsFxCurW
 const SUBFX_DUR = .3, SUBFX_BOUNCE = .15, SUBFX_PEAK = .6;   // как subsFxDur, subsFxPeak; отскок по умолчанию при первом выборе
+const SUBFX_POPS = ['shake', 'glitch', 'flip', 'fade', 'blur'];   // рисует subFxPopPaint, настройки в #mtSubsFxPop
 function subFxLoad(f) {
-  return {k: ['type', 'word', 'kar', 'act', 'shake', 'glitch', 'flip'].includes(f.k) ? f.k : '',
-    ...(f.str >= .1 && f.str <= 1 ? {str: f.str} : {}), hit: f.hit === true,...(f.cps >= 1 && f.cps <= 100 ? {cps: f.cps} : {}),
+  return {k: ['type', 'word', 'kar', 'act', 'shake', 'glitch', 'flip', 'fade', 'blur'].includes(f.k) ? f.k : '',
+    ...(f.str >= .1 && f.str <= 1 ? {str: f.str} : {}), hit: f.hit === true, ...(typeof f.out === 'boolean' ? {out: f.out} : {}), ...(f.cps >= 1 && f.cps <= 100 ? {cps: f.cps} : {}),
     ...(/^#[0-9a-f]{6}$/i.test(f.hi) ? {hi: f.hi} : {}), ...(f.big >= 0 && f.big <= .3 ? {big: f.big} : {}), keep: f.keep === true, soft: f.soft === true,
     cur: /^#[0-9a-f]{6}$/i.test(f.cur) ? f.cur : '', blink: f.blink === true,
     ...(f.dur >= .1 && f.dur <= .6 ? {dur: f.dur} : {}), ...(f.bounce >= 0 && f.bounce <= .3 ? {bounce: f.bounce} : {}),
@@ -201,6 +202,7 @@ function subFxKarIsOn(ch, m, i, u) {
 const subFxKarMeasure = font => {
   const g = (subFxKarMeasure.g ||= document.createElement('canvas').getContext('2d'));
   g.font = `${100 / mvSubLine(font)}px "${font}"`;
+  g.fontKerning = 'none';   // как .mv-subs и libass
   return s => g.measureText(s).width / 100;   // в высотах строки, как textWidth / size
 };
 const subFxKarEl = (k, cls) => { const b = document.createElement('b'); b.className = cls; b.textContent = b.dataset.t = k.text; k.el = b; return b; };
@@ -354,17 +356,22 @@ function subFxFill() {
   if (!s) return;
   const fx = s.fx || {};
   for (const b of $('mtSubsFx').children) b.classList.toggle('on', b.dataset.fx === (fx.k || ''));
-  mtSum('mtSumSubsFx', {type: t('mt.fxType'), word: t('mt.fxWord'), kar: t('mt.fxKar'), act: t('mt.fxAct'), shake: t('mt.fxShake'), glitch: t('mt.fxGlitch'), flip: t('mt.fxFlip')}[fx.k] || '');
-  const pop = ['shake', 'glitch', 'flip'].includes(fx.k);
+  mtSum('mtSumSubsFx', {type: t('mt.fxType'), word: t('mt.fxWord'), kar: t('mt.fxKar'), act: t('mt.fxAct'), shake: t('mt.fxShake'), glitch: t('mt.fxGlitch'), flip: t('mt.fxFlip'), fade: t('mt.fxFade'), blur: t('mt.fxBlur')}[fx.k] || '');
+  const pop = SUBFX_POPS.includes(fx.k);
   $('mtSubsFxPop').classList.toggle('hide', !pop);
   if (pop) {
-    $('mtSubsStrRow').classList.toggle('hide', fx.k === 'flip');
+    $('mtSubsStrRow').classList.toggle('hide', !['shake', 'glitch', 'blur'].includes(fx.k));
     $('mtSubsHitRow').classList.toggle('hide', fx.k !== 'shake');
-    $('mtSubsFDurRow').classList.toggle('hide', fx.k !== 'flip');
+    $('mtSubsFDurRow').classList.toggle('hide', !['flip', 'fade', 'blur'].includes(fx.k));
+    $('mtSubsFDurRow').firstElementChild.textContent = t({flip: 'mt.flipDur', fade: 'mt.fxLDur'}[fx.k] || 'mt.fxWDur');
+    $('mtSubsFCpsRow').classList.toggle('hide', fx.k !== 'fade');
+    $('mtSubsOutRow').classList.toggle('hide', fx.k !== 'fade');
+    mtVal('mtSubsFCps', fx.cps || SUBFX_CPS);
+    $('mtSubsOut').checked = !!fx.out;
     mtVal('mtSubsStr', Math.round((fx.str ?? SUBFX_POP.str) * 100));
     $('mtSubsHit').checked = !!fx.hit;
     mtVal('mtSubsFDur', fx.dur || SUBFX_DUR);
-    $('mtSubsPopNote').textContent = {shake: t('mt.fxShakeNote'), glitch: t('mt.fxGlitchNote'), flip: t('mt.fxFlipNote')}[fx.k];
+    $('mtSubsPopNote').textContent = {shake: t('mt.fxShakeNote'), glitch: t('mt.fxGlitchNote'), flip: t('mt.fxFlipNote'), fade: t('mt.fxFadeNote'), blur: t('mt.fxBlurNote')}[fx.k];
   }
   $('mtSubsFxAct').classList.toggle('hide', fx.k !== 'act');
   $('mtSubsActHi').value = fx.hi || SUBFX_ACT.hi;
@@ -401,8 +408,9 @@ $('mtSubsFx').addEventListener('click', e => {
   else if (k === 'word' && !('bounce' in fx)) subFxSet({k, dur: fx.dur || SUBFX_DUR, bounce: SUBFX_BOUNCE});
   else if (k === 'kar' && !('m' in fx)) subFxSet({k, m: 'jump', ...SUBFX_KAR});
   else if (k === 'act' && !('hi' in fx)) subFxSet({k, ...SUBFX_ACT, soft: true});
-  else if (['shake', 'glitch'].includes(k) && !('str' in fx)) subFxSet({k, ...SUBFX_POP});
+  else if (['shake', 'glitch', 'blur'].includes(k) && !('str' in fx)) subFxSet({k, ...SUBFX_POP});
   else if (k === 'flip' && !('dur' in fx)) subFxSet({k, dur: SUBFX_DUR});
+  else if (k === 'fade' && !('out' in fx)) subFxSet({k, cps: fx.cps || SUBFX_CPS, dur: fx.dur || SUBFX_DUR, out: true});
   else subFxSet({k});
 });
 mtColor('mtSubsActHi', v => tkSubs && mtSubsLive({fx: {...(tkSubs.fx || {}), hi: v}}));
@@ -436,23 +444,69 @@ function subFxHash(a, b) {
 }
 // громкий кусок: «!» или слово из двух и более букв целиком верхним регистром, как subsHit
 const subFxHit = text => text.includes('!') || text.split(/\s+/).some(w => { const l = [...w].filter(c => /\p{L}/u.test(c)); return l.length >= 2 && l.every(c => c !== c.toLowerCase()); });
-// свечение неона text-shadow: три слоя, ближний узкий, дальний широкий
+// ---------- затухание по буквам, из размытия ----------
+// Зеркало subs_fade.go. Затухание: буквы — <em class="mv-subs-l">, строки как у остальных (subFxKarLay). Из размытия: слово на время
+// наводки рисуют ::before (чёрный силуэт) и ::after (заливка), размытые порознь, как два слоя при вжигании.
+const SUBFX_FADE_BOTH = .45, SUBFX_BLUR = {max: .3, cap: 100, sigma: .845};   // sigma: гауссова сигма на единицу \blur в libass, замерена
+// шаг между буквами и время одной буквы, как subsFadeTimes
+function subFxFadeTimes(fx, n, dur) {
+  const lim = (fx.out ? SUBFX_FADE_BOTH : SUBFX_END) * dur, one = Math.min(fx.dur || SUBFX_DUR, lim / 2);
+  return [n > 1 ? Math.min(1 / (fx.cps || SUBFX_CPS), (lim - one) / (n - 1)) : 0, one];
+}
+// буквы кусков: знак, который ставится на предыдущую букву, остаётся с ней, но в счёт идёт, как в subsFxFade
+function subFxFadeSplit(ch) {
+  const ls = [];
+  let n = 0;
+  for (const k of ch) {
+    k.el.textContent = '';
+    for (const r of k.text) {
+      if (r === ' ') { k.el.append(r); continue; }
+      const last = k.el.lastChild;
+      if (/\p{M}/u.test(r) && last && last.nodeType === 1) last.textContent = last.dataset.t += r;
+      else { const e = document.createElement('em'); e.className = 'mv-subs-l'; e.textContent = e.dataset.t = r; k.el.append(e); ls.push({el: e, i: n}); }
+      n++;
+    }
+  }
+  return {ls, n};
+}
+function subFxFadePaint(rec, fx, u, dur) {
+  const {ls, n} = rec.letters ||= subFxFadeSplit(rec.ch), [step, one] = subFxFadeTimes(fx, n, dur), out = dur - (n - 1) * step - one;
+  const ramp = v => Math.min(Math.max(v / one, 0), 1);
+  for (const {el, i} of ls) {
+    const a = Math.min(ramp(u - i * step), fx.out ? 1 - ramp(u - out - i * step) : 1);
+    el.style.opacity = a < 1 ? a.toFixed(3) : '';
+  }
+}
+function subFxBlurPaint(ch, fx, u, dur, s) {
+  const H = mvCanvasDims().h, max = Math.min(SUBFX_BLUR.max * s.size * H * (fx.str ?? SUBFX_POP.str), SUBFX_BLUR.cap) * SUBFX_BLUR.sigma * mvCv.clientHeight / H;
+  for (const k of ch) {
+    const d = Math.min(fx.dur || SUBFX_DUR, dur - k.t), p = u < k.t ? 0 : d > 0 ? Math.min((u - k.t) / d, 1) : 1, on = u >= k.t && p < 1;
+    k.el.style.visibility = u < k.t ? 'hidden' : '';
+    k.el.classList.toggle('on', on);
+    if (!on) continue;
+    k.el.style.setProperty('--bl', (max * (1 - p)).toFixed(2) + 'px');
+    k.el.style.setProperty('--ba', p.toFixed(3));
+    k.el.style.setProperty('--bb', s.back ? 0 : (p * p).toFixed(3));
+  }
+}
 function subFxPopPaint(span, cues, line, fx, at, s) {
   const key = 'p' + JSON.stringify([fx.k, cues.map(c => [c.a, c.b, line(c), c.w]), s.font, s.w, s.size, Math.round(mvCv.clientWidth / mvCv.clientHeight * 1000)]);
   if (span.dataset.k !== key) {
     span.dataset.k = key;
     span.textContent = '';
     span.classList.add('mv-subs-kar');
-    subFxKarLay(span, cues, line, s, false, 'mv-subs-p');
+    subFxKarLay(span, cues, line, s, false, {fade: 'mv-subs-f', blur: 'mv-subs-bl'}[fx.k] || 'mv-subs-p');
   }
   const size = s.size * mvCv.clientHeight, str = fx.str ?? SUBFX_POP.str, set = (el, tf, gx, gy) => {
     el.style.transform = tf; el.style.visibility = '';
     el.style.setProperty('--gx', gx === undefined ? '0px' : gx + 'px'); el.style.setProperty('--gy', (gy || 0) + 'px');
     el.classList.toggle('gl', gx !== undefined);
   };
-  for (const {c, ch} of span._kar || []) {
-    const u = at - c.a, dur = c.b - c.a;
-    if (fx.k === 'shake') {
+  for (const rec of span._kar || []) {
+    const {c, ch} = rec, u = at - c.a, dur = c.b - c.a;
+    if (fx.k === 'fade') subFxFadePaint(rec, fx, u, dur);
+    else if (fx.k === 'blur') subFxBlurPaint(ch, fx, u, dur, s);
+    else if (fx.k === 'shake') {
       ch.forEach((k, i) => {
         const j = Math.floor((u - k.t) / SUBFX_STEP + 1e-9);
         if (u < k.t || j >= SUBFX_SHAKE_STEPS || (fx.hit && !subFxHit(k.text))) return set(k.el, '');
@@ -486,6 +540,8 @@ function subFxPopPaint(span, cues, line, fx, at, s) {
   }
 }
 mtRow('mtSubsStr', .25, v => tkSubs && mtSubsLive({fx: {...(tkSubs.fx || {}), str: Math.round(Math.min(Math.max(v, 10), 100)) / 100}}));
+mtRow('mtSubsFCps', .25, v => tkSubs && mtSubsLive({fx: {...(tkSubs.fx || {}), cps: Math.round(Math.min(Math.max(v, 1), 100))}}));
+$('mtSubsOut').addEventListener('change', () => { $('mtSubsOut').blur(); subFxSet({out: $('mtSubsOut').checked}); });
 mtRow('mtSubsFDur', .005, v => tkSubs && mtSubsLive({fx: {...(tkSubs.fx || {}), dur: Math.round(Math.min(Math.max(v, .1), .6) * 100) / 100}}));
 $('mtSubsHit').addEventListener('change', () => { $('mtSubsHit').blur(); subFxSet({hit: $('mtSubsHit').checked}); });
 // ---------- готовые стили ----------

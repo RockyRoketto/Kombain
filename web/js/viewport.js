@@ -110,7 +110,7 @@ function mvSubsDraw() {
   // эффект (subfx.js): span по частям, перерисовка только при смене букв или курсора
   const fx = s.fx && s.fx.k === 'type' ? s.fx : null, parts = fx && cues.map(c => subFxParts(fx, c, line(c), tkAt)), key = fx ? JSON.stringify([parts, fx.cur]) : text;
   const kar = !!(s.fx && s.fx.k === 'kar'), act = !!(s.fx && s.fx.k === 'act');
-  const pop = !!(s.fx && ['shake', 'glitch', 'flip'].includes(s.fx.k));
+  const pop = !!(s.fx && SUBFX_POPS.includes(s.fx.k));
   if (!kar && !act && !pop) span.classList.remove('mv-subs-kar');
   if (kar) subFxKarPaint(span, cues, line, s.fx, tkAt, s);
   else if (act) subFxActPaint(span, cues, line, s.fx, tkAt, s);

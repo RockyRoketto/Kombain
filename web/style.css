@@ -319,7 +319,7 @@
   /* Рукописные и декоративные шрифты выступают за строку (хвосты, росчерки). Браузер считает область перерисовки по границам слоя
      и прошлой отрисовки; недооценка оставляла куски выступов после исчезновения реплики. Свой слой убирается целиком, а невидимая
      подушка в 1em делает его границы с запасом. */
-  .mv-subs{will-change:transform}
+  .mv-subs{will-change:transform;font-kerning:none}   /* libass кернинг не применяет: с ним слова в просмотре уже, чем в ролике */
   .mv-subs::before{content:'';position:absolute;left:-1em;right:-1em;top:-1em;bottom:-1em;pointer-events:none}
   .mv-subs-t{flex:1;min-width:0;text-wrap:balance}   /* как WrapStyle 0 в libass: строки выравниваются по длине, верхняя не набивается до края */
   .mv-subs b,.mv-subs em{font:inherit}
@@ -333,6 +333,13 @@
   .mv-subs-p::before,.mv-subs-p::after{content:attr(data-t);position:absolute;left:0;top:0;opacity:0;-webkit-text-stroke:0;pointer-events:none}
   .mv-subs-p.gl::before{opacity:.62;color:#f00;transform:translate(calc(-1 * var(--gx)),var(--gy))}
   .mv-subs-p.gl::after{opacity:.62;color:#0ff;transform:translate(var(--gx),calc(-1 * var(--gy)))}
+  .mv-subs-l{position:relative;-webkit-text-fill-color:transparent}   /* затухание по буквам: заливка в ::after поверх обводок соседних букв, как у libass */
+  .mv-subs-l::after{content:attr(data-t);position:absolute;left:0;top:0;z-index:1;-webkit-text-stroke:0;-webkit-text-fill-color:currentcolor;pointer-events:none}
+  .mv-subs-bl{display:inline-block;position:relative;white-space:nowrap}   /* из размытия (subFxBlurPaint) */
+  .mv-subs-bl.on{-webkit-text-fill-color:transparent;-webkit-text-stroke-color:transparent}
+  .mv-subs-bl.on::before,.mv-subs-bl.on::after{content:attr(data-t);position:absolute;left:0;top:0;filter:blur(var(--bl));pointer-events:none}
+  .mv-subs-bl.on::before{z-index:-1;opacity:var(--bb);-webkit-text-fill-color:#000;-webkit-text-stroke-color:#000}
+  .mv-subs-bl.on::after{opacity:var(--ba);-webkit-text-stroke:0;-webkit-text-fill-color:currentcolor}
   .mv-subs-a{display:inline-block;white-space:nowrap}   /* активное слово: scale от середины, поля раздвигают соседей (subFxActPaint) */
   .mv-subs-k::after{content:attr(data-t);position:absolute;left:0;top:0;color:var(--kc);-webkit-text-stroke:0;clip-path:inset(0 calc(100% - var(--kp,0%)) 0 0)}
   .mv-subs-cur{border-left:var(--curw,2px) solid;margin-right:calc(-1 * var(--curw,2px));-webkit-text-stroke:0}

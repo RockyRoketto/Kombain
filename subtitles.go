@@ -92,6 +92,9 @@ type SubFx struct {
 	// Hit — тряска только на громких словах (ВЕРХНИМ РЕГИСТРОМ или с «!»); у переворота время раскрытия — Dur
 	Str float64 `json:"str,omitempty"`
 	Hit bool    `json:"hit,omitempty"`
+	// «затухание по буквам», «из размытия» (subs_fade.go): Cps — букв в секунду, Dur — время одной буквы или слова, Str — сила размытия;
+	// Out — в конце реплики буквы так же гаснут
+	Out bool `json:"out,omitempty"`
 }
 
 const (
@@ -613,6 +616,20 @@ func (s Subs) fit() Subs {
 			s.Fx.Dur = subsFxDur
 		}
 		s.Fx.Dur = min(max(s.Fx.Dur, 0.1), 0.6)
+	case "fade", "blur":
+		f := s.Fx
+		s.Fx = SubFx{K: f.K, Dur: min(max(f.Dur, 0.1), 0.6)}
+		if f.Dur <= 0 {
+			s.Fx.Dur = subsFxDur
+		}
+		if f.K == "fade" {
+			s.Fx.Out, s.Fx.Cps = f.Out, min(max(f.Cps, 1), 100)
+			if f.Cps <= 0 {
+				s.Fx.Cps = subsFxCps
+			}
+		} else if s.Fx.Str = min(max(f.Str, 0.1), 1); f.Str <= 0 {
+			s.Fx.Str = subsStrDef
+		}
 	default:
 		s.Fx = SubFx{}
 	}
@@ -678,7 +695,7 @@ func subsASS(cues []SubCue, s Subs, w, h int) string {
 		}
 		if c.End > c.Start {
 			if f := map[string]func(SubCue, string, Subs, int, int, string, *strings.Replacer) string{
-				"shake": subsFxShake, "glitch": subsFxGlitch, "flip": subsFxFlip,
+				"shake": subsFxShake, "glitch": subsFxGlitch, "flip": subsFxFlip, "fade": subsFxFade, "blur": subsFxBlur,
 			}[s.Fx.K]; f != nil {
 				sb.WriteString(f(c, text, s, w, h, place, esc))
 				continue
@@ -785,6 +802,33 @@ func subsTrackCodec(f Format) string {
 	return ""
 }
 
+// subsWhole: реплики для вжигания между метками вывода, с настоящими началом и концом: от них считается эффект, и обрезанная
+// реплика начинала бы его заново. Если реплика началась до метки, её время от начала результата было бы меньше нуля, а ASS так не умеет:
+// тогда времена остаются от начала монтажа, а кадры на время вжигания сдвигаются на shift секунд.
+func subsWhole(cues []SubCue, offset, dur float64) (out []SubCue, shift float64) {
+	for _, c := range cues {
+		if c.End > offset && c.Start < offset+dur {
+			out = append(out, c)
+			if c.Start < offset {
+				shift = offset
+			}
+		}
+	}
+	if shift > 0 {
+		return out, shift
+	}
+	for i := range out {
+		c := &out[i]
+		c.Start, c.End = c.Start-offset, c.End-offset
+		w := make([]float64, len(c.W))
+		for k, v := range c.W {
+			w[k] = v - offset
+		}
+		c.W = w
+	}
+	return out, 0
+}
+
 // subsPlan дополняет готовый план монтажа субтитрами. inputs — сколько входов уже занято.
 // Реплик между метками нет: результат просто без субтитров.
 func subsPlan(si *srcInfo, sub Subs, f Format, offset float64, inputs int) error {
@@ -800,7 +844,9 @@ func subsPlan(si *srcInfo, sub Subs, f Format, offset float64, inputs int) error
 			return err
 		}
 	}
-	cues := subsChunks(subsRange(all, offset, si.dur), sub.Chunk) // куски и для дорожки в файле: там они так же сменяются
+	// куски и для дорожки в файле: там они так же сменяются. Режутся до меток вывода, иначе у разрезанной реплики они другие
+	chunks := subsChunks(subsRange(all, 0, math.MaxFloat64), sub.Chunk)
+	cues := subsRange(chunks, offset, si.dur)
 	if len(cues) == 0 {
 		return nil
 	}
@@ -816,7 +862,8 @@ func subsPlan(si *srcInfo, sub Subs, f Format, offset float64, inputs int) error
 	if !burn {
 		return nil
 	}
-	name, err := subsTemp(".ass", subsASS(cues, sub, si.w, si.h))
+	burned, shift := subsWhole(chunks, offset, si.dur)
+	name, err := subsTemp(".ass", subsASS(burned, sub, si.w, si.h))
 	if err != nil {
 		return err
 	}
@@ -824,7 +871,11 @@ func subsPlan(si *srcInfo, sub Subs, f Format, offset float64, inputs int) error
 		return errors.New("subs: no video output")
 	}
 	// [v] в графе всего один: это конец видео. Метка меняется на промежуточную, субтитры встают последним шагом.
-	si.graph = strings.Replace(si.graph, "[v]", "[vb]", 1) + ";[vb]ass=filename=" + subsFilterPath(name) + "[v]"
+	pre, post := "", ""
+	if shift > 0 { // целые деления шкалы туда и обратно: кадры остаются на своих местах
+		pre, post = fmt.Sprintf("setpts=PTS+round(%.6f/TB),", shift), fmt.Sprintf(",setpts=PTS-round(%.6f/TB)", shift)
+	}
+	si.graph = strings.Replace(si.graph, "[v]", "[vb]", 1) + ";[vb]" + pre + "ass=filename=" + subsFilterPath(name) + post + "[v]"
 	return nil
 }
 
