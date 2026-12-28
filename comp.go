@@ -198,7 +198,7 @@ func (b *tlBuild) comp(c *tlClip, wide, wantV, wantA bool) error {
 	w, h, deep := c.si.w, c.si.h, b.deep
 
 	tracks, _ := tlPlace(c.sub.tracks, b.fps)
-	from, n := int(c.from*b.fps+0.5), int(math.Ceil(float64(c.shown()-c.pad)*c.Speed-1e-6))
+	from, n := int((c.from-c.lead(b.fps))*b.fps+0.5), int(math.Ceil(float64(c.shown()-c.pad)*c.Speed-1e-6))
 	if c.Speed != 1 { // запас на округление скорости
 		n++
 	}

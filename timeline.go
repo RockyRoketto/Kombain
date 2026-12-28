@@ -785,7 +785,8 @@ func tlInput(c tlClip, fps float64) []string {
 	if c.photo {
 		return append(a, "-loop", "1", "-framerate", rateStr(fps), "-t", secs(c.cut), "-i", c.path)
 	}
-	return append(a, "-ss", secs(c.from), "-t", secs(c.cut), "-i", c.path)
+	lead := c.lead(fps)
+	return append(a, "-ss", secs(c.from-lead), "-t", secs(c.cut+lead), "-i", c.path)
 }
 
 // tlVideoGraph: у каждой дорожки своя склейка, потом они ложатся друг на друга.
@@ -1155,7 +1156,7 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 		chain = append(chain, "reverse")
 	}
 	if c.Speed != 1 {
-		chain = append(chain, "setpts=PTS/"+strconv.FormatFloat(c.Speed, 'f', -1, 64), "fps="+rate)
+		chain = append(chain, tlSpeed(c.Speed, c.lead(fps), rate)...)
 	}
 	pad := ""
 	if c.pad > 0 { // начало стыка, на которое не хватило файла
@@ -1179,6 +1180,32 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 	// у нижней дорожки под клипом чёрный фон, у верхней слой уходит в прозрачность
 	chain = append(chain, tlFades(c, fps, "fade", "setpts", bg != "black")...)
 	return strings.Join(chain, ",")
+}
+
+// tlSpeed: в кадре n стоит кадр файла, который к этому моменту уже начался, — floor(n·speed), как в просмотре.
+// После fps время идёт целыми кадрами: без settb метки после деления слипались бы, и fps брал бы последний из слипшихся,
+// на кадр-два позже. Тысячная кадра — запас на округление меток, чтобы кадр ровно на границе не ушёл в следующий.
+// lead: сколько секунд файла прочитано до начала клипа (tlClip.lead).
+func tlSpeed(speed, lead float64, rate string) []string {
+	s, fps := strconv.FormatFloat(speed, 'f', -1, 64), "fps="+rate+":round=up"
+	if lead > 0 {
+		return []string{"settb=AVTB", fmt.Sprintf("setpts=(PTS-%s/TB)/%s-0.001/(%s*TB)", secs(lead), s, rate), fps + ":start_time=0"}
+	}
+	return []string{"settb=AVTB", fmt.Sprintf("setpts=PTS/%s-0.001/(%s*TB)", s, rate), fps}
+}
+
+// lead: у клипа со скоростью метка вывода или стык с переходом попадают и между кадрами файла. Показывать надо кадр, который уже идёт,
+// а -ss взял бы следующий, поэтому файл читается с начала этого кадра. Сетка кадров идёт от начала клипа.
+func (c tlClip) lead(fps float64) float64 {
+	if c.photo || c.Reverse || c.Speed == 1 {
+		return 0
+	}
+	x := (c.from - c.From) * fps
+	d := (x - math.Floor(x+1e-3)) / fps
+	if d < 1e-3/fps || d > c.from {
+		return 0
+	}
+	return d
 }
 
 // tlOpChain: непрозрачность слоя, своя или по ключам. Множитель считает geq раз в кадр на картинке 2×2 и растягивает до кадра,
@@ -1603,6 +1630,9 @@ func tlAudioGraph(tracks [][]tlClip, fps float64, total int, tag string) []strin
 			}
 			sounds = append(sounds, c)
 			chain := []string{"asetpts=PTS-STARTPTS", fmt.Sprintf("aformat=sample_rates=%d:channel_layouts=stereo", tlAudioHz)}
+			if lead := c.lead(fps); lead > 0 { // картинке нужен целый кадр, звуку лишнее
+				chain = append(chain, "atrim=start="+secs(lead), "asetpts=PTS-STARTPTS")
+			}
 			if fix := c.noise.chain(c.Denoise); fix != nil { // до реверса и скорости: профиль снят с файла как есть
 				chain = append(append(chain, soundFormat), fix...)
 			}

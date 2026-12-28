@@ -217,7 +217,7 @@
 | `transitions.go` | переходы на краю клипа: `Trans`, `tlTransKinds`, `tlEdge`, `tlMeet`, `tlTransitions`, `extend`, `shown`, `tlTransFades` |
 | `project.go` | файл проекта монтажа: `.kb`, старый `.k9000` читается (`isProjectFile`); `writeProject`, `readProject`; иконка и открытие двойным щелчком: `addProjectType`, `writeProjectType` в `install_windows.go`, приём: `addIncoming` в `state.go`, `mtProjectIncoming` в `web/js/montage.js` |
 | `keyframes.go` | ключевые кадры рамки слоя, непрозрачности, громкости, эффектов, цвета и кадрирования: `Keys`, `kfEase`, `kfAt`, `kfExpr`, `kfPrep`, `kfCropBars`, `kfPlace` |
-| `timeline.go` | дорожки: `Project`, `Track`, `Clip`, `tlRead`, `tlPrepare`, `tlCanvas`, `tlPlace`, `tlRange`, `tlCut`, `timelineInfo`, `tlPlan`, `tlBuild`, `cmdLen`, `spillGraph`, `tlVideoGraph`, `tlClipChain`, `tlBoxChain`, `tlAudioGraph`, строка в очереди `montRow` |
+| `timeline.go` | дорожки: `Project`, `Track`, `Clip`, `tlRead`, `tlPrepare`, `tlCanvas`, `tlPlace`, `tlRange`, `tlCut`, `timelineInfo`, `tlPlan`, `tlBuild`, `cmdLen`, `spillGraph`, `tlVideoGraph`, `tlClipChain`, скорость `tlSpeed` и `tlClip.lead` (тест `speed_test.go`), `tlBoxChain`, `tlAudioGraph`, строка в очереди `montRow` |
 | `colorspace.go` | цвет в монтаже: метка матрицы у непомеченных входов (`matrixGuess`), перевод HD-результата в BT.709 (`tlColorOut`); тест `colorspace_test.go` |
 | `mem_windows.go`, `mem_other.go` | `availableRAM`: сколько памяти свободно |
 | `sounds.go` | `systemSounds`: какие звуки Windows есть на компьютере |
