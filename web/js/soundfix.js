@@ -2,7 +2,7 @@
 // Считает soundfix.go. Для шума программа готовит копию звука тем же фильтром, что и в результате; пока её нет, играет исходный звук.
 // Прибавка громкости слышна сразу: это усилитель и лимитер на пути клипа (sfNodes).
 const sfHeard = c => !tkPhoto(c) && c.part !== 'v' && (c.part === 'a' || !!(mtFile(c.path) || {}).audio || (mtFile(c.path) || {}).kind === 'a');
-const sfOn = c => c.dn > 0 && sfHeard(c);
+const sfOn = c => c.dn > 0 && !c.comp && sfHeard(c);
 const sfGain = c => c && c.lvl ? Math.pow(10, c.lvl / 20) : 1;
 const sfDb = v => t('sf.db', {v: (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(mtRnd(v, 1))).replace('.', lang === 'ru' ? ',' : '.')});
 const sfName = n => t(['anim.none', 'sf.n1', 'sf.n2', 'sf.n3'][n]);
@@ -48,7 +48,7 @@ async function sfPoll(id, j) {
 // зовёт mvPrep: копии, которые больше не нужны, останавливаются
 function sfPrep() {
   const want = new Map();
-  for (const c of tkClips()) if (sfOn(c)) want.set(sfId(c), c);
+  for (const c of tkAllClips()) if (sfOn(c)) want.set(sfId(c), c);
   for (const [id, j] of sfCopies.busy) {
     if (want.has(id)) continue;
     clearTimeout(j.timer);
@@ -93,7 +93,7 @@ function sfNodes(e, c) {
 const sfMeasuring = new Set();   // id клипов, громкость которых сейчас измеряется
 // Замер идёт в фоне. fresh: включили сейчас, это один шаг отмены; иначе прибавка уточняется молча (сменили «Убрать шум»)
 async function sfMeasure(clips, fresh) {
-  const jobs = clips.map(c => ({id: c.id, path: c.path, from: c.from, len: c.len, dn: c.dn || 0}));
+  const jobs = clips.filter(c => !c.comp).map(c => ({id: c.id, path: c.path, from: c.from, len: c.len, dn: c.dn || 0}));   // у композиции файла нет
   jobs.forEach(j => sfMeasuring.add(j.id));
   sfFill();
   const got = [];
@@ -105,7 +105,7 @@ async function sfMeasure(clips, fresh) {
   jobs.forEach(j => sfMeasuring.delete(j.id));
   // пока мерили, клип могли удалить, а шум переключить ещё раз
   const put = () => got.forEach(j => {
-    const c = tkById(j.id);
+    const c = tkAnyClip(j.id);   // вкладку могли сменить
     if (c && c.path === j.path && (c.dn || 0) === j.dn && (fresh || c.lvl !== undefined)) c.lvl = j.gain;
   });
   if (fresh) tkDo(put); else { put(); tkChanged(); }

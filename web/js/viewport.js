@@ -286,14 +286,14 @@ async function mvLowPoll(id, j) {
   }
   mvQualBtn();
 }
-function mvLowPrep() {
+function mvLowPrep() {   // весь проект: копии для закрытых вкладок не бросаются на полпути
   for (const [id, j] of mvLow.busy) {
     if (j.q === mvQual) continue;
     clearTimeout(j.timer);
     mvLow.busy.delete(id);
     api('proxy-stop', {path: j.path, scale: j.q});
   }
-  for (const c of tkClips()) {
+  for (const c of tkAllClips()) {
     if (!mvLowWanted(c)) continue;
     const id = mvLowId(c.path, mvQual);
     if (mvLow.ready.has(id) || mvLow.bad.has(id) || mvLow.busy.has(id)) continue;
@@ -340,21 +340,30 @@ $('mvQualBtn').onclick = () => {
 const mvFps = c => { const it = mtFile(c.path); return it && it.fps > 0 ? it.fps : 30; };
 
 // ---------- холст: тот же размер, что выберет движок (tlCanvas) ----------
-function mvCanvasDims() {
-  if (tkCanvas) return tkCanvas;
+function mvDocDims(d) {
+  if (d.canvas) return d.canvas;
   for (const photos of [false, true]) {
-    for (const tr of tkTracks) {
+    for (const tr of d.tracks) {
       if (tr.kind !== 'v' || tr.off) continue;
-      let best = null;
+      let best = null, size = null;
       for (const c of tr.clips) {
-        const it = mtFile(c.path);
-        if (it && it.w > 0 && tkPhoto(c) === photos && (!best || c.at < best.at)) best = c;
+        if (tkPhoto(c) !== photos || (best && c.at >= best.at)) continue;
+        const it = mvClipDims(c);
+        if (it) { best = c; size = it; }
       }
-      if (best) { const it = mtFile(best.path); return {w: it.w, h: it.h}; }
+      if (size) return {w: size.w, h: size.h};
     }
   }
   return {w: 1920, h: 1080};
 }
+// размер того, что в клипе: файла или кадра композиции; null — ещё не известен
+function mvClipDims(c) {
+  if (c.comp) { const d = tkCompOf(c.comp); return d ? mvDocDims(d) : null; }
+  const it = mtFile(c.path);
+  return it && it.w > 0 ? it : null;
+}
+// холст открытой вкладки, а с клипом — той, где он лежит: картинки текста и фигур рисуются и для закрытых
+const mvCanvasDims = c => mvDocDims((c && c.id && tkTab + tkComps.length && tkDocWith(c.id)) || {canvas: tkCanvas, tracks: tkTracks});
 function mvSizeCanvas() {
   const pad = mvRulersSeen() ? MV_RULER : 0;   // линейки сверху и слева не закрывают кадр
   const d = mvCanvasDims(), W = mvStage.clientWidth - pad, H = mvStage.clientHeight - pad;
@@ -371,7 +380,7 @@ new ResizeObserver(() => { if (tab === 'mont') mvStageFit(); }).observe(mvStage)
 function mvBox(c) { return c.w > 0 ? {x: c.x || 0, y: c.y || 0, w: c.w, h: c.h} : mvFitBox(c); }
 // слой, вписанный в кадр по центру (tlFitBox)
 function mvFitBox(c) {
-  const d = mvCanvasDims(), it = mtFile(c.path) || {};
+  const d = mvCanvasDims(), it = mvClipDims(c) || {};
   if (!(it.w > 0)) return {x: 0, y: 0, w: 1, h: 1};
   const s = Math.min(d.w / it.w, d.h / it.h), w = it.w * s / d.w, h = it.h * s / d.h;
   return {x: (1 - w) / 2, y: (1 - h) / 2, w, h};
@@ -421,7 +430,7 @@ function mvPrep() {
   mvLowPrep();
   sfPrep();
   const want = new Map();
-  for (const tr of tkTracks) for (const c of tr.clips) {
+  for (const c of tkAllClips()) {   // весь проект, открытая вкладка первой
     const it = mtFile(c.path);
     if (!tkPhoto(c) && it && it.kind && !it.bad) want.set(mvKey(c), c);
   }
@@ -548,7 +557,7 @@ function mvShow() {
   let vids = 0;
   mv.extra = false;
   tkTracks.forEach((tr, z) => tr.off || tr.clips.forEach(c => {
-    if (c.adj) return;   // своей картинки нет, рисует mvFlatShow
+    if (c.adj || c.comp) return;   // своей картинки нет: корректировку рисует mvFlatShow, композицию — К6
     const start = mvSpan(c)[0];
     if (mvShown(c, x)) {
       let frozen = false;
@@ -811,7 +820,7 @@ $('mtLoop').onclick = () => { mv.loop = !mv.loop; mtV.loop = mv.loop; $('mtLoop'
 const mtShotRun = async (btn, board) => {
   if (mv.file) { if (mv.fileReady) saveShot(btn, mtV, mv.file.path, board); return; }
   btn.disabled = true;
-  const r = await api('snapshot-montage', {project: mtProject().project, at: Math.min(tkAt, Math.max(tkTotal() - 1 / tkFps(), 0)), board});
+  const r = await api('snapshot-montage', {project: mtProject(tkDocOf(tkTab)).project, at: Math.min(tkAt, Math.max(tkTotal() - 1 / tkFps(), 0)), board});
   btn.disabled = false;
   shotDone(r, board);
 };

@@ -5,6 +5,8 @@
 // part: что клип берёт из файла, 'v' картинку, 'a' звук, без него всё сразу (фото, файлы без звука, старые проекты).
 // link: общий номер у связанных клипов, они двигаются и режутся вместе. marks: метки на клипе, секунды файла, поэтому держатся за кадр.
 // adj: клип — слой-корректировка {k: 'rect' или 'ell', f: мягкий край 0…1, px: размер пикселя в долях высоты кадра}: меняет всё, что ниже (mvflat.js, adjust.go). Файла у него нет, path пустой.
+// comp: клип — композиция с этим id (comps.js), файла у неё тоже нет, src — её длина.
+// Всё, что ниже, — открытая вкладка: основной монтаж или композиция. Весь проект: tkAllTracks и tkAllClips в comps.js.
 // tkTracks идёт снизу вверх, как ждёт движок: сначала видео, потом звук. На экране видео показано верхней дорожкой вверх.
 const TK_HEAD = 124, TK_PHOTO = 5, TK_UNDO = 100, TK_EPS = 1e-3, TK_MIN_PPS = 1, TK_MAX_PPS = 512, TK_GRAB = 10, TK_ROW_MIN = 20, TK_ROW_MAX = 160;
 const TK_SAVE_KEY = 'konv9000.mtProject';
@@ -37,7 +39,7 @@ const MT_TEXT_DEF = {s: '', font: 'Arial', size: .08, color: '#ffffff', bold: fa
 const tkTextFx = f => f && ['type', 'word', 'smooth'].includes(f.k) ? {k: f.k, ...(f.cps >= .5 && f.cps <= 100 ? {cps: f.cps} : {})} : undefined;
 const tkPhoto = c => !c.src;
 // у клипов «Текст» и «Фигура» в пути только служебное имя
-const tkClipName = c => c.adj ? t('mt.adj') : c.text ? c.text.s.replace(/\s+/g, ' ') : c.shape ? tkShapeName(c.shape) : base(c.path);
+const tkClipName = c => c.adj ? t('mt.adj') : c.comp ? tkCompName(c) : c.text ? c.text.s.replace(/\s+/g, ' ') : c.shape ? tkShapeName(c.shape) : base(c.path);
 const tkShapeName = x => t(x.k === 'rect' ? 'mt.shape.rect' : x.k === 'ell' ? 'mt.shape.ell' : x.pts.length > 2 || x.closed ? 'mt.shape.path' : x.a0 || x.a1 ? 'mt.shape.arrow' : 'mt.shape.line');
 // Фигура из файла: клип «Фигура», shapes.js. Нужно уже при загрузке проекта.
 function tkShapeLoad(x) {
@@ -67,17 +69,19 @@ function tkOne() {
   const list = tkSelected();
   return list.length && (list.length === 1 || list.every(c => c.link && c.link === list[0].link)) ? list[0] : null;
 }
-// частота как у движка: самый ранний видеоклип самой нижней дорожки, где такой есть (tlCanvas)
-function tkFps() {
-  for (const tr of tkTracks) {
+// частота как у движка: самый ранний видеоклип самой нижней дорожки, где такой есть (tlCanvas). Композиции частоту не выбирают:
+// она одна на проект, от основного монтажа; клип-композиция отвечает видео внутри себя
+function tkFpsIn(tracks) {
+  for (const tr of tracks) {
     if (tr.kind !== 'v' || tr.off) continue;
     let best = null;
     for (const c of tr.clips) if (!tkPhoto(c) && (!best || c.at < best.at)) best = c;
-    const it = best && mtFile(best.path);
-    if (it && it.fps > 0) return Math.min(it.fps, 240);
+    const doc = best && best.comp && tkCompOf(best.comp), f = doc ? tkFpsIn(doc.tracks) : ((best && mtFile(best.path)) || {}).fps;
+    if (f > 0) return Math.min(f, 240);
   }
-  return 30;
+  return 0;
 }
+const tkFps = () => tkFpsIn(tkTab ? tkMain.tracks : tkTracks) || 30;
 const tkRound = x => { const f = tkFps(); return Math.round(x * f) / f; };
 function fmtTc(x) {
   const f = tkFps(), s = Math.floor(x + 1e-6), ff = Math.floor((x - s) * f + 1e-6);
@@ -85,17 +89,25 @@ function fmtTc(x) {
 }
 
 // ---------- отмена и сохранение ----------
-const tkState = () => JSON.stringify({tracks: kfTracks(), in: tkIn, out: tkOut, markers: tkMarkers, canvas: tkCanvas, subs: tkSubs, guides: tkGuides, files: mtFiles.map(f => ({path: f.path, size: f.size}))});
+// Проект целиком: основной монтаж, за ним композиции, если они есть. Без композиций запись та же, что была до них.
+const tkDocOut = (d, clip = c => c) => ({tracks: kfTracks(d.tracks).map(tr => ({...tr, clips: tr.clips.map(clip)})), in: d.in, out: d.out, markers: d.markers, canvas: d.canvas});
+const tkCompsOut = (clip, more = () => ({})) => tkComps.length ? {comps: tkCompDocs().map(d => ({id: d.id, name: d.name, ...tkDocOut(d, clip), guides: d.guides, ...more(d)}))} : {};
+const tkProj = (files, clip) => { const m = tkMainDoc(); return {...tkDocOut(m, clip), subs: m.subs, guides: m.guides, files}; };
+// tab — где сделана правка: отмена и возврат открывают эту вкладку. Последним, чтобы tkSame его отрезал. Записан, даже если композиции
+// в этом состоянии уже нет («Очистить» изнутри неё): иначе после отмены, возврата и ещё одной отмены открылся бы основной монтаж
+const tkState = (tab = tkTab) => JSON.stringify({...tkProj(mtFiles.map(f => ({path: f.path, size: f.size}))), ...tkCompsOut(), ...(tkComps.length || tab ? {tab} : {})});
+const tkSame = (a, b) => a === b || a.replace(/,"tab":\d+}$/, '}') === b.replace(/,"tab":\d+}$/, '}');
 // связь из одного клипа ничего не значит: второй удалён или разрезан отдельно
 function tkTidyLinks() {
-  const n = new Map();
-  for (const c of tkClips()) if (c.link) n.set(c.link, (n.get(c.link) || 0) + 1);
-  for (const c of tkClips()) if (c.link && n.get(c.link) < 2) delete c.link;
+  const n = new Map(), all = tkAllClips();
+  for (const c of all) if (c.link) n.set(c.link, (n.get(c.link) || 0) + 1);
+  for (const c of all) if (c.link && n.get(c.link) < 2) delete c.link;
 }
 function tkCommit(before) {
   tkTidyLinks();
   liveRefit();   // длину «живого» фото поменяли: движение снова на весь клип
-  if (before !== tkState()) {
+  tkCompSrcs();
+  if (!tkSame(before, tkState())) {
     tkUndoList.push(before);
     if (tkUndoList.length > TK_UNDO) tkUndoList.shift();
     tkRedoList = [];
@@ -113,55 +125,74 @@ function tkChanged() {
 function tkBack(from, to) {
   const s = from.pop();
   if (!s) return;
-  to.push(tkState());
-  tkApply(JSON.parse(s));
+  const o = JSON.parse(s);
+  to.push(tkState(o.tab || 0));   // возврат откроет ту же вкладку, что и отмена
+  tkPut(o);
+}
+function tkPut(o) {
+  if ((o.tab || 0) !== tkTab) tkTabLeave();
+  tkApply(o);
   tkChanged();
+  tkTabScroll();
   mtTextRefresh();
 }
 // вернуть состояние без шага отмены (окно цвета, «Отмена»)
 function tkRestore(s) {
-  if (s === tkState()) return;
-  tkApply(JSON.parse(s));
-  tkChanged();
-  mtTextRefresh();
+  if (tkSame(s, tkState())) return;
+  tkPut(JSON.parse(s));
 }
 function tkApply(o) {
-  tkTracks = o.tracks;
-  tkIn = o.in; tkOut = o.out; tkMarkers = o.markers || []; tkCanvas = o.canvas || null; tkSubs = o.subs || null; tkGuides = o.guides || {x: [], y: []};
-  tkNext = tkClips().reduce((a, c) => Math.max(a, c.id + 1, (c.link || 0) + 1), tkNext);
+  const main = {tracks: o.tracks, in: o.in, out: o.out, markers: o.markers, canvas: o.canvas, subs: o.subs, guides: o.guides};
+  const comp = o.tab && (o.comps || []).find(d => d.id === o.tab), tab = comp ? o.tab : 0, moved = tab !== tkTab;
+  if (moved) tkViews.set(tkTab, tkViewNow());
+  tkComps = o.comps || [];
+  tkTab = tab;
+  tkMain = tab ? main : null;
+  tkDocPut(comp || main);
+  tkTabsFit();
+  if (moved) tkViewPut(tab);
+  tkNext = [...tkAllClips(), ...tkComps].reduce((a, c) => Math.max(a, c.id + 1, (c.link || 0) + 1), tkNext);
   mtSetFiles(o.files || []);
 }
-// Версия файла: 2 — в проекте есть корректировка, прежние программы её не знают. Без неё пишется 1, такой файл откроет любая.
+// Версия файла: 2 — в проекте есть корректировка или композиция, прежние программы их не знают. Без них пишется 1, такой файл откроет любая.
 const TK_FILE_V = 2;
-const tkFileV = () => tkClips().some(c => c.adj) ? 2 : 1;
-const tkFileTracks = () => kfTracks().map(tr => ({...tr, clips: tr.clips.map(c => { if (!c.adj) return c; const o = {...c}; delete o.path; return o; })}));   // без path старая версия такой клип пропустит
-const tkFile = () => ({app: 'konvertor9000', v: tkFileV(), tracks: tkFileTracks(), in: tkIn, out: tkOut, markers: tkMarkers, canvas: tkCanvas, subs: tkSubs, guides: tkGuides, files: mtFiles.map(f => ({path: f.path, size: f.size})), at: tkAt, pps: tkPps, snap: tkSnapOn});
+const tkFileV = () => tkComps.length || tkAllClips().some(c => c.adj) ? 2 : 1;
+const tkFileClip = c => { if (!c.adj && !c.comp) return c; const o = {...c}; delete o.path; return o; };   // без path старая версия такой клип пропустит
+function tkFile() {
+  const view = id => { const {at = 0, pps = 0} = id === tkTab ? {at: tkAt, pps: tkPps} : tkViews.get(id) || {}; return {at, pps}; };
+  return {app: 'konvertor9000', v: tkFileV(), ...tkProj(mtFiles.map(f => ({path: f.path, size: f.size})), tkFileClip), ...view(0), snap: tkSnapOn,
+    ...tkCompsOut(tkFileClip, d => view(d.id)), ...(tkComps.length ? {tabs: tkTabs, tab: tkTab} : {})};
+}
 function tkAutosave() { storeSet(TK_SAVE_KEY, JSON.stringify(Object.assign(tkFile(), {path: tkPath, dirty: tkDirty()}))); }
 // Есть ли несохранённые изменения. Размер файла не считается: он приходит позже, когда файл прочитан.
-const tkWork = () => JSON.stringify({tracks: kfTracks(), in: tkIn, out: tkOut, markers: tkMarkers, canvas: tkCanvas, subs: tkSubs, guides: tkGuides, files: mtFiles.map(f => f.path)});
-let tkSavedWork = '';
+const tkWork = () => JSON.stringify({...tkProj(mtFiles.map(f => f.path)), ...tkCompsOut()});
+let tkSavedWork = '', tkCompsLost = 0;   // tkCompsLost: сколько клипов убрала проверка вложенности при загрузке
 function tkMarkSaved() { tkSavedWork = tkWork(); }
-const tkDirty = () => !!(tkClips().length || mtFiles.length || tkSubs) && tkWork() !== tkSavedWork;
+const tkDirty = () => !!(tkAllClips().length || mtFiles.length || tkMainDoc().subs || tkComps.length) && tkWork() !== tkSavedWork;
 // Проект из файла или автосохранения. Файл могли править руками, поэтому каждое значение проверяется.
 function tkLoad(o, path) {
   if (!o || !Array.isArray(o.tracks)) return false;
   const num = (x, d) => Number.isFinite(x) && x >= 0 ? x : d;
   tkNext = 1;
   lutTables.clear();   // файлы .cube могли поправить или вернуть на место
+  // композиции: номера тоже свои, клип с неизвестным номером отбрасывается
+  const ids = new Map(), rawComps = (Array.isArray(o.comps) ? o.comps : []).filter(d => d && Number.isInteger(d.id) && d.id > 0 && Array.isArray(d.tracks) && !ids.has(d.id) && ids.size < TK_COMP_MAX && ids.set(d.id, tkNext++));
   // номера связей из файла заменяются своими: они не должны совпасть с теми, что позже выдаст tkNext
-  const links = new Map(), linkOf = x => { if (!links.has(x)) links.set(x, tkNext++); return links.get(x); };
+  let links = new Map();   // у каждой вкладки свои
+  const linkOf = x => { if (!links.has(x)) links.set(x, tkNext++); return links.get(x); };
   const times = list => (Array.isArray(list) ? list : []).filter(x => Number.isFinite(x) && x >= 0).sort((a, b) => a - b);
   const share = (c, key) => c[key] > 0 && c[key] <= .98 ? {[key]: c[key]} : {};
   const more = (c, key) => c[key] > 0 && Number.isFinite(c[key]) ? {[key]: c[key]} : {};
   const grade = (c, key) => c[key] && Number.isFinite(c[key]) ? {[key]: Math.min(Math.max(c[key], -1), 1)} : {};
   const trans = (c, key) => { const t = c[key]; return t && TK_TRANS.includes(t.k) && t.d > 0 && Number.isFinite(t.d) ? {[key]: {k: t.k, d: Math.min(t.d, TK_TRANS_MAX)}} : {}; };
-  const isAdj = (x, c) => x.kind === 'v' && !!c.adj && typeof c.adj === 'object', own = (x, c, made) => isAdj(x, c) ? tkAdjFit(made, c.adj) : made;
-  const tracks = o.tracks.filter(x => x && (x.kind === 'v' || x.kind === 'a')).map(x => ({kind: x.kind, thin: !!x.thin,
+  const isAdj = (x, c) => x.kind === 'v' && !!c.adj && typeof c.adj === 'object', own = (x, c, made) => isAdj(x, c) ? tkAdjFit(made, c.adj) : c.comp ? tkCompClip(made, ids.get(c.comp)) : made;
+  const known = (x, c) => isAdj(x, c) || (c.comp ? ids.has(c.comp) : typeof c.path === 'string');
+  const loadTracks = list => { links = new Map(); const tracks = list.filter(x => x && (x.kind === 'v' || x.kind === 'a')).map(x => ({kind: x.kind, thin: !!x.thin,
     ...(x.h >= TK_ROW_MIN && x.h <= TK_ROW_MAX ? {h: x.h} : {}),
     ...(x.off ? {off: true} : {}),
     ...(x.lock ? {lock: true} : {}),
     ...(typeof x.name === 'string' && x.name.trim() ? {name: x.name.trim().slice(0, 30)} : {}),
-    clips: (Array.isArray(x.clips) ? x.clips : []).filter(c => c && (typeof c.path === 'string' || isAdj(x, c)) && c.len > 0).map(c => own(x, c, {
+    clips: (Array.isArray(x.clips) ? x.clips : []).filter(c => c && known(x, c) && c.len > 0).map(c => own(x, c, {
       id: tkNext++, path: c.path, at: num(c.at, 0), from: num(c.from, 0), len: c.len, speed: c.speed > 0 ? Math.min(Math.max(c.speed, .25), 8) : 1,
       reverse: !!c.reverse, src: num(c.src, 0),
       ...(c.w > 0 && c.h > 0 && Number.isFinite(c.x) && Number.isFinite(c.y) ? {x: c.x, y: c.y, w: Math.min(c.w, 4), h: Math.min(c.h, 4)} : {}),
@@ -187,19 +218,30 @@ function tkLoad(o, path) {
     }))}));
   if (!tracks.some(x => x.kind === 'v')) tracks.unshift({kind: 'v', thin: false, clips: []});
   if (!tracks.some(x => x.kind === 'a')) tracks.push({kind: 'a', thin: false, clips: []});
-  tracks.sort((a, b) => (a.kind === 'v' ? 0 : 1) - (b.kind === 'v' ? 0 : 1));
-  const paths = tracks.flatMap(x => x.clips).filter(c => !c.text && !c.shape && !c.adj).map(c => ({path: c.path}));   // картинка текста и фигуры в окно файлов не встаёт
+  return tracks.sort((a, b) => (a.kind === 'v' ? 0 : 1) - (b.kind === 'v' ? 0 : 1)); };
+  const guides = l => (Array.isArray(l) ? l : []).filter(v => Number.isFinite(v) && v > -2 && v < 3).slice(0, 200);
+  // то, что есть и у монтажа, и у композиции
+  const loadDoc = d => {
+    const a = num(d.in, null), b = num(d.out, null);
+    return {tracks: loadTracks(d.tracks), in: a, out: b !== null && b <= (a || 0) ? null : b, markers: times(d.markers),
+      guides: {x: guides(d.guides && d.guides.x), y: guides(d.guides && d.guides.y)},
+      canvas: d.canvas && d.canvas.w >= 16 && d.canvas.h >= 16 && d.canvas.w <= 7680 && d.canvas.h <= 7680 ? {w: d.canvas.w & ~1, h: d.canvas.h & ~1} : null};
+  };
+  const main = loadDoc(o), scale = v => v > 0 ? Math.min(Math.max(v, TK_MIN_PPS), TK_MAX_PPS) : 0;
+  tkViews.clear(); tkTabPend = null; tkTab = 0; tkMain = null;
+  tkComps = rawComps.map((d, i) => {
+    const id = ids.get(d.id);
+    if (scale(d.pps)) tkViews.set(id, {at: num(d.at, 0), pps: scale(d.pps)});
+    return {id, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 60) : t('tk.compN', {n: i + 1}), ...loadDoc(d)};
+  });
+  tkCompsLost = tkCompsTrim(tkComps);
+  tkTabs = [...new Set((Array.isArray(o.tabs) ? o.tabs : []).map(id => ids.get(id)).filter(Boolean))];
+  tkDocPut(main);
+  tkBoard = tkBoard.filter(c => !c.comp);   // номера композиций у прежнего проекта были свои
+  const paths = tkAllClips().filter(c => !c.text && !c.shape && !c.adj && !c.comp).map(c => ({path: c.path}));   // картинка текста и фигуры в окно файлов не встаёт
   const files = (Array.isArray(o.files) ? o.files : []).filter(f => f && typeof f.path === 'string').concat(paths);
-  tkTracks = tracks;
   mtSetFiles(files);
   tkAt = num(o.at, 0);
-  tkIn = num(o.in, null);
-  tkOut = num(o.out, null);
-  if (tkOut !== null && tkOut <= (tkIn || 0)) tkOut = null;
-  tkMarkers = times(o.markers);
-  const guides = l => (Array.isArray(l) ? l : []).filter(v => Number.isFinite(v) && v > -2 && v < 3).slice(0, 200);
-  tkGuides = {x: guides(o.guides && o.guides.x), y: guides(o.guides && o.guides.y)};
-  tkCanvas = o.canvas && o.canvas.w >= 16 && o.canvas.h >= 16 && o.canvas.w <= 7680 && o.canvas.h <= 7680 ? {w: o.canvas.w & ~1, h: o.canvas.h & ~1} : null;
   const sub = o.subs;
   tkSubs = sub && typeof sub.path === 'string' && sub.path ? {path: sub.path,
     ...(Array.isArray(sub.cues) ? {cues: sub.cues.filter(c => c && Number.isFinite(c.a) && Number.isFinite(c.b) && c.b > c.a && c.a >= 0 && typeof c.t === 'string').map(emoCueLoad).sort((x, y) => x.a - y.a)} : {}),
@@ -220,10 +262,20 @@ function tkLoad(o, path) {
     ...(sub.fx && typeof sub.fx === 'object' ? {fx: subFxLoad(sub.fx)} : {}),
     ...(sub.off === true ? {off: true} : {})} : null;
   tkTidyLinks();
-  if (o.pps > 0) tkPps = Math.min(Math.max(o.pps, TK_MIN_PPS), TK_MAX_PPS);
+  tkCompSrcs();
+  if (scale(o.pps)) tkPps = scale(o.pps);
   if (typeof o.snap === 'boolean') tkSnapOn = o.snap;
   tkPath = path || '';
   tkSel.clear(); tkGapSel = null; tkUndoList = []; tkRedoList = [];
+  const open = ids.get(o.tab);
+  if (open) {   // проект закрыли на вкладке композиции
+    tkViews.set(0, {at: tkAt, pps: tkPps});
+    tkMain = tkMainDoc();
+    tkTab = open;
+    tkDocPut(tkComps.find(d => d.id === open));
+    tkViewPut(open);
+  }
+  tkTabsFit();
   tkMarkSaved();
   return true;
 }
@@ -234,11 +286,11 @@ function tkPaint(el, c, tr) {
   const w = Math.max(tkLen(c) * tkPps, 2), it = mtFile(c.path);
   el.style.left = c.at * tkPps + 'px';
   el.style.width = w + 'px';
-  const type = tr.kind === 'a' ? '' : c.adj ? (c.adj.off ? ' adj off' : ' adj') : c.text ? ' text' : c.shape ? ' shape' : tkPhoto(c) ? ' photo' : '';   // цвет по типу, style.css
+  const type = tr.kind === 'a' ? '' : c.adj ? (c.adj.off ? ' adj off' : ' adj') : c.comp ? ' comp' : c.text ? ' text' : c.shape ? ' shape' : tkPhoto(c) ? ' photo' : '';   // цвет по типу, style.css
   el.className = `tk-clip ${tr.kind}${type}${c.label ? ' lb-' + c.label : ''}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
   if (tkTracks.some(x => x.lock) && tkLocked(c)) el.classList.add('held');   // заперт сам или его пара
-  el.title = c.adj ? tkClipName(c) : c.path;
-  const pics = !tkSmall(tr) && tr.kind === 'v' && !c.adj, first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
+  el.title = c.adj || c.comp ? tkClipName(c) : c.path;
+  const pics = !tkSmall(tr) && tr.kind === 'v' && !c.adj && !c.comp, first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a' && !c.comp;
   const sig = [c.path, tkClipName(c), c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src].join('|');   // имя фигуры зависит от языка
   if (el.dataset.sig !== sig) tkPaintBody(el, c, sig, first, last, wave);
   tkPaintMarks(el, c);
@@ -340,6 +392,7 @@ const TK_ICON = {
   up: tkSvg('<path d="m6 15 6-6 6 6"/>'), down: tkSvg('<path d="m6 9 6 6 6-6"/>'), close: tkSvg('<path d="M6 6l12 12M18 6 6 18"/>'),
 };
 function tkRender() {
+  tkTabsDraw();   // вкладки композиций (comps.js)
   tkTrPrep();   // переходы для плашек (trpanel.js)
   const box = $('tkLanes'), shown = tkShown(), one = {v: tkTracks.filter(x => x.kind === 'v').length, a: tkTracks.filter(x => x.kind === 'a').length};
   const sig = shown.map(x => x.kind + (x.thin ? 't' : '') + (x.off ? 'o' : '') + (x.clips.length ? 'u' : '') + (x.lock ? 'l' : '')).join() + lang;
@@ -733,16 +786,19 @@ function tkDeleteSel() {
   tkDo(() => { tkDrop(false); if (cues) mtCueDrop(); });
 }
 function tkCopy() {
-  tkBoard = tkSelected().map(c => Object.assign({}, c, {track: tkTracks.indexOf(tkTrackOf(c))}));
+  tkBoard = tkSelected().map(c => { const tr = tkTrackOf(c); return Object.assign({}, c, {track: tkTracks.indexOf(tr), kind: tr.kind}); });
 }
 // вставить копии так, чтобы самая ранняя начиналась в at; занято — ближайшее свободное место правее
 function tkInsert(list, at) {
+  const fits = list.filter(c => !c.comp || tkCompFits(c.comp));
+  if (fits.length < list.length) say('warn', t('tk.compNoTitle'), t('tk.compNo'));
+  list = fits;
   if (!list.length) return;
   tkDo(() => {
     const first = Math.min(...list.map(c => c.at)), fresh = new Map();
     const items = list.map(s => {
       const c = Object.assign({}, s, {id: tkNext++, at: s.at - first + at});
-      delete c.track;
+      delete c.track; delete c.kind;
       if (c.link) {
         if (!fresh.has(c.link)) fresh.set(c.link, tkNext++);
         c.link = fresh.get(c.link);
@@ -755,7 +811,8 @@ function tkInsert(list, at) {
     tkSel = new Set(items.map(x => x.c.id));
   });
 }
-const tkBoardKind = s => { if (s.part) return s.part; const it = mtFile(s.path); return it && it.kind ? (it.kind === 'a' ? 'a' : 'v') : (tkTracks[s.track] || {}).kind || 'v'; };
+const tkBoardKind = s => { if (s.part || s.kind) return s.part || s.kind;   // буфер мог прийти с другой вкладки, где дорожки другие
+  const it = mtFile(s.path); return it && it.kind ? (it.kind === 'a' ? 'a' : 'v') : (tkTracks[s.track] || {}).kind || 'v'; };
 function tkDuplicate() {
   tkCopy();
   if (tkBoard.length) tkInsert(tkBoard, Math.max(...tkSelected().map(tkEnd)));

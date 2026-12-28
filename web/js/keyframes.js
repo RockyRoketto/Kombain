@@ -94,7 +94,7 @@ function kfCanon(c) {
   kfApply(o, kfValues(c, c.at));
   return o;
 }
-const kfTracks = () => tkTracks.map(tr => ({...tr, clips: tr.clips.map(kfCanon)}));
+const kfTracks = (list = tkTracks) => list.map(tr => ({...tr, clips: tr.clips.map(kfCanon)}));
 // ключ свойства p в момент at дорожки: на этом месте уже есть — новое значение, нет — новый ключ с кривой предыдущего
 function kfPut(c, p, at, v) {
   const list = kfOn(c, p) ? c.kf[p] : [], t = at - c.at, half = kfHalf(), i = list.findIndex(k => Math.abs(kfTime(c, k.s) - t) < half);

@@ -203,7 +203,7 @@ const mtShapePathOf = x => x.k === 'path' ? x : {...x, k: 'path', closed: true, 
 
 // Картинка на диске. Ключи масштаба меняют рамку на ходу, картинка рисуется под самый крупный ключ: растягивается она равномерно.
 async function mtShapeMake(x, c) {
-  const d = mvCanvasDims(), b = mvBox(c), keys = c.kf && Array.isArray(c.kf.w) ? c.kf.w.map(k => k.v).filter(v => v > 0) : [];
+  const d = mvCanvasDims(c), b = mvBox(c), keys = c.kf && Array.isArray(c.kf.w) ? c.kf.w.map(k => k.v).filter(v => v > 0) : [];
   const g = keys.length ? Math.max(1, Math.max(...keys) / b.w) : 1, cv = mtShapeDraw(x, b.w * d.w * g, b.h * d.h * g, d.h * g);
   const r = await api('text-png', {data: cv.toDataURL('image/png').split(',')[1]});
   if (r.error) { say('err', t('mt.secShape'), r.error); return null; }
@@ -215,7 +215,7 @@ async function mtShapeMake(x, c) {
 const MT_SEQ_MAX = 600;   // как shapeSeqMax в shapes.go
 const mtShapeSeqs = new WeakMap();   // объект shape → {fps, urls}: копии клипа делят его
 async function mtShapeSeqMake(x, c, stale) {
-  const d = mvCanvasDims(), b = mvBox(c), fps = tkFps(), n = Math.min(Math.ceil(x.on.d * fps) + 1, MT_SEQ_MAX), urls = [];
+  const d = mvCanvasDims(c), b = mvBox(c), fps = tkFps(), n = Math.min(Math.ceil(x.on.d * fps) + 1, MT_SEQ_MAX), urls = [];
   for (let i = 0; i < n; i++) {
     if (i % 8 === 0) { await new Promise(r => setTimeout(r)); if (stale()) return null; }   // окно не замирает на длинной прорисовке
     const part = i === n - 1 ? 1 : kfEase(x.on.e, Math.min(i / fps / x.on.d, 1));
@@ -229,11 +229,11 @@ const mtShapeTurn = new Map();
 async function mtShapeRedraw(c) {
   const turn = (mtShapeTurn.get(c.id) || 0) + 1, x = c.shape;
   mtShapeTurn.set(c.id, turn);
-  const stale = () => { const now = tkById(c.id); return !now || now.shape !== x || mtShapeTurn.get(c.id) !== turn; };
+  const stale = () => { const now = tkAnyClip(c.id); return !now || now.shape !== x || mtShapeTurn.get(c.id) !== turn; };
   const made = await mtShapeMake(x, c);
   const seq = made && x.on && x.sw > 0 && !stale() ? await mtShapeSeqMake(x, c, stale) : null;
   if (!made || stale()) return;   // новая рамка всегда приходит с новым объектом shape
-  const now = tkById(c.id);
+  const now = tkAnyClip(c.id);
   if (seq) mtShapeSeqs.set(x, seq);
   const same = now.path === made.path && (seq ? now.seq === seq.path : !now.seq);
   if (same && !made.fresh) return;
@@ -261,14 +261,14 @@ function mtShapeTick(at) {
     if (c && c.seq && mvShown(c, at)) mvPicSrc(el, mtShapeFrameUrl(c, at) || mediaUrl(c.path));
   }
 }
-function mtShapeRefresh() { tkClips().filter(c => c.shape).forEach(mtShapeRedraw); }
+function mtShapeRefresh() { tkAllClips().filter(c => c.shape).forEach(mtShapeRedraw); }
 // Рамку тянут: новая картинка не чаще, чем раз в 100 мс, последняя обязательно
 let mtShapeBoxTimer = 0, mtShapeBoxId = 0;
 function mtShapeBoxMove(c) {
   c.shape = {...c.shape};
   mtShapeBoxId = c.id;
   if (mtShapeBoxTimer) return;
-  mtShapeBoxTimer = setTimeout(() => { mtShapeBoxTimer = 0; const now = tkById(mtShapeBoxId); if (now && now.shape) mtShapeRedraw(now); }, 100);
+  mtShapeBoxTimer = setTimeout(() => { mtShapeBoxTimer = 0; const now = tkAnyClip(mtShapeBoxId); if (now && now.shape) mtShapeRedraw(now); }, 100);
 }
 function mtShapePatch(patch) {
   const c = tkOne();

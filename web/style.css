@@ -867,6 +867,21 @@
   .tk{grid-column:1/-1;min-width:0;min-height:0;max-height:46vh;display:flex;flex-direction:column;padding:6px 8px}
   .tk-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:2px 4px;margin-bottom:6px}
   .tk-bar .btn.sm{padding:5px 10px;font-size:12px}
+  /* вкладки композиций над дорожками (comps.js) */
+  .tk-tabsrow{flex:none;display:flex;align-items:flex-end;gap:8px;margin-bottom:6px}
+  .tk-tabsrow .btn.sm{flex:none;padding:5px 10px;font-size:12px}
+  .tk-tabs{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+  .tk-tab{flex:none;display:flex;align-items:center;max-width:220px;height:28px;box-sizing:border-box;border:1px solid var(--line2);border-radius:8px;background:var(--s2)}
+  .tk-tab button{padding:0 10px;height:100%;background:none;border:0;color:var(--tx2);font:inherit;font-size:12.5px;cursor:pointer}
+  .tk-tab [data-tab]{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .tk-tab .tk-tabx{flex:none;padding:0 8px 0 2px;font-size:11px;color:var(--dim)}
+  .tk-tab button:hover{color:var(--tx)}
+  .tk-tab.on{border-color:var(--acc)}
+  .tk-tab.on [data-tab]{color:var(--acct)}
+  .mt-compnote{flex:none;margin-top:6px;font-size:12px;color:var(--dim);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* внутри композиции пустое место кадра прозрачное: шахматка */
+  #mtStage.incomp .mv-canvas{background:repeating-conic-gradient(#5a5d63 0 25%,#45484d 0 50%) 0 0/20px 20px}
+  :root[data-theme="light"] #mtStage.incomp .mv-canvas{background:repeating-conic-gradient(#fff 0 25%,#d5d8dd 0 50%) 0 0/20px 20px}
   .tk-sep{flex:none;width:1px;height:20px;margin:0 4px;background:var(--line2)}
   input[type=range].tk-zoom{flex:0 1 110px;width:110px}
   .tk-body{flex:1;min-height:0;display:flex;gap:6px}
@@ -935,6 +950,8 @@
   :root[data-theme="light"] .tk-clip.adj{--tkbg:#dfe1e6;--tkbr:#6b7280;--adj1:#dfe1e6;--adj2:#eceef1}
   .tk-clip.adj:not([class*=" lb-"]){background:repeating-linear-gradient(135deg,var(--adj1) 0 6px,var(--adj2) 6px 12px)}
   .tk-clip.adj.off{opacity:.45}
+  .tk-clip.comp{--tkbg:#2c4320;--tkbr:#86b35c}
+  :root[data-theme="light"] .tk-clip.comp{--tkbg:#d6e8c6;--tkbr:#5b8733}
   /* своя метка цвета клипа (clipfx.js): стоит после цветов типов и перебивает их; кружки в меню берут те же переменные */
   .tk-clip.lb-red,.ctx-dot.lb-red{--tkbg:#5a2228;--tkbr:#d0606a;--tk-wave:#f08f97}
   .tk-clip.lb-yellow,.ctx-dot.lb-yellow{--tkbg:#4a4610;--tkbr:#cfc23a;--tk-wave:#e6da62}

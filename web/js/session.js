@@ -76,7 +76,7 @@ async function mtRecover() {
   let saved = null;
   try { saved = JSON.parse(storeGet(TK_SAVE_KEY) || 'null'); } catch (e) {}
   storeSet(TK_SAVE_KEY, '');
-  if (!saved || !Array.isArray(saved.tracks) || !saved.tracks.some(x => x && x.clips && x.clips.length)) return;
+  if (!saved || !Array.isArray(saved.tracks) || !saved.tracks.some(x => x && x.clips && x.clips.length) && !(Array.isArray(saved.comps) && saved.comps.length)) return;
   const r = await api('session');
   // без поля dirty проект записала прежняя версия: он мог быть не сохранён, поэтому тоже спрашиваем
   if (saved.dirty !== undefined && !(r.crashed && saved.dirty && !saved.dropped)) return;

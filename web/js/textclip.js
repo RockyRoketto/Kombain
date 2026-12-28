@@ -126,7 +126,7 @@ function mtTextDraw(x, H, box, rev, kk) {
 }
 // картинка на диске, размер в долях холста
 async function mtTextMake(x, c) {
-  const d = mvCanvasDims();
+  const d = mvCanvasDims(c);
   await fontReady(x.font);
   const pic = mtTextDraw(x, d.h, x.box && c && c.w > 0 ? {w: c.w * d.w, h: c.h * d.h} : null);
   const r = await api('text-png', {data: pic.cv.toDataURL('image/png').split(',')[1]});
@@ -139,7 +139,7 @@ const mtTextTurn = new Map();
 // Кадры появления: на каждый кадр монтажа от начала клипа, последний — текст целиком. Те же картинки показывает просмотр
 // (mtShapeFrameUrl). stale() — текст уже поменяли, кадры не нужны.
 async function mtTextSeqMake(x, c, stale) {
-  const fps = tkFps(), d = mvCanvasDims(), fx = mtTextFxMake(x, (MT_SEQ_MAX - 2) / fps - SUBFX_DUR);
+  const fps = tkFps(), d = mvCanvasDims(c), fx = mtTextFxMake(x, (MT_SEQ_MAX - 2) / fps - SUBFX_DUR);
   if (!fx) return null;
   const box = x.box && c.w > 0 ? {w: c.w * d.w, h: c.h * d.h} : null, n = Math.min(Math.ceil(fx.end * fps) + 2, MT_SEQ_MAX), urls = [];
   for (let i = 0; i < n; i++) {
@@ -153,11 +153,11 @@ async function mtTextSeqMake(x, c, stale) {
 async function mtTextRedraw(c) {
   const turn = (mtTextTurn.get(c.id) || 0) + 1, text = c.text;
   mtTextTurn.set(c.id, turn);
-  const stale = () => { const now = tkById(c.id); return !now || now.text !== text || mtTextTurn.get(c.id) !== turn; };
+  const stale = () => { const now = tkAnyClip(c.id); return !now || now.text !== text || mtTextTurn.get(c.id) !== turn; };
   const made = await mtTextMake(text, c);
   const seq = made && text.fx && text.fx.k && !stale() ? await mtTextSeqMake(text, c, stale) : null;
   if (!made || stale()) return;
-  const now = tkById(c.id);
+  const now = tkAnyClip(c.id);
   if (seq) mtShapeSeqs.set(text, seq);   // общая память кадров с фигурами (shapes.js)
   const sameSeq = seq ? now.seq === seq.path : !now.seq;
   const putSeq = () => { if (seq) Object.assign(now, {seq: seq.path, seqN: seq.n, seqFps: seq.fps}); else { delete now.seq; delete now.seqN; delete now.seqFps; } };
@@ -192,10 +192,10 @@ let mtTextBoxTimer = 0;
 function mtTextBoxMove(c) {
   c.text = {...c.text};
   if (mtTextBoxTimer) return;
-  mtTextBoxTimer = setTimeout(() => { mtTextBoxTimer = 0; const now = tkById(c.id); if (now && now.text) mtTextRedraw(now); }, 100);
+  mtTextBoxTimer = setTimeout(() => { mtTextBoxTimer = 0; const now = tkAnyClip(c.id); if (now && now.text) mtTextRedraw(now); }, 100);
 }
 // после открытия проекта и отмены файлов может не быть, а значения клипа могли стать другими
-function mtTextRefresh() { tkClips().filter(c => c.text).forEach(mtTextRedraw); if (mtShapesReady) mtShapeRefresh(); }   // фигуры так же (shapes.js)
+function mtTextRefresh() { tkAllClips().filter(c => c.text).forEach(mtTextRedraw); if (mtShapesReady) mtShapeRefresh(); }   // фигуры так же (shapes.js)
 
 function mtTextPatch(patch) {
   const c = tkOne();

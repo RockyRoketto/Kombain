@@ -93,7 +93,7 @@ const FZ_LEN = 2;
 // что можно заморозить: видео под курсором. Сначала выбранное, иначе самое верхнее
 function fzClip() {
   const ok = tkTracks.filter(tr => tr.kind === 'v' && !tr.off).flatMap(tr => tr.clips)
-    .filter(c => !c.text && !c.shape && !tkPhoto(c) && !tkLocked(c) && tkAt >= c.at - 1e-4 && tkAt < tkEnd(c) - 1e-4);
+    .filter(c => !c.text && !c.shape && !c.comp && !tkPhoto(c) && !tkLocked(c) && tkAt >= c.at - 1e-4 && tkAt < tkEnd(c) - 1e-4);
   return ok.filter(c => tkSel.has(c.id)).pop() || ok.pop() || null;
 }
 let fzBusy = false;
@@ -102,7 +102,7 @@ async function fzGo() {
   mvPause();
   const c = fzClip();
   if (!c) return;
-  const x = tkAt, id = c.id;
+  const x = tkAt, id = c.id, home = tkTab;
   // запертые дорожки стоят на месте, но пару с запертой половиной сдвиг разлучил бы
   if (tkShiftStuck(tkTracks.filter(row => !row.lock).flatMap(row => row.clips).filter(o => o.at >= x - TK_EPS))) return;
   // у реверса на границе кадра виден предыдущий по файлу
@@ -113,6 +113,7 @@ async function fzGo() {
     if (r.error) { say('warn', t('mt.freeze'), r.error); return; }
     const it = mtItem(r.path);
     await Promise.allSettled([it.reading]);
+    tkTabGo(home);
     const src = tkById(id);
     if (!src || x < src.at - 1e-4 || x >= tkEnd(src) - 1e-4) return;   // пока читался кадр, клип убрали или передвинули
     tkDo(() => fzInsert(src, x, r.path, it));

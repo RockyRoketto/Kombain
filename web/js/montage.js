@@ -80,23 +80,24 @@ async function mtShow(f) {
 }
 function mtRemove(it) {
   if (mv.file === it) mvFileOff();
-  if (tkTracks.some(tr => tr.lock && tr.clips.some(c => mtKey(c.path) === mtKey(it.path)))) { say('warn', t('tk.lockedTitle'), t('tk.lockedFile')); return; }
+  if (tkAllTracks().some(tr => tr.lock && tr.clips.some(c => mtKey(c.path) === mtKey(it.path)))) { say('warn', t('tk.lockedTitle'), t('tk.lockedFile')); return; }
   tkDo(() => {
     mtFiles = mtFiles.filter(x => x !== it);
-    tkTracks.forEach(tr => { tr.clips = tr.clips.filter(c => mtKey(c.path) !== mtKey(it.path)); });
+    tkAllTracks().forEach(tr => { tr.clips = tr.clips.filter(c => mtKey(c.path) !== mtKey(it.path)); });
   });
 }
 function mtClear() {
-  mvFileOff();
-  tkDo(() => { mtFiles = []; tkTracks = tkFresh(); tkAt = 0; tkPath = ''; tkIn = tkOut = null; tkMarkers = []; tkCanvas = null; tkSubs = null; tkGuides = {x: [], y: []}; });
+  if (tkTab) tkTabLeave(); else mvFileOff();
+  tkDo(() => { tkComps = []; tkTab = 0; tkTabs = []; tkMain = null; tkViews.clear(); mtFiles = []; tkTracks = tkFresh(); tkAt = 0; tkPath = ''; tkIn = tkOut = null; tkMarkers = []; tkCanvas = null; tkSubs = null; tkGuides = {x: [], y: []}; });
 }
 function mtRender() {
   $('mtEmpty').classList.toggle('hide', mtFiles.length > 0);
   $('mtList').classList.toggle('hide', !mtFiles.length);
   $('mtAllIn').classList.toggle('hide', !mtFiles.length);
   $('mtCnt').textContent = mtFiles.length ? tn(mtFiles.length, 'n.pcs') : '';
+  const onRows = new Set(tkAllClips().map(c => mtKey(c.path)));   // и в закрытых композициях
   const html = mtFiles.map((it, i) => {
-    const used = tkClips().some(c => mtKey(c.path) === mtKey(it.path));
+    const used = onRows.has(mtKey(it.path));
     return `<div class="f sel mt-file${used ? ' used' : ''}${it.bad ? ' error' : ''}${mv.file === it ? ' cur' : ''}" data-i="${i}" title="${esc(it.path)}">` +
       `<div class="badge th"><img src="${thumbUrl(it.path, .1, 160)}" alt="" draggable="false" loading="lazy" onerror="this.remove()"><span class="ex">${esc(ext(it.name))}</span></div>` +
       `<div class="meta"><div class="n">${esc(it.name)}</div><div class="sub">${it.bad ? esc(t('mt.badFile')) : (it.dur > 0 && it.kind !== 'p' ? fmtDur(it.dur) + ' · ' : '') + fmtSize(it.size)}</div></div>` +
@@ -363,7 +364,7 @@ function mtClipTab() {
 }
 function mtHas() {
   const v = mtFrameClips().length > 0, any = tkSelected().length > 0;
-  return {clip: any, frame: v, color: v, fx: v, anim: v, sound: mtSoundClips().length > 0, subs: true, trans: true, out: true};   // порядок запасной вкладки: без клипа открываются Субтитры
+  return {clip: any, frame: v, color: v, fx: v, anim: v, sound: mtSoundClips().length > 0, subs: !tkTab, trans: true, out: true};   // порядок запасной вкладки: без клипа открываются Субтитры
 }
 function mtTabs() {
   trFill();   // вкладка «Переходы» (trpanel.js)
@@ -467,13 +468,14 @@ function mtPanel() {
   if (!list.length) { mtTabs(); return; }
   const clips = list.filter(c => !tkPhoto(c));
   $('mtClipName').textContent = one ? tkClipName(one) : t('mt.clipsN', {clips: tn(list.length, 'n.clips')});
-  $('mtClipName').title = one && !one.text && !one.shape && !one.adj ? one.path : '';
+  $('mtClipName').title = one && !one.text && !one.shape && !one.adj && !one.comp ? one.path : '';
   const same = clips.length && clips.every(c => c.speed === clips[0].speed);
   $('mtSpeed').value = same ? String(clips[0].speed) : '';
-  $('mtSpeed').disabled = $('mtReverse').disabled = !clips.length;
+  $('mtSpeed').disabled = !clips.length;
+  $('mtReverse').disabled = clips.every(c => c.comp);   // у композиции реверса нет
   $('mtReverse').checked = clips.length > 0 && clips.every(c => c.reverse);
   mtSum('mtSumTime', [same && clips[0].speed !== 1 ? clips[0].speed + '×' : '', clips.length && $('mtReverse').checked ? '↺' : ''].filter(Boolean).join(' '));
-  $('mtTrim').classList.toggle('hide', !one || !clips.length);
+  $('mtTrim').classList.toggle('hide', !one || !clips.length || !!one.comp);
   mtFramePanel();
   mtSoundPanel();
   $('mtClipInfo').innerHTML = one
@@ -814,6 +816,7 @@ $('mtSubsPick').onclick = () => dialog(async () => {
   const c = await api('subs-read', {path: r.path});
   if (c.error) { say('warn', t('mt.secSubs'), c.error); return; }
   mtSubsSrc = false;
+  tkTabGo(0);
   tkDo(() => { tkSubs = {mode: 'burn', font: 'Arial', size: .05, pos: 'bottom', ...(tkSubs || {}), path: r.path, cues: c.cues || [], off: false}; mtCueNone(); });
 });
 $('mtSubsOff').onclick = () => tkDo(() => { tkSubs = null; });
@@ -846,12 +849,13 @@ async function mtAutoWatch() {
   const c = job.cues && job.cues.length ? {cues: job.cues} : await api('subs-read', {path: job.path});
   if (c.error) { say('warn', t('mt.auto.title'), c.error); return; }
   mtSubsSrc = false;
+  tkTabGo(0);   // субтитры только у основного монтажа, а распознавание могло закончиться, когда открыта композиция
   tkDo(() => { tkSubs = {mode: 'burn', font: 'Arial', size: .05, pos: 'bottom', ...(tkSubs || {}), path: job.path, cues: c.cues || [], off: false}; mtCueNone(); });
   document.querySelector('details[data-sec=subsText]').open = true;
   toast({id: 'auto', type: 'ok', title: t('mt.auto.done'), text: esc(base(job.path)), ttl: 6000});
 }
 $('mtAutoGo').onclick = () => dialog(async () => {
-  if (!tkLive().length) { say('warn', t('start.emptyTitle'), t('mt.empty')); return; }
+  if (!tkLiveOf(tkMainDoc()).length) { say('warn', t('start.emptyTitle'), t('mt.empty')); return; }
   mvPause();
   const model = $('mtAutoModel').value, info = await api('whisper-info');
   const need = (info.tool ? 0 : info.toolSize) + (info.models && info.models[model] ? 0 : mtAutoSizes[model]);
@@ -884,20 +888,20 @@ mtRow('mtSubsBackA', .5, v => mtSubsLive({backA: mtRnd(Math.min(Math.max(v, 5), 
 mtRow('mtSubsW', .25, v => { const w = mtRnd(Math.min(Math.max(v, 10), 100) / 100, 3), x = tkSubs ? tkSubs.x || .5 : .5; mtSubsLive({w, ...(tkSubs && tkSubs.x ? {x: Math.min(Math.max(x, w / 2), 1 - w / 2)} : {})}); });
 mtRow('mtSubsSize', .05, v => { if (tkSubs) { tkSubs = {...tkSubs, size: mtRnd(Math.min(Math.max(v, 1), 20) / 100, 4)}; mtSubsFill(); mvSubsDraw(); } });
 
-// строка в панели: сколько получится и что программа сделает сама
+// строка в панели: сколько получится и что программа сделает сама. Речь о ролике, поэтому это всегда основной монтаж
 function mtInfo() {
-  const parts = [], total = tkLive().length, [a, b] = mtRange();
+  const m = tkMainDoc(), parts = [], total = tkLiveOf(m).length, [a, b] = mtRange(m);
   if (total > 0) parts.push(t('mt.total', {dur: fmtTc(Math.max(b - a, 0))}));
-  const marks = tkIn !== null || tkOut !== null;
+  const marks = m.in !== null || m.out !== null;
   $('mtRange').classList.toggle('hide', !marks);
   if (marks) $('mtRangeText').textContent = t('mt.range', {a: fmtTc(a), b: fmtTc(b), dur: fmtTc(Math.max(b - a, 0))});
-  const seen = tkTracks.filter(x => x.kind === 'v' && !x.off).flatMap(x => x.clips).map(c => mtFile(c.path)).filter(it => it && it.w);
-  if (!tkCanvas && seen.some(it => it.w !== seen[0].w || it.h !== seen[0].h)) parts.push(t('mt.sizes', {size: `${seen[0].w}×${seen[0].h}`}));
-  if (tkClips().some(c => c.reverse)) parts.push(t('mt.revNote'));
+  const seen = m.tracks.filter(x => x.kind === 'v' && !x.off).flatMap(x => x.clips).map(mvClipDims).filter(Boolean);
+  if (!m.canvas && seen.some(it => it.w !== seen[0].w || it.h !== seen[0].h)) parts.push(t('mt.sizes', {size: `${seen[0].w}×${seen[0].h}`}));
+  if (m.tracks.some(tr => tr.clips.some(c => c.reverse))) parts.push(t('mt.revNote'));
   const html = parts.map(esc).join('<br>');
   if ($('mtInfo').innerHTML !== html) $('mtInfo').innerHTML = html;
 }
-$('mtMarksOff').onclick = tkMarksOff;
+$('mtMarksOff').onclick = () => { tkTabGo(0); tkMarksOff(); };
 // сколько места занимают копии для просмотра; строка видна, только если они есть
 async function mtCopies() {
   const r = await api('proxy-usage');
@@ -923,7 +927,7 @@ $('mtSpeed').addEventListener('change', () => {
 $('mtReverse').addEventListener('change', () => {
   const on = $('mtReverse').checked;
   $('mtReverse').blur();
-  tkDo(() => tkSelected().forEach(c => { if (!tkPhoto(c)) c.reverse = on; }));
+  tkDo(() => tkSelected().forEach(c => { if (!tkPhoto(c) && !c.comp) c.reverse = on; }));
 });
 const mtRepeat = () => Math.min(Math.max(Math.round(+$('mtRepeat').value) || 2, 2), 20);
 $('mtRepeat').addEventListener('change', () => { $('mtRepeat').value = mtRepeat(); });
@@ -989,6 +993,7 @@ async function mtProjectOpen(path) {
   mtTextRefresh();
   tkFit();
   if (r.data.v > TK_FILE_V) say('warn', t('mt.newerTitle'), t('mt.newerText'));   // чего программа не знает, при загрузке уже отброшено
+  if (tkCompsLost) say('warn', t('tk.compBadTitle'), t('tk.compBad'));
 }
 function mtProjectIncoming(path) { setTab('mont'); mtProjectOpen(path); }
 $('mtOpenProject').onclick = () => dialog(() => mtProjectOpen());
@@ -997,22 +1002,23 @@ $('mtSaveProject').onclick = () => dialog(() => mtProjectSave(false));
 // ---------- в конвертер ----------
 const mtClipOut = (c, at) => ({path: c.path, at, from: c.from, len: c.len, speed: c.speed, reverse: c.reverse, ...(c.part ? {part: c.part} : {}), ...(c.w > 0 ? {x: c.x || 0, y: c.y || 0, w: c.w, h: c.h} : {}),
   ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'dn', 'lvl', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'lut', 'lutA', 'seq', 'seqN', 'seqFps', 'adj', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
-// область вывода: от метки до метки, без меток весь монтаж
-const mtRange = () => { const end = tkEndOf(tkLive()), a = tkIn !== null ? Math.min(tkIn, end) : 0; return [a, tkOut !== null ? Math.min(tkOut, end) : end]; };
-const mtInRange = c => { const [a, b] = mtRange(); return c.at < b - 1e-4 && tkEnd(c) > a + 1e-4; };
-function mtProject() {
-  const tracks = tkTracks.filter(x => x.clips.length && !x.off).map(x => ({clips: x.clips.map(c => mtClipOut(c, c.at))}));
-  const [a, b] = mtRange();
-  const project = {...(tkCanvas || {}), tracks, in: tkIn || 0, out: tkOut || 0, ...(tkSubs && !tkSubs.off ? {subs: tkSubs} : {})};
-  return {project, dur: Math.max(b - a, 0), paths: tkLive().filter(c => !c.adj && mtInRange(c)).sort((x, y) => x.at - y.at).map(c => c.path)};
+// область вывода: от метки до метки, без меток весь монтаж. Всегда основной монтаж, какая бы вкладка ни была открыта
+const mtRange = (d = tkMainDoc()) => { const end = tkEndOf(tkLiveOf(d)), a = d.in !== null ? Math.min(d.in, end) : 0; return [a, d.out !== null ? Math.min(d.out, end) : end]; };
+const mtInRange = (c, d) => { const [a, b] = mtRange(d); return c.at < b - 1e-4 && tkEnd(c) > a + 1e-4; };
+// d — что рендерить: основной монтаж, а для снимка кадра открытая вкладка. Клипы-композиции движок ещё не умеет (К5), они пропускаются
+function mtProject(d = tkMainDoc()) {
+  const own = d.tracks.filter(x => !x.off).map(x => x.clips.filter(c => !c.comp)).filter(l => l.length), tracks = own.map(l => ({clips: l.map(c => mtClipOut(c, c.at))}));
+  const [a, b] = mtRange(d);
+  const project = {...(d.canvas || {}), tracks, in: d.in || 0, out: d.out || 0, ...(d.subs && !d.subs.off ? {subs: d.subs} : {})};
+  return {project, dur: Math.max(b - a, 0), paths: own.flat().filter(c => !c.adj && mtInRange(c, d)).sort((x, y) => x.at - y.at).map(c => c.path)};
 }
 const mtListOf = paths => [...new Map(paths.map(p => [mtKey(p), mtFile(p) || {path: p}])).values()];
 $('mtSend').onclick = () => {
-  const all = tkLive();
+  const m = tkMainDoc(), all = tkLiveOf(m);
   if (!all.length) { say('warn', t('start.emptyTitle'), t('mt.empty')); return; }
   const bad = all.map(c => mtFile(c.path)).filter(it => it && it.bad);
   if (bad.length) { say('warn', t('mt.badTitle'), [...new Set(bad.map(it => it.name))].join(', ')); return; }
-  const inside = all.filter(c => !c.adj && mtInRange(c));   // корректировка сама по себе ничего не показывает
+  const inside = all.filter(c => !c.adj && !c.comp && mtInRange(c));   // корректировка сама по себе ничего не показывает
   if (!inside.length) { say('warn', t('start.emptyTitle'), t('mt.rangeEmpty')); return; }
   mvPause();
   if ($('mtEach').checked) {
@@ -1023,7 +1029,7 @@ $('mtSend').onclick = () => {
       // клип отдельным файлом, связанная пара одним файлом; остаётся только то, что попало между метками
       const group = c.link ? inside.filter(o => o.link === c.link) : [c];
       const lo = Math.max(a, Math.min(...group.map(o => o.at))), hi = Math.min(b, Math.max(...group.map(tkEnd)));
-      addMontage({...(tkCanvas || {}), tracks: group.map(o => ({clips: [mtClipOut(o, o.at)]})), in: lo, out: hi, ...(tkSubs ? {subs: tkSubs} : {})}, mtListOf(group.map(o => o.path)), hi - lo);
+      addMontage({...(m.canvas || {}), tracks: group.map(o => ({clips: [mtClipOut(o, o.at)]})), in: lo, out: hi, ...(m.subs ? {subs: m.subs} : {})}, mtListOf(group.map(o => o.path)), hi - lo);
     });
   } else {
     const p = mtProject();

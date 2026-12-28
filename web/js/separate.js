@@ -96,7 +96,7 @@ async function spFile(run, f, note) {
 }
 async function spGo() {
   if (sp.step !== 'pick' || !sp.info) return;
-  const run = ++sp.run, end = err => { if (run !== sp.run) return; sp.step = 'pick'; sp.err = err || ''; spSay(''); };
+  const run = ++sp.run, home = tkTab, end = err => { if (run !== sp.run) return; sp.step = 'pick'; sp.err = err || ''; spSay(''); };
   storeSet(SP_KEY, sp.model);
   sp.err = '';
   sp.step = 'get';
@@ -107,7 +107,7 @@ async function spGo() {
     // один файл делится один раз, даже если выбрано несколько его кусков
     const files = new Map();
     for (const x of sp.clips) {
-      const c = tkById(x.id);
+      const c = tkAnyClip(x.id);
       if (!c || c.path !== x.path) continue;
       const f = files.get(c.path) || {path: c.path, from: Infinity, to: 0};
       f.from = Math.min(f.from, c.from); f.to = Math.max(f.to, c.from + c.len);
@@ -125,6 +125,7 @@ async function spGo() {
     }
     if (run !== sp.run) return;
     end();
+    tkTabGo(home);   // вкладку могли сменить, пока файл делился
     const got = spPut(sp.clips, done);
     spClose();
     if (got) say('ok', t('sp.title'), t('sp.done')); else say('warn', t('sp.title'), t('sp.gone'));
