@@ -29,6 +29,7 @@ const TOURS = {
     {id: 'mt.duck', sel: '#mtTabs [data-tab="sound"]', kind: 'new'},
     {id: 'mt.sep', sel: '#mtTabs [data-tab="sound"]', kind: 'new'},
     {id: 'mt.pause', sel: '#mtTabs [data-tab="sound"]', kind: 'new'},
+    {id: 'mt.text', sel: '#mtTabs [data-tab="sound"]', kind: 'new'},
     {id: 'mt.lut', sel: '#mtTabs [data-tab="color"]', kind: 'new'},
     {id: 'mt.subfade', sel: '#mtTabs [data-tab="subs"]', kind: 'new'},
     {id: 'mt.subemo', sel: '#mtTabs [data-tab="subs"]', kind: 'new'},

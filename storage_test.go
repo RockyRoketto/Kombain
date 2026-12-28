@@ -51,7 +51,7 @@ func TestStorageParts(t *testing.T) {
 
 func TestCacheClear(t *testing.T) {
 	storageTemp(t)
-	gone := []string{filepath.Join(proxyDir(), "a.mp4"), filepath.Join(boardDir(), "a-256"), filepath.Join(textDir(), "a.png"), filepath.Join(cacheDir(), "whisper-last.json")}
+	gone := []string{filepath.Join(proxyDir(), "a.mp4"), filepath.Join(boardDir(), "a-256"), filepath.Join(textDir(), "a.png"), filepath.Join(cacheDir(), "whisper-last.json"), filepath.Join(speechDir(), "a.json")}
 	kept := []string{filepath.Join(boardSrcDir(), "a.png"), filepath.Join(dropDir(), "x", "a.mp4"), filepath.Join(subsDir(), "a.ass"), whisperModelPath("tiny"), ffPath()}
 	for _, p := range append(gone, kept...) {
 		put(t, p, 1)

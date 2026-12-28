@@ -133,16 +133,22 @@ function scFollow(gone, pic) {
   mtCueNone();
 }
 function scGo() {
-  const cuts = scCuts(), {pic, close, follow} = sc.set;
+  const cuts = scCuts();
   if (!cuts.length || !sc.ready) return;
+  const total = scApply(cuts, sc.set, scShut);
+  if (total) say('ok', t('sc.title'), t('sc.done', {n: tn(cuts.length, 'sc.pauses'), time: scSec(total)}));
+}
+// Общее с «Монтажом по тексту» (textcut.js). shut закрывает панель, first — что сделать тем же шагом отмены до сдвига. Ответ — сколько секунд ушло, 0 — не вышло.
+function scApply(cuts, {pic, close, follow}, shut, first) {
   mvPause();
   const ids = new Set(cuts.flatMap(p => p.ids)), gone = scGone(cuts), rows = scRows(ids, follow);
-  if (close && tkShiftStuck(scUnits().filter(({u, at}) => gone(at) > TK_EPS && scMoves(u, rows, pic)).flatMap(x => x.u))) return;
-  if ([...ids].some(id => tkLocked(tkById(id)))) { tkShiftStuck(tkClips()); return; }
+  if (close && tkShiftStuck(scUnits().filter(({u, at}) => gone(at) > TK_EPS && scMoves(u, rows, pic)).flatMap(x => x.u))) return 0;
+  if ([...ids].some(id => tkLocked(tkById(id)))) { tkShiftStuck(tkClips()); return 0; }
   const total = gone(Infinity), byGroup = new Map();
   for (const p of cuts) { const k = p.ids.join(); byGroup.has(k) ? byGroup.get(k).push(p) : byGroup.set(k, [p]); }
-  scShut();
+  shut();
   tkDo(() => {
+    if (first) first();
     for (const list of byGroup.values()) scCutGroup(pic ? list[0].ids : scSoundOnly(list[0].ids, close), list, !pic && !close);
     tkTidyLinks();   // до сдвига: у кусков уже свои пары
     if (close) {
@@ -151,7 +157,7 @@ function scGo() {
       tkAt = tkRound(Math.max(tkAt - gone(tkAt), 0));
     }
   });
-  say('ok', t('sc.title'), t('sc.done', {n: tn(cuts.length, 'sc.pauses'), time: scSec(total)}));
+  return total;
 }
 
 // ---------- прослушивание без пауз ----------
@@ -252,6 +258,7 @@ async function scOpen() {
   const list = mtSoundClips().filter(c => !tkLocked(c) && sfHeard(c));
   if (!list.length) return;
   mvPause();
+  tcShut();
   const run = ++sc.run;
   Object.assign(sc, {on: true, clips: list.map(c => ({id: c.id, path: c.path})), th: null, set: scSettings(), keep: [], list: [], ready: false, err: ''});
   sc.lv.clear(); sc.loud.clear();

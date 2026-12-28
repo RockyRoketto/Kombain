@@ -553,7 +553,7 @@ __CSS__
           <div class="mt-row" data-n data-i18n-title="mt.altTip"><span data-i18n="mt.volume"></span><input type="range" class="vol" id="mtVolumeR" data-fill="left" data-origin="100" min="0" max="200" step="1" data-i18n-aria="mt.volume"><input type="number" id="mtVolume" min="0" max="200" step="1" data-i18n-aria="mt.volume"></div>
           <label class="sw mt-each" data-i18n-title="sf.levelTip"><span data-i18n="sf.level"></span><input type="checkbox" id="mtLevel"><i></i></label>
           <div class="note hide" id="mtLevelNote" role="status"></div>
-          <div class="mt-btns"><button type="button" class="btn sm" id="mtSep" data-i18n="sp.btn" data-i18n-title="sp.openTip"></button><button type="button" class="btn sm" id="mtDuck" data-i18n="dk.open" data-i18n-title="dk.openTip"></button><button type="button" class="btn sm" id="mtPauses" data-i18n="sc.open" data-i18n-title="sc.openTip"></button></div>
+          <div class="mt-btns"><button type="button" class="btn sm" id="mtSep" data-i18n="sp.btn" data-i18n-title="sp.openTip"></button><button type="button" class="btn sm" id="mtDuck" data-i18n="dk.open" data-i18n-title="dk.openTip"></button><button type="button" class="btn sm" id="mtPauses" data-i18n="sc.open" data-i18n-title="sc.openTip"></button><button type="button" class="btn sm" id="mtByText" data-i18n="tc.open" data-i18n-title="tc.openTip"></button></div>
         </details>
         <details class="mt-sec" data-sec="noise">
           <summary><span data-i18n="mt.secNoise"></span><em id="mtSumNoise"></em><button type="button" class="mt-reset hide" data-reset="noise" data-i18n-title="mt.resetSec" data-i18n-aria="mt.resetSec">↺</button></summary>
@@ -761,6 +761,34 @@ __CSS__
         <div class="sc-total" id="scTotal" role="status"></div>
         <button type="button" class="btn sm" id="scPlay"></button>
         <div class="sc-act"><button type="button" class="linkbtn" id="scNo" data-i18n="close.cancel"></button><button type="button" class="btn primary sm" id="scGo" data-i18n="sc.go"></button></div>
+      </div>
+      <div class="sc-box tc-box hide" id="tcBox" role="group" aria-labelledby="tcTitle">
+        <div class="tc-head"><div class="mt-tabname" id="tcTitle" data-i18n="tc.title"></div><div class="mt-clipname" id="tcName"></div></div>
+        <div class="note warn hide" id="tcErr" role="alert"></div>
+        <div class="tc-start hide" id="tcStart">
+          <div class="note" data-i18n="tc.intro"></div>
+          <label class="mt-row"><span data-i18n="mt.auto.lang"></span><select id="tcLang"></select></label>
+          <label class="mt-row"><span data-i18n="mt.auto.model"></span><select id="tcModel"></select></label>
+          <button type="button" class="btn sm primary" id="tcHear" data-i18n="tc.hear"></button>
+        </div>
+        <div class="hide" id="tcRun">
+          <div class="mt-line"><span id="tcRunText" role="status"></span><button type="button" class="btn sm" id="tcHalt" data-i18n="mt.auto.stop"></button></div>
+          <div class="mt-autobar"><i id="tcBar"></i></div>
+        </div>
+        <div class="tc-main hide" id="tcMain">
+          <div class="tc-text" id="tcText" tabindex="0" role="group" data-i18n-aria="tc.title"></div>
+          <div class="tc-edge" id="tcEdge">
+            <div class="mt-line"><span id="tcEdgeName"></span><button type="button" class="btn sm" id="tcJoint" data-i18n-title="tc.jointTip"></button></div>
+            <div class="tc-wave" id="tcWave" data-i18n-title="tc.edgeTip"><canvas id="tcCv"></canvas><b id="tcMid"></b><i id="tcEdgeA" tabindex="0" role="slider" data-i18n-aria="tc.edgeA"></i><i id="tcEdgeB" tabindex="0" role="slider" data-i18n-aria="tc.edgeB"></i></div>
+          </div>
+          <div class="sc-total" id="tcTotal" role="status"></div>
+          <details class="tc-more"><summary data-i18n="tc.more"></summary>
+          <label class="sw" data-i18n-title="tc.closeTip"><span data-i18n="sc.close"></span><input type="checkbox" id="tcClose"><i></i></label>
+          <label class="sw" data-i18n-title="tc.followTip"><span data-i18n="sc.follow"></span><input type="checkbox" id="tcFollow"><i></i></label>
+          <div class="sc-auto"><button type="button" class="linkbtn" id="tcBack" data-i18n="tc.back"></button><button type="button" class="linkbtn" id="tcAgain" data-i18n="tc.again" data-i18n-title="tc.againTip"></button></div>
+          </details>
+        </div>
+        <div class="sc-act"><button type="button" class="linkbtn" id="tcNo" data-i18n="close.cancel"></button><button type="button" class="btn sm" id="tcPlay" data-i18n-title="tc.playTip" data-i18n-aria="tc.playTip"></button><button type="button" class="btn primary sm" id="tcGo" data-i18n="sc.go"></button></div>
       </div>
     </section>
 

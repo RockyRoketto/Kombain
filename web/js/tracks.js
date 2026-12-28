@@ -356,6 +356,7 @@ function tkRender() {
   mtCueLane();
   tkGapDraw();
   if (sc.on) scDraw();   // паузы на клипе (silence.js)
+  if (tc.on) tcDraw();   // вычеркнутые слова (textcut.js)
   tkSize(); tkDrawHead(); tkRuler(); tkBar();
 }
 function tkRowPaint(row, tr) {
@@ -509,6 +510,7 @@ function tkDrawHead(follow) {
   $('tkHead').style.transform = `translateX(${TK_HEAD + x}px)`;
   $('tkGrip').style.transform = `translateX(${TK_HEAD + x}px)`;
   if (follow && (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth - TK_HEAD - 20)) sc.scrollLeft = Math.max(x - 40, 0);
+  if (tc.on) tcNow();
   if (mv.file) return;   // сейчас показан файл, а не монтаж: время у него своё
   $('mtNow').textContent = fmtTc(tkAt);
   $('mtDur').textContent = fmtTc(tkTotal());

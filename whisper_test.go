@@ -173,7 +173,7 @@ func TestWhisperWords(t *testing.T) {
 	if len(words) != 3 || words[0].Text != "Есть" || words[1].Text != "идея!" || words[2].Text != "Нет" {
 		t.Fatalf("%+v", words)
 	}
-	if words[0].Start != 20 || words[1].Start != 20.4 {
+	if !near(words[0].Start, 20-wordLate, 1e-9) || !near(words[1].Start, 20.4-wordLate, 1e-9) { // --dtw опаздывает
 		t.Errorf("времена слов: %+v", words)
 	}
 	if words[2].Start != 25 { // t_dtw не посчитан: обычное время

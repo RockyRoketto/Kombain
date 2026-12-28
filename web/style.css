@@ -569,7 +569,7 @@
   .dk-line b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dk-card:not(.alone) #dkSep{display:none}
   /* «Вырезать паузы»: панель на месте инспектора и штриховка на клипах (silence.js) */
-  .mt-panel.sc-on>:not(#scBox){display:none}
+  .mt-panel.sc-on>:not(#scBox),.mt-panel.tc-on>:not(#tcBox){display:none}
   .sc-box{flex:1;min-height:0;display:flex;flex-direction:column}
   .sc-box>*{flex:none}
   .sc-box>.sc-scroll{flex:1;min-height:0;overflow:auto;margin-right:-8px;padding-right:8px}   /* итог и кнопки внизу видны всегда */
@@ -595,6 +595,42 @@
   .sc-p.hv{filter:brightness(1.3)}
   .sc-p.keep{border:1.5px dashed var(--tx3);background:none;color:var(--tx)}
   .sc-p.keep span{background:var(--ex-bg);color:var(--ex-tx)}
+  /* «Монтаж по тексту» (web/js/textcut.js) */
+  .tc-start,.tc-main{display:flex;flex-direction:column;min-height:0}
+  .sc-box>.tc-main{flex:1;overflow:auto;margin-right:-8px;padding-right:8px}
+  .tc-main>*{flex:none}
+  .tc-head{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+  .tc-head .mt-tabname{flex:none;margin:0}
+  .tc-head .mt-clipname{min-width:0;margin:0;color:var(--tx3);font-weight:400}
+  .tc-box #tcPlay{margin-left:auto;padding-left:12px;padding-right:12px}
+  .tc-edge .btn.sm{padding:3px 10px;font-size:12px}
+  .tc-start>.btn{width:100%;margin-top:8px}
+  .tc-more summary{padding:2px 0;color:var(--tx3);font-size:12px;cursor:pointer}
+  .tc-main>.sc-total{padding-top:4px;border:0;font-size:12px}
+  .tc-main>.tc-text{flex:1 0 96px;overflow-y:auto;padding:6px 8px;border:1px solid var(--line2);border-radius:8px;background:var(--s2);color:var(--tx);font-size:13.5px;line-height:1.7;cursor:text;outline:none;touch-action:none;overflow-wrap:anywhere}
+  .tc-text:focus-visible{border-color:rgba(var(--acl-rgb),.6)}
+  .tc-text p{margin:0 0 6px}
+  .tc-w,.tc-g{border-radius:4px}
+  .tc-w{padding:1px 2px}
+  .tc-w:hover{background:var(--s4)}
+  .tc-g{margin:0 2px;padding:0 4px;border:1px dashed var(--line3);color:var(--dim);font-size:10.5px;white-space:nowrap}
+  .tc-text .now{box-shadow:inset 0 -2px 0 var(--accs)}
+  .tc-text .cut{background:rgba(var(--err-rgb),.14);color:var(--err2);text-decoration:line-through}
+  .tc-text .sel{background:var(--acc);color:var(--on-acc)}
+  .tc-text .cut.sel{background:var(--err);color:#fff}
+  :root:not([data-theme="light"]) .tc-text .cut.sel{color:#1b0506}
+  .tc-edge{margin:6px 0 4px;padding:4px 6px;border:1px solid var(--line2);border-radius:8px}
+  .mt-panel .tc-edge .mt-line{flex-wrap:nowrap;margin-top:0}
+  .tc-edge .mt-line>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tc-wave{position:relative;height:48px;margin-top:4px;border-radius:6px;background:var(--s2);overflow:hidden;touch-action:none}
+  .tc-wave canvas{display:block;width:100%;height:100%}
+  .tc-wave b{position:absolute;top:0;bottom:0;background:rgba(var(--err-rgb),.25);pointer-events:none}
+  .tc-wave i{position:absolute;top:0;bottom:0;z-index:2;width:14px;margin-left:-7px;cursor:ew-resize;outline:none}
+  .tc-wave i::after{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:var(--err)}
+  .tc-wave i:focus-visible::after{width:4px;left:5px}
+  .tc-edge.off .tc-wave>:is(b,i),.tc-edge.off #tcJoint{display:none}
+  .tc-edge.off .mt-line>span{white-space:normal}
+  .tc-lb{position:absolute;bottom:0;overflow:hidden;color:var(--tx3);font-size:10px;text-align:center;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .sp-line{margin:0 0 10px}
   #spModels em{font-style:normal;font-size:12px;font-weight:600;color:var(--acct);margin-left:4px}
   .sp-err{color:var(--warn);overflow-wrap:anywhere;white-space:pre-line}

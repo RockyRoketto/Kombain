@@ -976,6 +976,7 @@ async function mtProjectOpen(path) {
   if (r.error) { say('err', t('mt.openFailed'), r.error); return; }
   if (!r.path) return;
   scShut();
+  tcShut();
   if (!tkLoad(r.data, r.path)) { say('err', t('mt.openFailed'), base(r.path)); return; }
   mvPause(); mvUnload();
   tkChanged();

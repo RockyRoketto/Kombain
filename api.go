@@ -67,6 +67,7 @@ func (s *Server) routes() *http.ServeMux {
 	s.emojiRoutes(mux)
 	mux.HandleFunc("/thumb", s.thumbHandler)
 	mux.HandleFunc("/wave", s.waveHandler)
+	mux.HandleFunc("/speech-wav", s.speechWavHandler)
 	mux.HandleFunc("/media", s.mediaHandler)
 
 	mux.HandleFunc("/api/info", s.api(func(w http.ResponseWriter, r *http.Request) {
@@ -717,6 +718,31 @@ func (s *Server) routes() *http.ServeMux {
 			return
 		}
 		writeJSON(w, whisperState())
+	}))
+
+	// «Монтаж по тексту» (speechtext.go): готовый текст куска файла; нет его — пустой ответ. start: true распознаёт
+	mux.HandleFunc("/api/speech-text", s.api(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			speechText
+			Start bool `json:"start"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		q, err := speechQuery(body.speechText)
+		if err == nil && body.Start {
+			s.mu.Lock()
+			ffm := s.ffmpeg
+			s.mu.Unlock()
+			err = speechStart(ffm, q)
+		}
+		if err != nil {
+			writeJSON(w, map[string]any{"error": err.Error()})
+			return
+		}
+		if x := speechFind(q); x != nil && !body.Start {
+			writeJSON(w, x)
+			return
+		}
+		writeJSON(w, map[string]any{})
 	}))
 
 	mux.HandleFunc("/api/whisper-cancel", s.api(func(w http.ResponseWriter, r *http.Request) {

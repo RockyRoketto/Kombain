@@ -20,6 +20,7 @@ const (
 	wordBaseDur = 0.4 // слово не длится дольше base + perChar на букву: иначе конец фразы уедет в паузу
 	wordCharDur = 0.09
 	wordMinDur  = 0.08
+	wordLate    = 0.2 // на столько --dtw опаздывает к настоящему началу слова (замер 2026-12-28, 66 слов: чистых вырезов 50% против 15%)
 )
 
 // Только пометка вместо речи: (upbeat music), [МУЗЫКА], ♪
@@ -81,7 +82,7 @@ func whisperWords(b []byte) ([]whisperWord, error) {
 				flush()
 				start = float64(tok.Offsets.From) / 1000
 				if tok.DTW != nil && *tok.DTW >= 0 {
-					start = float64(*tok.DTW) / 100
+					start = float64(*tok.DTW)/100 - wordLate
 				}
 				start = max(start, last)
 				last = start

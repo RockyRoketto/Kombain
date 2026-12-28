@@ -47,6 +47,7 @@ const whisperModelURL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/ma
 
 // WhisperJob: что видит страница. Stage: tool, model, audio, speech; пусто — не работает.
 type WhisperJob struct {
+	Kind   string   `json:"kind"` // subs или text (speechtext.go)
 	Active bool     `json:"active"`
 	Stage  string   `json:"stage"`
 	Pct    float64  `json:"pct"`
@@ -181,7 +182,7 @@ func whisperPct(line string) float64 {
 func whisperArgs(model, wav, out, lang string, threads int, dtw string) []string {
 	args := []string{"-m", model, "-f", wav, "-l", lang, "-t", strconv.Itoa(threads), "-osrt", "--output-json-full", "-of", out, "-pp"}
 	if dtw != "" {
-		args = append(args, "--dtw", dtw)
+		args = append(args, "--dtw", dtw, "-nfa") // с flash attention (у whisper.cpp оно включено само) времена слов молча не считаются
 	}
 	return args
 }
@@ -315,23 +316,61 @@ func whisperPlace(cues []SubCue, lead string) (string, error) {
 	return p, nil
 }
 
-func whisperRun(ctx context.Context, ffm string, p Project, model, lang string) (string, []SubCue, error) {
+// whisperReady докачивает программу и модель, если их нет, и отдаёт путь к модели
+func whisperReady(ctx context.Context, model string) (string, error) {
 	if !whisperToolReady() {
 		whisperSet("tool", 0)
 		if err := whisperInstall(ctx); err != nil {
-			return "", nil, err
+			return "", err
 		}
 	}
 	mp := whisperModelPath(model)
 	if !fileExists(mp) {
 		whisperSet("model", 0)
 		if err := whisperFetch(ctx, whisperModels[model], mp, func(v float64) { whisperSet("model", v) }); err != nil {
-			return "", nil, err
+			return "", err
 		}
 	}
+	return mp, nil
+}
+
+func whisperWork() (string, error) {
 	work := filepath.Join(cacheDir(), "whisper")
 	os.RemoveAll(work)
-	if err := os.MkdirAll(work, 0o755); err != nil {
+	return work, os.MkdirAll(work, 0o755)
+}
+
+// whisperHear: слова записи, начала подтянуты к тихим местам, и громкость, по которой это сделано. Слов может не быть, а .srt — быть.
+func whisperHear(ctx context.Context, mp, wav, out, lang, model string) ([]whisperWord, []float64, error) {
+	whisperSet("speech", 0)
+	err := whisperSpeech(ctx, mp, wav, out, lang, model)
+	if err != nil && ctx.Err() == nil { // времена слов экспериментальные: лучше грубые субтитры, чем никаких
+		whisperSet("speech", 0)
+		err = whisperSpeech(ctx, mp, wav, out, lang, "")
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	b, err := os.ReadFile(out + ".json")
+	if err != nil {
+		return nil, nil, nil
+	}
+	os.WriteFile(filepath.Join(cacheDir(), "whisper-last.json"), b, 0o644) // сырые времена последнего запуска: без них сдвиг не разобрать
+	words, err := whisperWords(b)
+	if err != nil {
+		return nil, nil, nil
+	}
+	lv := wordLevelsFile(wav)
+	return wordsToQuiet(words, lv), lv, nil
+}
+
+func whisperRun(ctx context.Context, ffm string, p Project, model, lang string) (string, []SubCue, error) {
+	mp, err := whisperReady(ctx, model)
+	if err != nil {
+		return "", nil, err
+	}
+	work, err := whisperWork()
+	if err != nil {
 		return "", nil, err
 	}
 	defer os.RemoveAll(work)
@@ -340,23 +379,12 @@ func whisperRun(ctx context.Context, ffm string, p Project, model, lang string) 
 	if err := whisperAudio(ctx, ffm, p, wav); err != nil {
 		return "", nil, err
 	}
-	whisperSet("speech", 0)
 	out := filepath.Join(work, "out")
-	err := whisperSpeech(ctx, mp, wav, out, lang, model)
-	if err != nil && ctx.Err() == nil { // времена слов экспериментальные: лучше грубые субтитры, чем никаких
-		whisperSet("speech", 0)
-		err = whisperSpeech(ctx, mp, wav, out, lang, "")
-	}
+	words, _, err := whisperHear(ctx, mp, wav, out, lang, model)
 	if err != nil {
 		return "", nil, err
 	}
-	var cues []SubCue
-	if b, err := os.ReadFile(out + ".json"); err == nil {
-		os.WriteFile(filepath.Join(cacheDir(), "whisper-last.json"), b, 0o644) // сырые времена последнего запуска: без них сдвиг не разобрать
-		if words, err := whisperWords(b); err == nil {
-			cues = whisperGroup(whisperRepair(words))
-		}
-	}
+	cues := whisperGroup(whisperRepair(words))
 	if len(cues) == 0 {
 		if b, err := os.ReadFile(out + ".srt"); err == nil {
 			cues = whisperClean(subsParse(subsDecode(b)))
@@ -390,34 +418,48 @@ var whisperLang = regexp.MustCompile(`^(auto|[a-z]{2,3})$`)
 
 // whisperStart запускает работу в фоне. Ход и результат отдаёт whisperState.
 func whisperStart(ffm string, p Project, model, lang string) error {
-	if runtime.GOOS != "windows" {
-		return errT("dlg.onlyWindows")
+	if p.lead() == "" {
+		return errT("mont.noClips")
 	}
-	if ffm == "" {
-		return errT("whisper.noFFmpeg")
-	}
+	model, lang = whisperPick(model, lang)
+	return whisperBegin("subs", ffm, func(ctx context.Context) (string, []SubCue, error) { return whisperRun(ctx, ffm, p, model, lang) })
+}
+
+func whisperPick(model, lang string) (string, string) {
 	if _, ok := whisperModels[model]; !ok {
 		model = "small"
 	}
 	if !whisperLang.MatchString(lang) {
 		lang = "auto"
 	}
-	if p.lead() == "" {
-		return errT("mont.noClips")
+	return model, lang
+}
+
+// whisperBegin: распознавание одно на всех — и субтитры, и монтаж по тексту
+func whisperBegin(kind, ffm string, run func(context.Context) (string, []SubCue, error)) error {
+	if runtime.GOOS != "windows" {
+		return errT("dlg.onlyWindows")
+	}
+	if ffm == "" {
+		return errT("whisper.noFFmpeg")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	whisperMu.Lock()
 	if whisperNow.Active {
+		same := whisperNow.Kind == kind
 		whisperMu.Unlock()
 		cancel()
-		return nil
+		if same {
+			return nil
+		}
+		return errT("whisper.busy")
 	}
-	whisperNow = WhisperJob{Active: true, Seq: whisperNow.Seq + 1}
+	whisperNow = WhisperJob{Kind: kind, Active: true, Seq: whisperNow.Seq + 1}
 	whisperCancel = cancel
 	whisperMu.Unlock()
 	go func() {
 		defer cancel()
-		path, cues, err := whisperRun(ctx, ffm, p, model, lang)
+		path, cues, err := run(ctx)
 		whisperMu.Lock()
 		defer whisperMu.Unlock()
 		whisperNow.Active, whisperNow.Stage, whisperNow.Path, whisperNow.Cues, whisperCancel = false, "", path, cues, nil
