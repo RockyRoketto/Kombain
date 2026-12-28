@@ -461,7 +461,7 @@ function mtPanel() {
   if (!list.length) { mtTabs(); return; }
   const clips = list.filter(c => !tkPhoto(c));
   $('mtClipName').textContent = one ? tkClipName(one) : t('mt.clipsN', {clips: tn(list.length, 'n.clips')});
-  $('mtClipName').title = one && !one.text && !one.shape ? one.path : '';
+  $('mtClipName').title = one && !one.text && !one.shape && !one.adj ? one.path : '';
   const same = clips.length && clips.every(c => c.speed === clips[0].speed);
   $('mtSpeed').value = same ? String(clips[0].speed) : '';
   $('mtSpeed').disabled = $('mtReverse').disabled = !clips.length;
@@ -982,6 +982,7 @@ async function mtProjectOpen(path) {
   tkChanged();
   mtTextRefresh();
   tkFit();
+  if (r.data.v > TK_FILE_V) say('warn', t('mt.newerTitle'), t('mt.newerText'));   // чего программа не знает, при загрузке уже отброшено
 }
 function mtProjectIncoming(path) { setTab('mont'); mtProjectOpen(path); }
 $('mtOpenProject').onclick = () => dialog(() => mtProjectOpen());
@@ -989,15 +990,15 @@ $('mtSaveProject').onclick = () => dialog(() => mtProjectSave(false));
 
 // ---------- в конвертер ----------
 const mtClipOut = (c, at) => ({path: c.path, at, from: c.from, len: c.len, speed: c.speed, reverse: c.reverse, ...(c.part ? {part: c.part} : {}), ...(c.w > 0 ? {x: c.x || 0, y: c.y || 0, w: c.w, h: c.h} : {}),
-  ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'dn', 'lvl', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'lut', 'lutA', 'seq', 'seqN', 'seqFps', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
+  ...Object.fromEntries(['kf', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'vol', 'fadeIn', 'fadeOut', 'trIn', 'trOut', 'dn', 'lvl', 'key', 'keySim', 'keyBlend', 'keySpill', 'blend', 'blur', 'shA', 'shX', 'shY', 'shB', 'shC', 'lut', 'lutA', 'seq', 'seqN', 'seqFps', 'adj', ...MT_COLOR.map(x => x[1])].filter(key => c[key] !== undefined).map(key => [key, c[key]]))});
 // область вывода: от метки до метки, без меток весь монтаж
-const mtRange = () => { const end = tkLive().reduce((a, c) => Math.max(a, tkEnd(c)), 0), a = tkIn !== null ? Math.min(tkIn, end) : 0; return [a, tkOut !== null ? Math.min(tkOut, end) : end]; };
+const mtRange = () => { const end = tkEndOf(tkLive()), a = tkIn !== null ? Math.min(tkIn, end) : 0; return [a, tkOut !== null ? Math.min(tkOut, end) : end]; };
 const mtInRange = c => { const [a, b] = mtRange(); return c.at < b - 1e-4 && tkEnd(c) > a + 1e-4; };
 function mtProject() {
   const tracks = tkTracks.filter(x => x.clips.length && !x.off).map(x => ({clips: x.clips.map(c => mtClipOut(c, c.at))}));
   const [a, b] = mtRange();
   const project = {...(tkCanvas || {}), tracks, in: tkIn || 0, out: tkOut || 0, ...(tkSubs && !tkSubs.off ? {subs: tkSubs} : {})};
-  return {project, dur: Math.max(b - a, 0), paths: tkLive().filter(mtInRange).sort((x, y) => x.at - y.at).map(c => c.path)};
+  return {project, dur: Math.max(b - a, 0), paths: tkLive().filter(c => !c.adj && mtInRange(c)).sort((x, y) => x.at - y.at).map(c => c.path)};
 }
 const mtListOf = paths => [...new Map(paths.map(p => [mtKey(p), mtFile(p) || {path: p}])).values()];
 $('mtSend').onclick = () => {
@@ -1005,7 +1006,7 @@ $('mtSend').onclick = () => {
   if (!all.length) { say('warn', t('start.emptyTitle'), t('mt.empty')); return; }
   const bad = all.map(c => mtFile(c.path)).filter(it => it && it.bad);
   if (bad.length) { say('warn', t('mt.badTitle'), [...new Set(bad.map(it => it.name))].join(', ')); return; }
-  const inside = all.filter(mtInRange);
+  const inside = all.filter(c => !c.adj && mtInRange(c));   // корректировка сама по себе ничего не показывает
   if (!inside.length) { say('warn', t('start.emptyTitle'), t('mt.rangeEmpty')); return; }
   mvPause();
   if ($('mtEach').checked) {

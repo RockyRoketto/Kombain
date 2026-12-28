@@ -46,11 +46,10 @@ const CHROMA_VERT = `#version 300 es
 in vec2 p;
 out vec2 v;
 void main() { v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
-function chromaLayer(src) {
-  let l = chromaLayers.get(src);
-  if (l) return l;
+// холст с шейдером; пока его не показали, он скрыт
+function chromaMake() {
   const cv = document.createElement('canvas');
-  cv.className = 'mv-layer';
+  cv.className = 'mv-layer hide';
   const gl = cv.getContext('webgl2', {premultipliedAlpha: false, antialias: false});
   if (!gl) return null;
   const prog = gl.createProgram();
@@ -75,9 +74,15 @@ function chromaLayer(src) {
   const u = {};
   ['key', 'sim', 'soft', 'spill', 'mode', 'keyed', 'gain', 'mid', 'con', 'bri', 'sat', 'lut', 'lutN', 'lutA'].forEach(n => { u[n] = gl.getUniformLocation(prog, n); });
   gl.uniform1i(u.lut, 1);   // таблица на своём месте: две текстуры разного вида на одном нельзя
-  l = {cv, gl, u, lut: null};
+  return {cv, gl, u, lut: null};
+}
+function chromaLayer(src) {
+  let l = chromaLayers.get(src);
+  if (l) return l;
+  l = chromaMake();
+  if (!l) return null;
   chromaLayers.set(src, l);
-  mvCv.appendChild(cv);
+  mvCv.appendChild(l.cv);
   // на паузе кадр меняется только после перемотки или загрузки
   ['seeked', 'loadeddata', 'load'].forEach(n => src.addEventListener(n, () => mvLook()));
   return l;
@@ -123,15 +128,11 @@ const chromaRGB = hex => [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255
 // Какой канал освобождать от отсвета: 1 зелёный, 2 синий, 0 никакой. Как в tlKeyChain
 const chromaMode = ([r, g, b]) => g >= r && g >= b ? 1 : b >= r ? 2 : 0;
 const chromaGraded = c => !!(c.cBri || c.cCon || c.cMid || c.cSat || c.cTemp || c.cTint || lutOn(c));
-function chromaShow(src, c, used) {
-  if ((!c.key && !chromaGraded(c)) || mv.file) return;
-  const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight, l = w && h ? chromaLayer(src) : null;
-  if (!l) return;
+// картинка src с удалённым фоном и цветом клипа c на холсте l; false — картинки ещё нет
+function chromaRun(l, src, c, cw, ch) {
   const {cv, gl, u} = l, rgb = c.key ? chromaRGB(c.key) : [0, 0, 0];
-  // Качество просмотра: считать меньше точек. У копии файл уже уменьшен, второй раз не делим
-  const it = mtFile(c.path), s = Math.min(1, ((it && it.w) || w) / mvQual / w), cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; gl.viewport(0, 0, cw, ch); }
-  try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (err) { return; }
+  try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (err) { return false; }
   gl.uniform1f(u.keyed, c.key ? 1 : 0);
   gl.uniform3f(u.gain, 1 + .3 * (c.cTemp || 0), 1 - .3 * (c.cTint || 0), 1 - .3 * (c.cTemp || 0));
   gl.uniform1f(u.mid, Math.pow(2, -(c.cMid || 0)));
@@ -147,6 +148,20 @@ function chromaShow(src, c, used) {
   if (tab && tab.data) lutBind(l, tab);
   gl.uniform1f(u.lutA, tab && tab.data ? c.lutA ?? 1 : 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  return true;
+}
+// холст клипа с его цветом; null — не посчитался.
+function chromaPaint(src, c) {
+  const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight, l = w && h ? chromaLayer(src) : null;
+  if (!l) return null;
+  // Качество просмотра: считать меньше точек. У копии файл уже уменьшен, второй раз не делим
+  const it = mtFile(c.path), s = Math.min(1, ((it && it.w) || w) / mvQual / w);
+  return chromaRun(l, src, c, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))) ? l.cv : null;
+}
+function chromaShow(src, c, used) {
+  if ((!c.key && !chromaGraded(c)) || mv.file) return;
+  const cv = chromaPaint(src, c);
+  if (!cv) return;
   mvPlace(cv, c);
   cv.style.zIndex = src.style.zIndex;
   cv.style.opacity = src.style.opacity;

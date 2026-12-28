@@ -4,6 +4,7 @@
 // vol — громкость, 1 как в файле; fadeIn, fadeOut — плавность, секунды на дорожке. Без значения: как в файле и без плавности.
 // part: что клип берёт из файла, 'v' картинку, 'a' звук, без него всё сразу (фото, файлы без звука, старые проекты).
 // link: общий номер у связанных клипов, они двигаются и режутся вместе. marks: метки на клипе, секунды файла, поэтому держатся за кадр.
+// adj: клип — слой-корректировка {k: 'rect' или 'ell', f: мягкий край 0…1, px: размер пикселя в долях высоты кадра}: меняет всё, что ниже (mvflat.js, adjust.go). Файла у него нет, path пустой.
 // tkTracks идёт снизу вверх, как ждёт движок: сначала видео, потом звук. На экране видео показано верхней дорожкой вверх.
 const TK_HEAD = 124, TK_PHOTO = 5, TK_UNDO = 100, TK_EPS = 1e-3, TK_MIN_PPS = 1, TK_MAX_PPS = 512, TK_GRAB = 10, TK_ROW_MIN = 20, TK_ROW_MAX = 160;
 const TK_SAVE_KEY = 'konv9000.mtProject';
@@ -24,7 +25,9 @@ const tkEls = new Map();   // id клипа → его элемент: при п
 const tkClips = () => tkTracks.flatMap(x => x.clips);
 const tkLen = c => c.len / c.speed;
 const tkEnd = c => c.at + tkLen(c);
-const tkTotal = () => tkClips().reduce((a, c) => Math.max(a, tkEnd(c)), 0);
+// корректировка ролик не удлиняет, как tlAdjTrim в движке
+const tkEndOf = list => { const own = list.filter(c => !c.adj); return (own.length ? own : list).reduce((a, c) => Math.max(a, tkEnd(c)), 0); };
+const tkTotal = () => tkEndOf(tkClips());
 // что идёт в результат: выключенная дорожка не видна и не звучит ни во вьюпорте, ни в готовом файле
 const tkLive = () => tkTracks.filter(x => !x.off).flatMap(x => x.clips);
 const tkById = id => tkClips().find(c => c.id === id);
@@ -34,7 +37,7 @@ const MT_TEXT_DEF = {s: '', font: 'Arial', size: .08, color: '#ffffff', bold: fa
 const tkTextFx = f => f && ['type', 'word', 'smooth'].includes(f.k) ? {k: f.k, ...(f.cps >= .5 && f.cps <= 100 ? {cps: f.cps} : {})} : undefined;
 const tkPhoto = c => !c.src;
 // у клипов «Текст» и «Фигура» в пути только служебное имя
-const tkClipName = c => c.text ? c.text.s.replace(/\s+/g, ' ') : c.shape ? tkShapeName(c.shape) : base(c.path);
+const tkClipName = c => c.adj ? t('mt.adj') : c.text ? c.text.s.replace(/\s+/g, ' ') : c.shape ? tkShapeName(c.shape) : base(c.path);
 const tkShapeName = x => t(x.k === 'rect' ? 'mt.shape.rect' : x.k === 'ell' ? 'mt.shape.ell' : x.pts.length > 2 || x.closed ? 'mt.shape.path' : x.a0 || x.a1 ? 'mt.shape.arrow' : 'mt.shape.line');
 // Фигура из файла: клип «Фигура», shapes.js. Нужно уже при загрузке проекта.
 function tkShapeLoad(x) {
@@ -45,6 +48,13 @@ function tkShapeLoad(x) {
   const on = x.on && x.on.d > 0 && Number.isFinite(x.on.d) ? {on: {d: Math.min(x.on.d, 60), e: ['', 'in', 'out', 'inout'].includes(x.on.e) ? x.on.e : 'inout'}} : {};
   return {k: x.k, fill: col(x.fill, '#ffffff'), fillOn: !!x.fillOn, stroke: col(x.stroke, '#ffffff'), sw: n(x.sw, .2), r: n(x.r, 1), pts, closed: x.k === 'path' && !!x.closed, a0: !!x.a0, a1: !!x.a1, dash: !!x.dash, ...on};
 }
+// Слой-корректировка из файла: пределы как в fitAdj (adjust.go), лишние для неё поля отбрасываются
+const TK_ADJ_PX = .25, TK_ADJ_KEEP = ['id', 'at', 'len', 'x', 'y', 'w', 'h', 'rot', 'op', 'cl', 'ct', 'cr', 'cb', 'fadeIn', 'fadeOut', 'blur', 'cBri', 'cCon', 'cMid', 'cSat', 'cTemp', 'cTint', 'lut', 'lutA', 'label', 'link', 'marks', 'kf', 'anim'];
+function tkAdjLoad(x) {
+  const n = (v, hi) => Number.isFinite(v) ? Math.min(Math.max(v, 0), hi) : 0;
+  return {k: x.k === 'ell' ? 'ell' : 'rect', f: n(x.f, 1), px: n(x.px, TK_ADJ_PX)};
+}
+const tkAdjFit = (c, adj) => ({...Object.fromEntries(TK_ADJ_KEEP.filter(k => c[k] !== undefined).map(k => [k, c[k]])), path: '', from: 0, speed: 1, reverse: false, src: 0, adj: tkAdjLoad(adj)});
 const tkShown = () => [...tkTracks.filter(x => x.kind === 'v').reverse(), ...tkTracks.filter(x => x.kind === 'a')];
 const tkRowH = tr => tr.thin ? TK_ROW_MIN : tr.h || 58;
 const tkSmall = tr => tkRowH(tr) < 32;   // в низкой дорожке кадров и волны не разобрать
@@ -121,7 +131,11 @@ function tkApply(o) {
   tkNext = tkClips().reduce((a, c) => Math.max(a, c.id + 1, (c.link || 0) + 1), tkNext);
   mtSetFiles(o.files || []);
 }
-const tkFile = () => ({app: 'konvertor9000', v: 1, tracks: kfTracks(), in: tkIn, out: tkOut, markers: tkMarkers, canvas: tkCanvas, subs: tkSubs, guides: tkGuides, files: mtFiles.map(f => ({path: f.path, size: f.size})), at: tkAt, pps: tkPps, snap: tkSnapOn});
+// Версия файла: 2 — в проекте есть корректировка, прежние программы её не знают. Без неё пишется 1, такой файл откроет любая.
+const TK_FILE_V = 2;
+const tkFileV = () => tkClips().some(c => c.adj) ? 2 : 1;
+const tkFileTracks = () => kfTracks().map(tr => ({...tr, clips: tr.clips.map(c => { if (!c.adj) return c; const o = {...c}; delete o.path; return o; })}));   // без path старая версия такой клип пропустит
+const tkFile = () => ({app: 'konvertor9000', v: tkFileV(), tracks: tkFileTracks(), in: tkIn, out: tkOut, markers: tkMarkers, canvas: tkCanvas, subs: tkSubs, guides: tkGuides, files: mtFiles.map(f => ({path: f.path, size: f.size})), at: tkAt, pps: tkPps, snap: tkSnapOn});
 function tkAutosave() { storeSet(TK_SAVE_KEY, JSON.stringify(Object.assign(tkFile(), {path: tkPath, dirty: tkDirty()}))); }
 // Есть ли несохранённые изменения. Размер файла не считается: он приходит позже, когда файл прочитан.
 const tkWork = () => JSON.stringify({tracks: kfTracks(), in: tkIn, out: tkOut, markers: tkMarkers, canvas: tkCanvas, subs: tkSubs, guides: tkGuides, files: mtFiles.map(f => f.path)});
@@ -141,12 +155,13 @@ function tkLoad(o, path) {
   const more = (c, key) => c[key] > 0 && Number.isFinite(c[key]) ? {[key]: c[key]} : {};
   const grade = (c, key) => c[key] && Number.isFinite(c[key]) ? {[key]: Math.min(Math.max(c[key], -1), 1)} : {};
   const trans = (c, key) => { const t = c[key]; return t && TK_TRANS.includes(t.k) && t.d > 0 && Number.isFinite(t.d) ? {[key]: {k: t.k, d: Math.min(t.d, TK_TRANS_MAX)}} : {}; };
+  const isAdj = (x, c) => x.kind === 'v' && !!c.adj && typeof c.adj === 'object', own = (x, c, made) => isAdj(x, c) ? tkAdjFit(made, c.adj) : made;
   const tracks = o.tracks.filter(x => x && (x.kind === 'v' || x.kind === 'a')).map(x => ({kind: x.kind, thin: !!x.thin,
     ...(x.h >= TK_ROW_MIN && x.h <= TK_ROW_MAX ? {h: x.h} : {}),
     ...(x.off ? {off: true} : {}),
     ...(x.lock ? {lock: true} : {}),
     ...(typeof x.name === 'string' && x.name.trim() ? {name: x.name.trim().slice(0, 30)} : {}),
-    clips: (Array.isArray(x.clips) ? x.clips : []).filter(c => c && typeof c.path === 'string' && c.len > 0).map(c => ({
+    clips: (Array.isArray(x.clips) ? x.clips : []).filter(c => c && (typeof c.path === 'string' || isAdj(x, c)) && c.len > 0).map(c => own(x, c, {
       id: tkNext++, path: c.path, at: num(c.at, 0), from: num(c.from, 0), len: c.len, speed: c.speed > 0 ? Math.min(Math.max(c.speed, .25), 8) : 1,
       reverse: !!c.reverse, src: num(c.src, 0),
       ...(c.w > 0 && c.h > 0 && Number.isFinite(c.x) && Number.isFinite(c.y) ? {x: c.x, y: c.y, w: Math.min(c.w, 4), h: Math.min(c.h, 4)} : {}),
@@ -173,7 +188,7 @@ function tkLoad(o, path) {
   if (!tracks.some(x => x.kind === 'v')) tracks.unshift({kind: 'v', thin: false, clips: []});
   if (!tracks.some(x => x.kind === 'a')) tracks.push({kind: 'a', thin: false, clips: []});
   tracks.sort((a, b) => (a.kind === 'v' ? 0 : 1) - (b.kind === 'v' ? 0 : 1));
-  const paths = tracks.flatMap(x => x.clips).filter(c => !c.text && !c.shape).map(c => ({path: c.path}));   // картинка текста и фигуры в окно файлов не встаёт
+  const paths = tracks.flatMap(x => x.clips).filter(c => !c.text && !c.shape && !c.adj).map(c => ({path: c.path}));   // картинка текста и фигуры в окно файлов не встаёт
   const files = (Array.isArray(o.files) ? o.files : []).filter(f => f && typeof f.path === 'string').concat(paths);
   tkTracks = tracks;
   mtSetFiles(files);
@@ -222,8 +237,8 @@ function tkPaint(el, c, tr) {
   const type = tr.kind === 'a' ? '' : c.text ? ' text' : c.shape ? ' shape' : tkPhoto(c) ? ' photo' : '';   // цвет по типу, style.css
   el.className = `tk-clip ${tr.kind}${type}${c.label ? ' lb-' + c.label : ''}${tkSel.has(c.id) ? ' sel' : ''}${c.link ? ' linked' : ''}${it && it.bad ? ' miss' : ''}`;
   if (tkTracks.some(x => x.lock) && tkLocked(c)) el.classList.add('held');   // заперт сам или его пара
-  el.title = c.path;
-  const pics = !tkSmall(tr) && tr.kind === 'v', first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
+  el.title = c.adj ? tkClipName(c) : c.path;
+  const pics = !tkSmall(tr) && tr.kind === 'v' && !c.adj, first = pics && w >= 44, last = pics && !tkPhoto(c) && w >= 120, wave = !tkSmall(tr) && tr.kind === 'a';
   const sig = [c.path, tkClipName(c), c.from, c.len, c.speed, c.reverse, first, last, wave && !!c.src].join('|');   // имя фигуры зависит от языка
   if (el.dataset.sig !== sig) tkPaintBody(el, c, sig, first, last, wave);
   tkPaintMarks(el, c);
@@ -379,7 +394,7 @@ function tkRowDrag(e, tr) {
   }, () => tkChanged());
 }
 // Правый край таймлайна: за монтажом, линией кадра и метками ещё 10 секунд. Иначе то, что дальше, растягивает прокрутку за концом линейки.
-const tkRightEnd = () => TK_HEAD + (Math.max(tkTotal(), tkAt, tkIn || 0, tkOut || 0, ...tkMarkers) + 10) * tkPps;
+const tkRightEnd = () => TK_HEAD + (Math.max(tkTotal(), ...tkClips().map(tkEnd), tkAt, tkIn || 0, tkOut || 0, ...tkMarkers) + 10) * tkPps;
 function tkSize() {
   // До края окна дотягивает min-width в стилях: ширина не зависит от полос прокрутки и не качает их
   $('tkInner').style.width = tkRightEnd() + 'px';

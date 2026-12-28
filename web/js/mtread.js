@@ -1,49 +1,17 @@
 // ---------- Монтаж: читается ли текст и субтитры на кадре под ними (расчёт в readable.js) ----------
-// Кадр под надписью собирается заново в маленький холст из тех же <video> и <img>, что во вьюпорте: рамка, кадрирование, поворот,
-// прозрачность и режим наложения. Размытие, тень и хромакей не учитываются: для оценки яркости фона этого хватает.
+// Кадр под надписью собирается заново в маленький холст из тех же <video> и <img>, что во вьюпорте, вместе с корректировками (mvFlat в mvflat.js).
 const MR_W = 320;   // ширина холста для замера
 let mrTimer = 0, mrTries = 0;
 // замер после того, как кадр устоится: на каждую перемотку и правку, во время просмотра ждёт остановки
 function mrSoon() { clearTimeout(mrTimer); mrTimer = setTimeout(mrRun, 250); }
 
-// элемент, который сейчас показывает клип, если его кадр готов; false — ещё грузится
-function mrEl(c) {
-  const e = mv.pool.find(p => p.clip === c.id && p.ready && !p.el.classList.contains('mv-off'));
-  const el = e ? e.el : mv.pics.get(c.id);
-  if (!el || el.classList.contains('hide')) return null;
-  if (el.tagName === 'VIDEO' ? el.readyState < 2 || el.seeking : !el.complete) return false;
-  return el;
-}
 // кадр монтажа из слоёв дорожек ниже top (и с неё самой, кроме клипа skip); null — кадр ещё не готов
 function mrFrame(top, skip) {
   const d = mvCanvasDims(), W = MR_W, H = Math.max(1, Math.round(MR_W * d.h / d.w));
   const cv = mrFrame.cv || (mrFrame.cv = document.createElement('canvas'));
   cv.width = W; cv.height = H;
   const g = cv.getContext('2d', {willReadFrequently: true});
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, W, H);
-  let ready = true;
-  tkTracks.forEach((tr, z) => {
-    if (tr.off || tr.kind !== 'v' || z > top) return;
-    for (const c of tr.clips) {
-      if (c.id === skip || !mvShown(c, tkAt)) continue;
-      const el = mrEl(c);
-      if (el === false) ready = false;
-      if (!el) continue;
-      const sw = el.videoWidth || el.naturalWidth, sh = el.videoHeight || el.naturalHeight;
-      if (!sw || !sh) continue;
-      const b = mvBox(c), o = mvCropOf(c), op = parseFloat(el.style.opacity);
-      g.save();
-      g.globalAlpha = Number.isFinite(op) ? Math.min(Math.max(op, 0), 1) : 1;
-      g.globalCompositeOperation = c.blend || 'source-over';   // названия режимов у canvas те же, что у mix-blend-mode
-      g.translate((b.x + b.w / 2) * W, (b.y + b.h / 2) * H);   // поворот вокруг середины всей рамки, как в mvPlace
-      if (c.rot) g.rotate(c.rot * Math.PI / 180);
-      const cw = 1 - o.l - o.r, ch = 1 - o.t - o.b;
-      if (cw > 0 && ch > 0) g.drawImage(el, o.l * sw, o.t * sh, cw * sw, ch * sh, (o.l - .5) * b.w * W, (o.t - .5) * b.h * H, cw * b.w * W, ch * b.h * H);
-      g.restore();
-    }
-  });
-  return ready ? g : null;
+  return mvFlat(tkTracks, g, tkAt, {top, skip}) ? g : null;
 }
 // пиксели кадра в прямоугольнике r (доли холста); undefined — браузер не дал пикселей
 function mrPixels(g, r) {

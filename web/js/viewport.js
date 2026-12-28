@@ -76,6 +76,7 @@ function mvLook() {
   for (const {c, e} of mv.live) { e.el.style.opacity = op(c); mvLevel(e, c); chromaShow(e.el, c, keyed); }
   for (const [id, el] of mv.pics) { const c = tkById(id); if (c) { el.style.opacity = op(c); if (!el.classList.contains('hide')) chromaShow(el, c, keyed); } }
   chromaSweep(keyed);
+  mvFlatShow(keyed);   // слой-корректировка (mvflat.js)
   mvSubsDraw();
 }
 // Субтитры поверх всех слоёв, те же размеры, что в subsASS (subtitles.go). В ASS размер шрифта — это высота строки, в CSS — кегль:
@@ -450,6 +451,7 @@ function mvNewEntry() {
   el.className = 'mv-layer mv-off';
   el.preload = 'auto'; el.playsInline = true;
   keepSeeking(el);
+  mvFlatWatch(el);
   const e = {el, key: '', clip: null, ready: false, stop: null, lag: .08, t0: 0, used: 0};
   mvGain(e);   // сразу на шину: иначе первый миг звук шёл бы мимо ползунка и индикатора
   el.addEventListener('seeked', () => { if (e.t0) { e.lag = Math.min(Math.max((performance.now() - e.t0) / 1000, .02), .6); e.t0 = 0; } });
@@ -502,6 +504,7 @@ function mvPicFor(c, z) {
     el.className = 'mv-layer';
     el.alt = '';
     el.draggable = false;
+    mvFlatWatch(el);
     mvCv.appendChild(el);
     mv.pics.set(c.id, el);
   }
@@ -545,6 +548,7 @@ function mvShow() {
   let vids = 0;
   mv.extra = false;
   tkTracks.forEach((tr, z) => tr.off || tr.clips.forEach(c => {
+    if (c.adj) return;   // своей картинки нет, рисует mvFlatShow
     const start = mvSpan(c)[0];
     if (mvShown(c, x)) {
       let frozen = false;
@@ -681,6 +685,7 @@ function mvUnload() {
   mv.pics.clear();
   for (const div of mv.trBg.values()) div.remove();
   mv.trBg.clear();
+  if (mvf.on) { mvf.on = false; mvf.cv.classList.add('hide'); }
   mvPicture('');
   mvNote('');
   mvFrame.classList.add('hide');

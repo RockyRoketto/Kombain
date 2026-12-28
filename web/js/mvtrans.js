@@ -12,7 +12,7 @@ function mvTrMap(all) {
     if (tr.off && !all) continue;
     const list = [...tr.clips].sort((a, b) => a.at - b.at), e = list.map(() => ({i: null, o: null}));
     // вплотную: картинка с картинкой одного режима наложения, звук со звуком (tlMeet)
-    const meet = (a, b) => Math.abs(tkEnd(a) - b.at) < mvJoinGap() && (tr.kind === 'a' || (a.blend || '') === (b.blend || ''));
+    const meet = (a, b) => !a.adj && !b.adj && Math.abs(tkEnd(a) - b.at) < mvJoinGap() && (tr.kind === 'a' || (a.blend || '') === (b.blend || ''));
     list.forEach((c, n) => {
       const prev = n > 0 && meet(list[n - 1], c), next = n + 1 < list.length && meet(c, list[n + 1]);
       if (ok(c.trIn)) e[n].i = prev ? {k: c.trIn.k, h: dur(c.trIn) / 2, cut: true} : {k: c.trIn.k, h: dur(c.trIn), cut: false};
