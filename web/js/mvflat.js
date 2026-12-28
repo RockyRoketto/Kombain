@@ -3,10 +3,11 @@
 // режим наложения, непрозрачность, размытие, тень, переходы, цвет. Корректировка (adjust.go) меняет уже нарисованное под ней.
 // Во вьюпорте готовый холст непрозрачный и лежит над слоями, которые в него вошли: они играют под ним как обычно.
 // Нет видимой корректировки — нет и холста, просмотр идёт прежним путём.
-const mvf = {cv: null, g: null, on: false, tmp: null, gl: null, grades: []};
+const mvf = {cv: null, g: null, on: false, tmp: null, gl: null, grades: [], own: null, pads: []};
 
 // ---------- корректировка на WebGL: цвет (chroma.js) → размытие → пиксели → сведение по маске ----------
 // Точки считаются с левого верхнего угла, как в движке, переворот только при выводе.
+// Цвет умножен на прозрачность: в композиции под корректировкой бывает пусто (tlAdjGraph). На чёрном холсте монтажа прозрачность везде 1.
 const MVF_VERT = `#version 300 es
 in vec2 p;
 void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -24,13 +25,13 @@ void main() {
   int i = p.x * axis.x + p.y * axis.y, len = z.x * axis.x + z.y * axis.y;
   float a = float(i) * n, b = min(a + n, float(len)), sum = 0.0;
   ivec2 at = p * (1 - axis);
-  vec3 c = vec3(0.0);
+  vec4 c = vec4(0.0);
   for (int k = int(floor(a)); k < len && float(k) < b; k++) {
     float w = min(b, float(k + 1)) - max(a, float(k));
-    c += texelFetch(tex, at + axis * k, 0).rgb * w;
+    c += texelFetch(tex, at + axis * k, 0) * w;
     sum += w;
   }
-  frag = vec4(c / max(sum, 1e-6), 1.0);
+  frag = c / max(sum, 1e-6);
 }`,
   // гауссиана вдоль оси, край кадра повторяется, как у gblur
   blur: `uniform ivec2 axis; uniform float sigma;
@@ -38,17 +39,17 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy), hi = textureSize(tex, 0) - 1;
   int r = int(ceil(sigma * 3.0));
   float k = -0.5 / (sigma * sigma), sum = 0.0;
-  vec3 c = vec3(0.0);
+  vec4 c = vec4(0.0);
   for (int i = -r; i <= r; i++) {
     float w = exp(float(i * i) * k);
-    c += texelFetch(tex, clamp(p + axis * i, ivec2(0), hi), 0).rgb * w;
+    c += texelFetch(tex, clamp(p + axis * i, ivec2(0), hi), 0) * w;
     sum += w;
   }
-  frag = vec4(c / sum, 1.0);
+  frag = c / sum;
 }`,
   // обратно в полный размер после уменьшения в n раз
   grow: `uniform float n;
-void main() { frag = vec4(texture(tex, gl_FragCoord.xy / n / vec2(textureSize(tex, 0))).rgb, 1.0); }`,
+void main() { frag = texture(tex, gl_FragCoord.xy / n / vec2(textureSize(tex, 0))); }`,
   // under + (эффект - under) * маска. Маска как adjAlpha (adjust.go) в повёрнутой рамке, cut — кадрирование
   mix: `uniform sampler2D under;
 uniform vec2 size, mid, box, rot;
@@ -70,13 +71,12 @@ void main() {
   vec2 lo = q - cut.xy * box, hi = (1.0 - cut.zw) * box - q;
   a *= clamp(min(min(lo.x, lo.y), min(hi.x, hi.y)) + 0.5, 0.0, 1.0) * op;
   ivec2 at = ivec2(p);
-  vec3 was = texelFetch(under, at, 0).rgb, now = texelFetch(tex, n > 0.0 ? ivec2(floor(p / n)) : at, 0).rgb;
-  frag = vec4(mix(was, now, a), 1.0);
+  frag = mix(texelFetch(under, at, 0), texelFetch(tex, n > 0.0 ? ivec2(floor(p / n)) : at, 0), a);
 }`,
 };
 function mvfGL() {
   if (mvf.gl && !mvf.gl.gl.isContextLost()) return mvf.gl;
-  const cv = document.createElement('canvas'), gl = cv.getContext('webgl2', {alpha: false, antialias: false});
+  const cv = document.createElement('canvas'), gl = cv.getContext('webgl2', {antialias: false});
   if (!gl) return null;
   const wide = !!gl.getExtension('EXT_color_buffer_float'), make = (kind, text) => { const sh = gl.createShader(kind); gl.shaderSource(sh, text); gl.compileShader(sh); return sh; };
   const progs = {};
@@ -91,6 +91,7 @@ function mvfGL() {
     for (let i = 0, n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i < n; i++) { const x = gl.getActiveUniform(prog, i).name; u[x] = gl.getUniformLocation(prog, x); }
     progs[name] = {prog, u};
   }
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
@@ -130,12 +131,17 @@ function mvfPass(G, name, from, to, w, h, set) {
   return to;
 }
 // размер «пикселя» в точках кадра монтажа, меньше двух эффекта нет (adjBlock)
-function mvfBlock(c) { const n = Math.round((c.adj.px || 0) * mvCanvasDims().h); return n >= 2 ? Math.min(n, 1024) : 0; }
+function mvfBlock(c, d = mvCanvasDims()) { const n = Math.round((c.adj.px || 0) * d.h); return n >= 2 ? Math.min(n, 1024) : 0; }
 const mvfOp = (c, at) => (c.op ?? 1) * mvFadeAt(c, at);
 // меняет ли корректировка что-нибудь сейчас
-const mvfActs = (c, at) => !c.adj.off && mvfOp(c, at) > 0 && (chromaGraded(c) || c.blur > 0 || mvfBlock(c) > 0);
-// корректировка c меняет холст g; no — какая она по счёту снизу: у каждой своя таблица LUT
-function mvfAdjust(g, c, at, no) {
+const mvfActs = (c, at, d) => !c.adj.off && mvfOp(c, at) > 0 && (chromaGraded(c) || c.blur > 0 || mvfBlock(c, d) > 0);
+// Один холст цвета на все слои внутри композиций: результат сразу уходит в холст композиции, а число WebGL в окне ограничено
+function mvfOwn() {
+  if (!mvf.own || mvf.own.gl.isContextLost()) mvf.own = chromaMake();
+  return mvf.own;
+}
+// корректировка c меняет холст g, d — кадр монтажа; no — какая она по счёту снизу: у каждой своя таблица LUT, -1 — внутри композиции
+function mvfAdjust(g, c, at, no, d) {
   const G = mvfGL(), W = g.canvas.width, H = g.canvas.height;
   if (!G) return;
   const {gl, cv} = G;
@@ -145,8 +151,8 @@ function mvfAdjust(g, c, at, no) {
   load('under', g.canvas);
   let now = 'under';
   if (chromaGraded(c)) {
-    let l = mvf.grades[no];
-    if (!l || l.gl.isContextLost()) l = mvf.grades[no] = chromaMake();
+    let l = no < 0 ? mvfOwn() : mvf.grades[no];
+    if (no >= 0 && (!l || l.gl.isContextLost())) l = mvf.grades[no] = chromaMake();
     if (l && chromaRun(l, g.canvas, c, W, H)) now = load('grade', l.cv);
   }
   const sigma = (c.blur || 0) * H;
@@ -162,7 +168,7 @@ function mvfAdjust(g, c, at, no) {
     now = mvfPass(G, 'blur', now, 'b4', w, h, (gl, u) => { gl.uniform2i(u.axis, 0, 1); gl.uniform1f(u.sigma, s); });
     if (f > 1) now = mvfPass(G, 'grow', now, 'b5', W, H, (gl, u) => gl.uniform1f(u.n, f));
   }
-  const n = mvfBlock(c) * H / mvCanvasDims().h;   // в просмотре блок может быть дробным
+  const n = mvfBlock(c, d) * H / d.h;   // в просмотре блок может быть дробным
   if (n > 0) {
     const w = Math.ceil(W / n - 1e-4), h = Math.ceil(H / n - 1e-4);
     now = mvfPass(G, 'box', now, 'p1', w, H, (gl, u) => { gl.uniform2i(u.axis, 1, 0); gl.uniform1f(u.n, n); });
@@ -191,16 +197,18 @@ function mvfAdjust(g, c, at, no) {
 }
 
 // ---------- слои ----------
-// элемент, который сейчас показывает клип; ready — его кадр уже на месте
-function mvFlatEl(c) {
-  const e = mv.pool.find(p => p.clip === c.id && p.ready && !p.el.classList.contains('mv-off')), el = e ? e.el : mv.pics.get(c.id);
+// элемент, который сейчас показывает клип; ready — его кадр уже на месте; n — композиция, где клип лежит (mvcomp.js)
+function mvFlatEl(c, n, at) {
+  const key = mvcKey(n, c);
+  if (c.comp) { const o = mv.comps.get(key); return o ? {el: o.cv, ready: o.ready} : {el: null, ready: true}; }
+  const e = mv.pool.find(p => p.clip === key && p.ready && !p.el.classList.contains('mv-off')), el = e ? e.el : mv.pics.get(key);
   if (!el || el.classList.contains('hide')) return {el: null, ready: true};
-  return {el, ready: el.tagName === 'VIDEO' ? el.readyState >= 2 && !el.seeking : el.complete};
+  return {el: c.seq ? mtShapePic(c, at, el) : el, ready: el.tagName === 'VIDEO' ? el.readyState >= 2 && !el.seeking : el.complete};
 }
 // Слой c картинкой src (el или холст цвета) на g. Порядок как в mvPlace и mvTrPlace: кадрирование, поворот вокруг середины рамки,
-// размытие и тень, увеличение и сдвиг перехода в координатах кадра, срез и непрозрачность.
-function mvFlatDraw(g, c, src, at) {
-  const W = g.canvas.width, H = g.canvas.height, sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+// размытие и тень, увеличение и сдвиг перехода в координатах кадра, срез и непрозрачность. d — кадр монтажа, где лежит клип.
+function mvFlatDraw(g, c, src, at, d) {
+  const W = g.canvas.width, H = g.canvas.height, sw = chromaW(src), sh = chromaH(src);   // у битой картинки 0: drawImage оборвал бы весь кадр
   const b = mvBox(c), o = mvCropOf(c), cw = 1 - o.l - o.r, ch = 1 - o.t - o.b, st = mvTrAt(c, at), L = st && mvTrLook(st);
   const op = Math.min(Math.max((c.op ?? 1) * mvFadeAt(c, at) * (L ? L.op : 1), 0), 1);
   if (!sw || !sh || !(cw > 0 && ch > 0) || op <= 0) return;
@@ -209,7 +217,6 @@ function mvFlatDraw(g, c, src, at) {
     let s = 1;
     if (L) {
       if (L.poly) { to.beginPath(); L.poly.forEach(([x, y]) => to.lineTo(x * W, y * H)); to.closePath(); to.clip(); }
-      const d = mvCanvasDims();
       s = Math.min(L.zoom, d.w);
       const zx = s !== 1 ? (Math.ceil((d.w - 1) / 2) + .5) / d.w * W : W / 2, zy = s !== 1 ? (Math.ceil((d.h - 1) / 2) + .5) / d.h * H : H / 2;   // как в mvTrPlace
       to.translate(zx + L.dx * W, zy + L.dy * H);
@@ -250,32 +257,54 @@ function mvFlatDraw(g, c, src, at) {
   } else { put(); paint(g); }
   g.restore();
 }
-// Кадр дорожек tracks в момент at на чёрном холсте g. top — номер верхней дорожки, skip — id клипа, который не рисуется,
+// Режимы, которые над пустотой композиции считаются от чёрного, как в движке (tlBlendGraph): холст оставил бы там сам слой.
+// У остальных режимов слой над чёрным такой же, как без него.
+const MVF_VOID = ['multiply', 'darken', 'overlay', 'hard-light'];
+function mvfPad(i, W, H) {
+  const g = mvf.pads[i] || (mvf.pads[i] = document.createElement('canvas').getContext('2d'));
+  if (g.canvas.width !== W || g.canvas.height !== H) { g.canvas.width = W; g.canvas.height = H; } else g.clearRect(0, 0, W, H);
+  return g;
+}
+function mvFlatVoid(g, c, src, at, d) {
+  const W = g.canvas.width, H = g.canvas.height, lay = mvfPad(0, W, H), black = mvfPad(1, W, H);
+  const put = (to, from, mode) => { to.save(); to.globalCompositeOperation = mode; to.drawImage(from.canvas, 0, 0); to.restore(); };
+  mvFlatDraw(lay, {...c, blend: ''}, src, at, d);
+  black.fillStyle = '#000';
+  black.fillRect(0, 0, W, H);
+  put(black, lay, c.blend);
+  put(black, lay, 'destination-in');   // слой над чёрным
+  put(lay, g, 'destination-in');       // слой там, где под ним что-то есть
+  put(g, lay, c.blend);
+  put(g, black, 'destination-over');
+}
+// Кадр дорожек tracks в момент at на чёрном холсте g, у композиции n — на прозрачном. top — номер верхней дорожки, skip — id клипа, который не рисуется,
 // drawn — холсты цвета, уже посчитанные в этом кадре (chromaShow). Клипы уже стоят в позе момента at (kfPose).
 // false — какой-то слой ещё грузится или перематывается: он нарисован прежним кадром или пропущен.
-function mvFlat(tracks, g, at, {top = Infinity, skip = -1, drawn} = {}) {
-  const W = g.canvas.width, H = g.canvas.height;
+function mvFlat(tracks, g, at, {top = Infinity, skip = -1, drawn, n = null} = {}) {
+  const W = g.canvas.width, H = g.canvas.height, d = n ? mvDocDims(n.d) : mvCanvasDims();
   let ready = true, no = 0;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, W, H);
+  if (n) g.clearRect(0, 0, W, H);
+  else { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }
   tracks.forEach((tr, z) => {
     if (tr.off || tr.kind !== 'v' || z > top) return;
     // у стыка с переходом уходящий клип лежит над приходящим, плашка цвета над обоими
     const list = tr.clips.filter(c => c.id !== skip && mvShown(c, at)).map(c => ({c, st: mvTrAt(c, at)})).sort((a, b) => (a.st && a.st.role === 'a' ? 1 : 0) - (b.st && b.st.role === 'a' ? 1 : 0));
     for (const {c} of list) {
-      if (c.adj) { if (mvfActs(c, at)) mvfAdjust(g, c, at, no++); continue; }
-      const {el, ready: here} = mvFlatEl(c);
+      if (c.adj) { if (mvfActs(c, at, d)) mvfAdjust(g, c, at, n ? -1 : no++, d); continue; }
+      const {el, ready: here} = mvFlatEl(c, n, at);
       if (!here) ready = false;
       if (!el) continue;
       let src = el;
       if (c.key || chromaGraded(c)) {
-        const l = chromaLayers.get(el);
-        src = l && drawn && drawn.has(l.cv) ? l.cv : chromaPaint(el, c) || el;
+        const l = n ? mvfOwn() : chromaLayers.get(el), w = chromaW(el), h = chromaH(el);
+        if (n) src = l && w && h && chromaRun(l, el, c, w, h) ? l.cv : el;
+        else src = l && drawn && drawn.has(l.cv) ? l.cv : chromaPaint(el, c) || el;
       }
-      mvFlatDraw(g, c, src, at);
+      if (n && MVF_VOID.includes(c.blend)) mvFlatVoid(g, c, src, at, d);
+      else mvFlatDraw(g, c, src, at, d);
     }
     for (const {c, st} of list) {
       const bg = st && (st.role === 'b' || !st.cut) && mvTrLook(st).bg;
@@ -318,4 +347,4 @@ function mvFlatShow(drawn) {
   cv.classList.remove('hide');
 }
 // на паузе кадр слоя приходит позже: после перемотки или загрузки
-function mvFlatWatch(el) { ['seeked', 'loadeddata', 'load'].forEach(n => el.addEventListener(n, () => { if (mvf.on) mvLook(); })); }
+function mvFlatWatch(el) { ['seeked', 'loadeddata', 'load'].forEach(n => el.addEventListener(n, () => { if (mvf.on || mv.nodes.length) mvLook(); })); }

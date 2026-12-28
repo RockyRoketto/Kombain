@@ -238,8 +238,8 @@ async function mtShapeRedraw(c) {
   const same = now.path === made.path && (seq ? now.seq === seq.path : !now.seq);
   if (same && !made.fresh) return;
   if (now.path === made.path) {   // файл убрала чистка кэша и он появился снова
-    const pic = mv.pics.get(now.id), el = tkEls.get(now.id);
-    if (pic) delete pic.dataset.url;
+    const el = tkEls.get(now.id);
+    mvcPicStale(now.id);
     if (el) delete el.dataset.sig;
   }
   now.path = made.path;
@@ -254,11 +254,27 @@ function mtShapeFrameUrl(c, at) {
   const i = Math.max(Math.floor((at - c.at) * s.fps + 1e-6), 0);
   return i < s.urls.length ? s.urls[i] : null;
 }
+// Кадр прорисовки для холста (mvFlatEl). У <img> после смены src миг нет картинки, и на холсте фигура мигала бы:
+// кадры загружаются заранее отдельно, пока нужного нет, стоит предыдущий. el — сам <img> клипа.
+const MT_SEQ_AHEAD = 8;
+function mtShapePic(c, at, el) {
+  const s = c.seq && mtShapeSeqs.get(c.shape || c.text), good = p => p && p.complete && p.naturalWidth > 0;
+  if (!s) return el;
+  const i = Math.max(Math.floor((at - c.at) * s.fps + 1e-6), 0), n = s.urls.length, k = Math.min(i, n - 1), pics = s.pics || (s.pics = []);
+  if (i >= n && good(el)) return el;
+  for (let j = k; j < Math.min(k + MT_SEQ_AHEAD, n); j++) if (!pics[j]) {
+    pics[j] = new Image();
+    pics[j].onload = () => { if (!mv.playing) mvLook(); };
+    pics[j].src = s.urls[j];
+  }
+  for (let j = k; j >= 0; j--) if (good(pics[j])) return pics[j];
+  return el;
+}
 // при воспроизведении: viewport.js (mvTick) меняет кадр прорисовки у видимых фигур
 function mtShapeTick(at) {
   for (const [id, el] of mv.pics) {
-    const c = tkById(id);
-    if (c && c.seq && mvShown(c, at)) mvPicSrc(el, mtShapeFrameUrl(c, at) || mediaUrl(c.path));
+    const w = mv.who.get(id), c = w && w.c, x = w && w.n ? w.n.t : at;   // внутри композиции своё время
+    if (c && c.seq && mvShown(c, x)) mvPicSrc(el, mtShapeFrameUrl(c, x) || mediaUrl(c.path));
   }
 }
 function mtShapeRefresh() { tkAllClips().filter(c => c.shape).forEach(mtShapeRedraw); }

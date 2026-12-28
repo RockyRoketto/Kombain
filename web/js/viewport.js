@@ -9,10 +9,13 @@ const mtV = $('mtVideo'), mtPic = $('mtImg'), mvCv = $('mvCanvas'), mvFrame = $(
 const mv = {
   playing: false, rate: 1, loop: false, holding: false, holdTo: 0, last: 0, raf: 0, shownAt: 0, sig: '',
   pool: [],          // {el, key, clip, ready, stop, lag, t0}
-  pics: new Map(),   // id клипа → <img>: фото или кадр-заместитель
+  pics: new Map(),   // id клипа → <img>: фото или кадр-заместитель. У вложенных в композицию вместо id путь (mvcomp.js)
+  who: new Map(),    // id или путь → клип, который сейчас на экране или на подходе (mvcWalk)
+  nodes: [],         // композиции на экране, снаружи внутрь (mvcomp.js)
+  comps: new Map(),  // id или путь → {cv, g, ready}: холст с содержимым композиции
   state: new Map(),  // файл или кусок реверса → {ok, proxy, pct, fail}
   probes: new Map(), // что проверяем сейчас
-  live: [],          // {c, e}: играющие сейчас
+  live: [],          // {c, e, n}: играющие сейчас, n — композиция, где лежит клип
   file: null, fileStop: null, fileReady: false, pic: '',
   tr: new Map(),     // переходы: id клипа → края (mvTrMap в mvtrans.js)
   join: new Map(),   // стыки со щелью короче кадра: id клипа → начало следующего (mvJoins в mvtrans.js)
@@ -60,10 +63,11 @@ function mvGain(e) {
   }
   return e.gain;
 }
-function mvLevel(e, c) {
+// n — композиция, в которой лежит клип: своё время и громкость всей группы
+function mvLevel(e, c, n) {
   mvGain(e);
   sfNodes(e, c);
-  const g = mvGain(e).gain, v = c ? (c.vol === undefined ? 1 : c.vol) * mvFadeAt(c, tkAt) * mvTrGain(c, tkAt) * (c.lvl < 0 ? sfGain(c) : 1) : 1;
+  const g = mvGain(e).gain, v = c ? mvcLoud(c, mvcAt(n)) * (c.lvl < 0 ? sfGain(c) : 1) * (n ? (n.held ? 0 : n.vol) : 1) : 1;
   if (v === e.vol) return;
   e.vol = v;
   g.setTargetAtTime(v, mv.audio.currentTime, .012);   // ступеньки громкости от кадра к кадру слышны как треск
@@ -73,7 +77,14 @@ function mvVolume() { if (mv.out) mv.out.gain.value = mvVol.muted ? 0 : mvVol.vo
 function mvLook() {
   const keyed = new Set(), op = c => (c.op ?? 1) * mvFadeAt(c, tkAt) * mvTrOpacity(c, tkAt);   // c.op с ключами ставит поза (kfPose)
   mvTrFrame();
-  for (const {c, e} of mv.live) { e.el.style.opacity = op(c); mvLevel(e, c); chromaShow(e.el, c, keyed); }
+  mvcTimes();
+  mvcPaint();   // композиции (mvcomp.js)
+  for (const {c, e, n} of mv.live) {
+    if (n && c.kf) kfPose(c, n.t);
+    mvLevel(e, c, n);
+    if (!n) { e.el.style.opacity = op(c); chromaShow(e.el, c, keyed); }
+  }
+  for (const n of mv.nodes) { const o = !n.up && mv.comps.get(n.key); if (o) { o.cv.style.opacity = op(n.c); chromaShow(o.cv, n.c, keyed); } }
   for (const [id, el] of mv.pics) { const c = tkById(id); if (c) { el.style.opacity = op(c); if (!el.classList.contains('hide')) chromaShow(el, c, keyed); } }
   chromaSweep(keyed);
   mvFlatShow(keyed);   // слой-корректировка (mvflat.js)
@@ -380,7 +391,7 @@ new ResizeObserver(() => { if (tab === 'mont') mvStageFit(); }).observe(mvStage)
 function mvBox(c) { return c.w > 0 ? {x: c.x || 0, y: c.y || 0, w: c.w, h: c.h} : mvFitBox(c); }
 // слой, вписанный в кадр по центру (tlFitBox)
 function mvFitBox(c) {
-  const d = mvCanvasDims(), it = mvClipDims(c) || {};
+  const d = mvCanvasDims(c), it = mvClipDims(c) || {};   // кадр той вкладки, где лежит клип
   if (!(it.w > 0)) return {x: 0, y: 0, w: 1, h: 1};
   const s = Math.min(d.w / it.w, d.h / it.h), w = it.w * s / d.w, h = it.h * s / d.h;
   return {x: (1 - w) / 2, y: (1 - h) / 2, w, h};
@@ -474,10 +485,11 @@ function mvDetach(e) {
 }
 function mvRelease(e) {
   e.clip = null;
+  e.now = false;   // нужен ли в этот самый момент или готовится заранее
   e.el.pause();
   e.el.classList.add('mv-off');
 }
-function mvBind(c) {
+function mvBind(c, id) {
   const key = mvKey(c), free = mv.pool.filter(e => e.clip === null);
   let e = free.find(x => x.key === key);
   if (!e) {
@@ -494,20 +506,29 @@ function mvBind(c) {
       fail() {},
     });
   }
-  e.clip = c.id;
+  e.clip = id;
   e.used = performance.now();
   return e;
 }
 
 // ---------- кадр на экране ----------
-// id клипов, которые должны играть в момент x, снизу вверх
-function mvActiveSig(x) {
+// id клипов, которые должны играть в момент x, снизу вверх, вместе с вложенными
+function mvActiveSig(x, tracks = tkTracks) {
   let s = '';
-  for (const c of tkLive()) if (mvShown(c, x)) s += c.id + ',';
+  for (const tr of tracks) if (!tr.off) for (const c of tr.clips) if (mvShown(c, x)) {
+    const d = c.comp && tkCompOf(c.comp);
+    s += c.id + (d ? `(${mvActiveSig(mvcTime(c, x), d.tracks)})` : '') + ',';
+  }
   return s;
 }
-function mvPicFor(c, z) {
-  let el = mv.pics.get(c.id);
+// слой дорожки z на своём месте; вложенный в композицию n в кадр не встаёт
+function mvLayAt(el, c, z, n) {
+  if (n) { mvcHide(el); return; }
+  el.dataset.z = z;
+  mvPlace(el, c);
+}
+function mvPicFor({c, z, n, key}) {
+  let el = mv.pics.get(key);
   if (!el) {
     el = document.createElement('img');
     el.className = 'mv-layer';
@@ -515,10 +536,9 @@ function mvPicFor(c, z) {
     el.draggable = false;
     mvFlatWatch(el);
     mvCv.appendChild(el);
-    mv.pics.set(c.id, el);
+    mv.pics.set(key, el);
   }
-  el.dataset.z = z;   // слой дорожки z, место ставит mvPlace
-  mvPlace(el, c);
+  mvLayAt(el, c, z, n);
   return el;
 }
 function mvPicSrc(el, url, fallback) {
@@ -529,9 +549,8 @@ function mvPicSrc(el, url, fallback) {
 }
 function mvNotes() {
   if (mv.file) return;
-  const all = tkClips();
-  if (!all.length) { mvNote(t('mt.viewEmpty')); return; }
-  const keys = new Set(all.filter(c => !tkPhoto(c)).map(mvKey));
+  if (!tkClips().length) { mvNote(t('mt.viewEmpty')); return; }
+  const keys = new Set(mvcClips().filter(c => !tkPhoto(c)).map(mvKey));
   const list = [...keys].map(k => mv.state.get(k)).filter(Boolean);
   const fail = list.find(st => st.fail), wait = list.filter(st => !st.ok && !st.fail && st.proxy);
   if (fail) mvNote(fail.fail);
@@ -550,70 +569,72 @@ function mvShow() {
   mvCv.classList.remove('hide');
   mvSizeCanvas();
   mvPrep();
-  mv.tr = mvTrMap();
-  mv.join = mvJoins();
+  mv.tr = mvTrMap(false, tkAllTracks());   // id не повторяются во всём проекте
+  mv.join = mvJoins(tkAllTracks());
   // кто звучит и виден сейчас и кто скоро начнётся. У стыка с переходом клип виден и за своим краем (mvSpan)
   const active = [], soon = [];
   let vids = 0;
   mv.extra = false;
-  tkTracks.forEach((tr, z) => tr.off || tr.clips.forEach(c => {
-    if (c.adj || c.comp) return;   // своей картинки нет: корректировку рисует mvFlatShow, композицию — К6
-    const start = mvSpan(c)[0];
-    if (mvShown(c, x)) {
-      let frozen = false;
-      if (tr.kind === 'v' && !tkPhoto(c) && ++vids > MV_LIVE) { frozen = true; mv.extra = true; }
-      active.push({c, z, tr, frozen});
-    } else if (mv.playing && start > x && start - x < MV_AHEAD) soon.push({c, z, tr});
-  }));
+  mv.nodes = [];
+  mv.who = new Map();
+  mvcWalk(tkTracks, null, x, mv.playing ? MV_AHEAD : 0, true, a => {
+    mv.who.set(a.key, a);
+    if (!a.on) { soon.push(a); return; }
+    if (a.sees && !tkPhoto(a.c) && ++vids > MV_LIVE) { a.frozen = true; mv.extra = true; }
+    active.push(a);
+  }, n => mv.nodes.push(n));
+  mvcTimes();
   mv.shownAt = now;
   mv.sig = mvActiveSig(x);
   const wanted = new Set();
-  for (const a of active) if (!tkPhoto(a.c) && !a.frozen && mvUsable(a.c)) wanted.add(a.c.id);
-  for (const a of soon) if (!tkPhoto(a.c) && mvUsable(a.c)) wanted.add(a.c.id);
+  for (const a of active) if (!tkPhoto(a.c) && !a.frozen && mvUsable(a.c)) wanted.add(a.key);
+  for (const a of soon) if (!tkPhoto(a.c) && mvUsable(a.c)) wanted.add(a.key);
   for (const e of mv.pool) {
     if (e.clip === null) continue;
-    const c = tkById(e.clip);
-    if (!wanted.has(e.clip) || !c || mvKey(c) !== e.key) mvRelease(e);
+    if (!wanted.has(e.clip) || mvKey(mv.who.get(e.clip).c) !== e.key) mvRelease(e);
   }
   mv.live = [];
   const keepPics = new Set();
-  let picture = false;
+  let picture = mv.nodes.some(n => n.sees);
+  mvcCanvases();
   for (const a of active) {
-    const {c, z, tr, frozen} = a, visual = tr.kind === 'v';
+    const {c, z, n, sees: visual} = a;
     let e = null;
-    if (wanted.has(c.id)) e = mv.pool.find(p => p.clip === c.id) || mvBind(c);
+    if (wanted.has(a.key)) e = mv.pool.find(p => p.clip === a.key) || mvBind(c, a.key);
     const on = !!(e && e.ready);
     if (e) {
-      e.el.muted = mvMuted(c);
+      e.now = true;
+      e.el.muted = !a.hears;
       e.el.classList.toggle('hide', !visual);
       e.el.classList.toggle('mv-off', !on);
-      if (visual) { e.el.dataset.z = z; mvPlace(e.el, c); }
-      if (on) mv.live.push({c, e});
+      if (visual) mvLayAt(e.el, c, z, n);
+      if (on) mv.live.push({c, e, n});
     }
     if (!visual) continue;
     picture = true;
     if (on) continue;
     // фото, стоп-кадр лишнего слоя или кадр-заместитель, пока файл не готов
-    const el = mvPicFor(c, z);
+    const el = mvPicFor(a), at = mvcAt(n);
     el.classList.remove('hide');
-    keepPics.add(c.id);
-    if (tkPhoto(c)) mvPicSrc(el, (c.seq && mtShapesReady && mtShapeFrameUrl(c, x)) || mediaUrl(c.path), thumbUrl(c.path, 0, 1280));   // прорисовка фигуры: shapes.js
-    else if (!mv.playing || !el.dataset.url) mvPicSrc(el, thumbUrl(c.path, c.src ? Math.min(Math.max(mvSrc(c, x) / c.src, 0), 1).toFixed(3) : 0, 1280));
+    keepPics.add(a.key);
+    if (tkPhoto(c)) mvPicSrc(el, (c.seq && mtShapesReady && mtShapeFrameUrl(c, at)) || mediaUrl(c.path), thumbUrl(c.path, 0, 1280));   // прорисовка фигуры: shapes.js
+    else if (!mv.playing || !el.dataset.url) mvPicSrc(el, thumbUrl(c.path, c.src ? Math.min(Math.max(mvSrc(c, at) / c.src, 0), 1).toFixed(3) : 0, 1280));
   }
   for (const a of soon) {
-    const {c, z, tr} = a;
+    const {c, z, n, sees} = a;
     if (tkPhoto(c)) {   // фото заранее, чтобы на стыке не мигало
-      const el = mvPicFor(c, z);
+      const el = mvPicFor(a);
       el.classList.add('hide');
       mvPicSrc(el, mediaUrl(c.path), thumbUrl(c.path, 0, 1280));
-      keepPics.add(c.id);
-    } else if (wanted.has(c.id)) {
-      const e = mv.pool.find(p => p.clip === c.id) || mvBind(c);
+      keepPics.add(a.key);
+    } else if (wanted.has(a.key)) {
+      const e = mv.pool.find(p => p.clip === a.key) || mvBind(c, a.key);
       if (e) {
+        e.now = false;
         e.el.classList.add('mv-off');
-        e.el.classList.toggle('hide', tr.kind !== 'v');
-        if (tr.kind === 'v') { e.el.dataset.z = z; mvPlace(e.el, c); }
-        const t0 = Math.max(mvTime(c, mvSpan(c)[0]), 0);
+        e.el.classList.toggle('hide', !sees);
+        if (sees) mvLayAt(e.el, c, z, n);
+        const t0 = Math.max(mvTime(c, a.t0), 0);
         if (e.ready) {
           if (!e.el.paused) e.el.pause();
           if (Math.abs(e.el.currentTime - t0) > .02) videoSeek(e.el, t0);
@@ -623,21 +644,24 @@ function mvShow() {
   }
   for (const [id, el] of mv.pics) if (!keepPics.has(id)) { el.remove(); mv.pics.delete(id); }
   // только звук: обложка или волна, как раньше. Звук от видеофайла картинку не показывает: её на этом месте нет и в результате
-  const sound = !picture && active[0] && !active[0].c.part ? active[0] : null;
+  const sound = !picture && active[0] && !active[0].n && !active[0].c.part ? active[0] : null;
   mvPicture(sound ? thumbUrl(sound.c.path, 0, 1280) : '');
-  for (const {c, e} of mv.live) mvSync(e, c, now);
+  for (const {c, e, n} of mv.live) mvSync(e, c, now, n);
   mvLook();
   mvNotes();
   mrSoon();   // читаемость текста и субтитров на этом кадре (mtread.js)
   mvFrameDraw();
 }
-// Один слой держится на курсоре времени
-function mvSync(e, c, now) {
-  const el = e.el, want = mvTime(c, tkAt), dur = el.duration || Infinity;
-  if (!mv.playing || mv.holding || mv.rate < 0) {   // назад <video> играть не умеет: кадры берутся перемоткой
+// Один слой держится на курсоре времени. Внутри композиции n время её, скорости уровней перемножаются
+const MV_SLOW = .0625, MV_FAST = 16;   // медленнее и быстрее браузер играть не умеет
+function mvSync(e, c, now, n) {
+  const el = e.el, want = mvTime(c, mvcAt(n)), dur = el.duration || Infinity, own = c.speed * (n ? n.rate : 1);
+  // назад <video> играть не умеет: кадры берутся перемоткой. Так же держится крайний кадр композиции и слишком медленный слой
+  if (!mv.playing || mv.holding || mv.rate < 0 || (n && n.held) || own * mv.rate < MV_SLOW) {
     if (!el.paused) el.pause();
     if (mv.playing && el.seeking) return;
-    if (el.playbackRate !== c.speed) el.defaultPlaybackRate = el.playbackRate = c.speed;
+    const calm = Math.min(Math.max(own, MV_SLOW), MV_FAST);
+    if (el.playbackRate !== calm) el.defaultPlaybackRate = el.playbackRate = calm;
     // +1 мс: ровно на границе кадра браузер округляет время вниз и показывает предыдущий кадр, а в результате будет этот
     if (Math.abs(el.currentTime - Math.max(want, 0)) > .5 / mvFps(c)) videoSeek(el, Math.min(Math.max(want, 0) + .001, dur));
     return;
@@ -653,7 +677,7 @@ function mvSync(e, c, now) {
   }
   if (el.seeking) return;
   const d = el.currentTime - want;
-  const speed = Math.min(c.speed * mv.rate, 16);   // больше браузер не умеет
+  const speed = Math.min(own * mv.rate, MV_FAST);
   let rate = speed;
   if (e !== mv.master) {   // ведущий звук не трогаем: на него равняются часы (mvFollow)
     if (Math.abs(d) > .25 * mv.rate) {
@@ -667,16 +691,17 @@ function mvSync(e, c, now) {
   // При своей скорости клипа высота сохраняется, как в результате.
   const keepPitch = speed !== 1;
   if (el.preservesPitch !== keepPitch) el.preservesPitch = keepPitch;
+  rate = Math.min(Math.max(rate, MV_SLOW), MV_FAST);
   if (Math.abs(el.playbackRate - rate) > .001) el.playbackRate = rate;
   if (el.paused) el.play().catch(() => {});
 }
 // Часы просмотра идут за звуком, а не звук за часами: перемотки и смены скорости на слух заметны, а сдвиг линии кадра на сотые нет
 function mvFollow() {
   mv.master = null;
-  for (const {c, e} of mv.live) {
+  for (const {c, e, n} of mv.live) {
     const el = e.el;
-    if (el.muted || el.paused || el.seeking || el.readyState < 3) continue;
-    const d = (el.currentTime - mvTime(c, tkAt)) / c.speed;
+    if ((n && n.held) || el.muted || el.paused || el.seeking || el.readyState < 3) continue;
+    const d = (el.currentTime - mvTime(c, mvcAt(n))) / (c.speed * (n ? n.rate : 1));
     if (Math.abs(d) >= .5 * mv.rate) continue;   // только что подключился: пусть сначала встанет на место
     mv.master = e;
     tkAt = Math.max(tkAt + (Math.abs(d) > .1 ? d : d * .1), 0);
@@ -694,6 +719,7 @@ function mvUnload() {
   mv.pics.clear();
   for (const div of mv.trBg.values()) div.remove();
   mv.trBg.clear();
+  mvcClear();
   if (mvf.on) { mvf.on = false; mvf.cv.classList.add('hide'); }
   mvPicture('');
   mvNote('');
@@ -706,10 +732,7 @@ function mvTick(now) {
   if (!mv.playing) return;
   mv.raf = requestAnimationFrame(mvTick);
   if (mv.holding) {   // начало: все слои встали на место, стартуем вместе
-    const ready = mv.pool.every(e => {
-      const c = e.clip !== null && tkById(e.clip);
-      return !c || !mvShown(c, tkAt) || (e.ready && !e.el.seeking && e.el.readyState >= 2);
-    });
+    const ready = mv.pool.every(e => e.clip === null || !e.now || (e.ready && !e.el.seeking && e.el.readyState >= 2));
     if (!ready && now < mv.holdTo) return;
     mv.holding = false;
     mv.last = now;
@@ -718,6 +741,7 @@ function mvTick(now) {
   }
   tkAt += Math.min(Math.max((now - mv.last) / 1000, 0), .25) * mv.rate;
   mv.last = now;
+  mvcTimes();
   mvFollow();
   const skip = scSkip() || tcSkip();
   if (!mv.playing) return;   // стык доиграл
@@ -739,7 +763,7 @@ function mvTick(now) {
     if (mv.loop) { tkAt = mvRangeStart(); mvShow(); }
     else { tkAt = end; mvPause(); return; }
   } else if (now - mv.shownAt > 250 || mvActiveSig(tkAt) !== mv.sig) mvShow();
-  else for (const {c, e} of mv.live) mvSync(e, c, now);
+  else { mvcTimes(); for (const {c, e, n} of mv.live) mvSync(e, c, now, n); }
   for (const tr of tkTracks) if (tr.kind === 'v' && !tr.off) for (const c of tr.clips) if (c.kf && mvShown(c, tkAt)) { kfPose(c, tkAt); mvPlaceClip(c); }   // ключи на каждом кадре
   mtShapeTick(tkAt);   // прорисовка фигур (shapes.js)
   mvLook();
@@ -868,9 +892,10 @@ function mvGuides(ax, ay) {
   if (ay >= 0) Object.assign(gy.style, {top: mvCv.offsetTop + ay * H + 'px', left: mvCv.offsetLeft + 'px', width: W + 'px'});
 }
 function mvPlaceClip(c) {
-  const e = mv.pool.find(p => p.clip === c.id), pic = mv.pics.get(c.id);
+  const e = mv.pool.find(p => p.clip === c.id), pic = mv.pics.get(c.id), o = mv.comps.get(c.id);
   if (e) mvPlace(e.el, c);
   if (pic) mvPlace(pic, c);
+  if (o) mvPlace(o.cv, c);
 }
 // MV_FAR: слой можно увести за кадр целиком, но не дальше размера кадра от края (как tlFarOut в timeline.go)
 const MV_MIN_BOX = .02, MV_MAX_BOX = 4, MV_FAR = 1, MV_MAX_CROP = .98;

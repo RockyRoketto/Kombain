@@ -6,9 +6,9 @@
 
 // Переходы всех дорожек: id клипа → {i, o}, край {k: вид, h, cut}. У стыка h — половина перехода (столько за краем и столько до него),
 // у свободного края весь переход внутри клипа. all: и выключенные дорожки (плашки на дорожке, trpanel.js)
-function mvTrMap(all) {
+function mvTrMap(all, tracks = tkTracks) {
   const out = new Map(), ok = t => t && TK_TRANS.includes(t.k) && t.d > 0, dur = t => Math.min(t.d, TK_TRANS_MAX);
-  for (const tr of tkTracks) {
+  for (const tr of tracks) {
     if (tr.off && !all) continue;
     const list = [...tr.clips].sort((a, b) => a.at - b.at), e = list.map(() => ({i: null, o: null}));
     // вплотную: картинка с картинкой одного режима наложения, звук со звуком (tlMeet)
@@ -37,9 +37,9 @@ function mvTrMap(all) {
 // прилипло к концу соседа и округлилось до кадра: в ней не было ни одного клипа, и в просмотре мелькал чёрный кадр.
 const mvJoinGap = () => Math.max(1 / tkFps(), 1 / 24);
 // id клипа → начало следующего, если до него щель короче кадра: клип виден до него, последний кадр держится, как в результате
-function mvJoins() {
+function mvJoins(tracks = tkTracks) {
   const out = new Map(), lim = mvJoinGap();
-  for (const tr of tkTracks) {
+  for (const tr of tracks) {
     const list = [...tr.clips].sort((a, b) => a.at - b.at);
     for (let n = 1; n < list.length; n++) {
       const d = list[n].at - tkEnd(list[n - 1]);
@@ -167,9 +167,7 @@ function mvTrFrame() {
     if (tr.kind !== 'v' || tr.off) return;
     for (const c of tr.clips) {
       if (!mv.tr.has(c.id)) continue;
-      const e = mv.pool.find(p => p.clip === c.id), pic = mv.pics.get(c.id);
-      if (e && !e.el.classList.contains('hide')) mvPlace(e.el, c);
-      if (pic) mvPlace(pic, c);
+      mvPlaceClip(c);
       const st = mvShown(c, tkAt) && mvTrAt(c, tkAt), bg = st && (st.role === 'b' || !st.cut) && mvTrLook(st).bg;
       if (!bg) continue;
       const key = c.id + st.role;

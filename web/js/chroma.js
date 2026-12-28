@@ -150,12 +150,15 @@ function chromaRun(l, src, c, cw, ch) {
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return true;
 }
+// размер картинки: <video>, <img> или холст композиции
+const chromaW = src => src.videoWidth || src.naturalWidth || (src.getContext ? src.width : 0), chromaH = src => src.videoHeight || src.naturalHeight || (src.getContext ? src.height : 0);
 // холст клипа с его цветом; null — не посчитался.
 function chromaPaint(src, c) {
-  const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight, l = w && h ? chromaLayer(src) : null;
+  const w = chromaW(src), h = chromaH(src), l = w && h ? chromaLayer(src) : null;
   if (!l) return null;
   // Качество просмотра: считать меньше точек. У копии файл уже уменьшен, второй раз не делим
-  const it = mtFile(c.path), s = Math.min(1, ((it && it.w) || w) / mvQual / w);
+  // холст композиции тоже уже уменьшен (mvcDraw)
+  const it = mtFile(c.path), s = c.comp ? 1 : Math.min(1, ((it && it.w) || w) / mvQual / w);
   return chromaRun(l, src, c, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))) ? l.cv : null;
 }
 function chromaShow(src, c, used) {
@@ -186,7 +189,7 @@ function chromaPickToggle() {
   mvStage.classList.toggle('mv-pick', chromaPick);
 }
 function chromaSample(src, u, v) {
-  const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight;
+  const w = chromaW(src), h = chromaH(src);
   if (!w || !h) return '';
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
@@ -204,7 +207,7 @@ mvStage.addEventListener('pointerdown', e => {
   e.preventDefault();
   e.stopPropagation();
   chromaPickToggle();
-  const c = mtFrameOne(), live = c && mv.live.find(x => x.c.id === c.id), src = live ? live.e.el : c && mv.pics.get(c.id);
+  const c = mtFrameOne(), live = c && mv.live.find(x => x.c.id === c.id), src = live ? live.e.el : c && (mv.pics.get(c.id) || (mv.comps.get(c.id) || {}).cv);
   if (src) {
     // от точки на экране к точке исходника: без поворота, в долях рамки слоя
     const r = mvCv.getBoundingClientRect(), b = mvBox(c), a = -(c.rot || 0) * Math.PI / 180;

@@ -163,8 +163,8 @@ async function mtTextRedraw(c) {
   const putSeq = () => { if (seq) Object.assign(now, {seq: seq.path, seqN: seq.n, seqFps: seq.fps}); else { delete now.seq; delete now.seqN; delete now.seqFps; } };
   if (now.path === made.path && now.w > 0 && sameSeq) {
     if (made.fresh) {   // файл убрала чистка кэша и он появился снова: окно и дорожка могли не дождаться его
-      const pic = mv.pics.get(now.id), el = tkEls.get(now.id);
-      if (pic) delete pic.dataset.url;
+      const el = tkEls.get(now.id);
+      mvcPicStale(now.id);
       if (el) delete el.dataset.sig;
       tkChanged();
     }
