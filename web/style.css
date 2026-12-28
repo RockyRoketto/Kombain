@@ -319,6 +319,7 @@
   /* Рукописные и декоративные шрифты выступают за строку (хвосты, росчерки). Браузер считает область перерисовки по границам слоя
      и прошлой отрисовки; недооценка оставляла куски выступов после исчезновения реплики. Свой слой убирается целиком, а невидимая
      подушка в 1em делает его границы с запасом. */
+  .stage .mv-emo{position:absolute;z-index:999;margin:0;max-width:none;max-height:none;pointer-events:none}   /* сильнее .stage img */
   .mv-subs{will-change:transform;font-kerning:none}   /* libass кернинг не применяет: с ним слова в просмотре уже, чем в ролике */
   .mv-subs::before{content:'';position:absolute;left:-1em;right:-1em;top:-1em;bottom:-1em;pointer-events:none}
   .mv-subs-t{flex:1;min-width:0;text-wrap:balance}   /* как WrapStyle 0 в libass: строки выравниваются по длине, верхняя не набивается до края */
@@ -396,11 +397,19 @@
   .tk-cue b.l{left:0}
   .tk-cue b.r{right:0}
   .mt-cues{position:relative;max-height:300px;margin:6px 0;overflow-y:auto}
-  .mt-cue{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px;padding:2px;border-radius:6px;border:1px solid transparent}
+  .mt-cue{display:grid;grid-template-columns:44px minmax(0,1fr) 26px;gap:4px;padding:2px;border-radius:6px;border:1px solid transparent}
   .mt-cue.now{background:var(--accbg)}
   .mt-cue.sel{border-color:var(--accs)}
   .mt-cue-t{align-self:start;padding:3px 0;background:none;border:0;color:var(--dim);font-size:10.5px;font-variant-numeric:tabular-nums;text-align:left;cursor:pointer}
   .mt-cue-t:hover{color:var(--acct)}
+  .mt-cue-e{align-self:start;display:grid;place-items:center;width:26px;height:24px;padding:0;background:none;border:0;border-radius:6px;font:17px/1 KbEmoji;cursor:pointer}
+  .emo-own{display:grid;grid-template-columns:minmax(0,1fr) 26px 22px;gap:4px;align-items:center;margin-top:4px}
+  .emo-own input{box-sizing:border-box;width:100%;height:26px;padding:2px 7px;font-size:12px}
+  .emo-own .x{width:22px;height:22px;padding:0;background:none;border:0;color:var(--dim);font-size:15px;line-height:1;cursor:pointer}
+  .emo-own .x:hover{color:var(--acct)}
+  .mt-cue-e svg{width:17px;height:17px;fill:none;stroke:var(--dim);stroke-width:1.7;stroke-linecap:round}
+  .mt-cue-e:hover{background:var(--s3)}
+  .mt-cue-e:hover svg{stroke:var(--acct)}
   .mt-cue textarea{box-sizing:border-box;width:100%;min-height:22px;padding:2px 5px;border-radius:6px;font:inherit;font-size:12px;line-height:1.35;resize:none;field-sizing:content;unicode-bidi:plaintext}
   .mt-textarea{box-sizing:border-box;width:100%;margin-bottom:6px;padding:4px 6px;border-radius:6px;font:inherit;font-size:12px;resize:vertical}
   .mt-style{display:flex;gap:4px;justify-content:flex-end}
@@ -3040,6 +3049,12 @@ body.gg-banding{user-select:none;-webkit-user-select:none;cursor:crosshair}
 /* ---------- список шрифтов (web/js/fontpick.js) ---------- */
 .fp{position:fixed;z-index:60;box-sizing:border-box;display:flex;flex-direction:column;width:320px;max-width:calc(100vw - 16px);height:400px;padding:6px;background:var(--s1);border:1px solid var(--line2);border-radius:14px;box-shadow:0 14px 40px -10px var(--sh)}
 .fp.hide{display:none}
+.emo-grid{flex:1;min-height:0;overflow:hidden auto;display:grid;grid-template-columns:repeat(7,1fr);align-content:start;gap:2px}
+.emo-grid button{aspect-ratio:1;padding:0;background:none;border:0;border-radius:8px;font:25px/1 KbEmoji;cursor:pointer}
+.emo-grid button:hover,.emo-grid button.hl{background:var(--s3)}
+.emo-grid button.on{background:var(--accbg)}
+.emo-none{position:absolute;left:14px;right:14px;top:60px;text-align:center;color:var(--dim);font-size:13px}
+.emo .btn{flex:none;margin-top:6px}
 .fp input{box-sizing:border-box;width:100%;height:34px;flex:none;margin-bottom:6px;font-size:13px}
 .fp-list{position:relative;flex:1;min-height:0;overflow:hidden auto}
 .fp-list>div{position:relative}

@@ -187,7 +187,7 @@ function tkLoad(o, path) {
   tkCanvas = o.canvas && o.canvas.w >= 16 && o.canvas.h >= 16 && o.canvas.w <= 7680 && o.canvas.h <= 7680 ? {w: o.canvas.w & ~1, h: o.canvas.h & ~1} : null;
   const sub = o.subs;
   tkSubs = sub && typeof sub.path === 'string' && sub.path ? {path: sub.path,
-    ...(Array.isArray(sub.cues) ? {cues: sub.cues.filter(c => c && Number.isFinite(c.a) && Number.isFinite(c.b) && c.b > c.a && c.a >= 0 && typeof c.t === 'string').sort((x, y) => x.a - y.a)} : {}),
+    ...(Array.isArray(sub.cues) ? {cues: sub.cues.filter(c => c && Number.isFinite(c.a) && Number.isFinite(c.b) && c.b > c.a && c.a >= 0 && typeof c.t === 'string').map(emoCueLoad).sort((x, y) => x.a - y.a)} : {}),
     mode: ['track', 'both'].includes(sub.mode) ? sub.mode : 'burn',
     font: typeof sub.font === 'string' && sub.font ? sub.font : 'Arial', size: sub.size >= .01 && sub.size <= .2 ? sub.size : .05,
     pos: ['top', 'center'].includes(sub.pos) ? sub.pos : 'bottom',
@@ -198,6 +198,8 @@ function tkLoad(o, path) {
     ...(sub.x > 0 && sub.x < 1 ? {x: sub.x} : {}),
     ...(sub.y > 0 && sub.y <= 1 ? {y: sub.y} : {}),
     ...(sub.h > 0 && sub.h <= 1 ? {h: sub.h} : {}),
+    ...(sub.emo >= 1 && sub.emo <= 6 ? {emo: sub.emo} : {}),
+    ...(['low', 'high'].includes(sub.emoFq) ? {emoFq: sub.emoFq} : {}),
     ...(sub.join === true ? {join: true} : {}),
     ...([-1, 1, 2, 3].includes(sub.chunk) ? {chunk: sub.chunk} : {}),
     ...(sub.fx && typeof sub.fx === 'object' ? {fx: subFxLoad(sub.fx)} : {}),

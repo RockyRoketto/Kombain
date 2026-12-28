@@ -558,7 +558,14 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 	}
 	si.graph = strings.Join(graph, ";")
 	if p.Subs != nil && wantV {
+		had := len(si.inputs)
 		if err := subsPlan(&si, *p.Subs, f, tlOffset(p, fps), inputs); err != nil {
+			return srcInfo{}, err
+		}
+		if len(si.inputs) > had { // дорожка .srt заняла вход
+			inputs++
+		}
+		if err := subsEmojiPlan(&si, *p.Subs, fps, tlOffset(p, fps), inputs); err != nil {
 			return srcInfo{}, err
 		}
 	}

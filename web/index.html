@@ -646,6 +646,21 @@ __CSS__
             </div>
           </div>
       </details>
+      <details class="mt-sec hide mt-subsec" data-sec="subsEmo">
+        <summary><span data-i18n="mt.secSubsEmo"></span><em id="mtSumSubsEmo"></em></summary>
+          <div>
+            <div class="note" data-i18n="emo.note"></div>
+            <div class="note hide" id="emoTrackNote" data-i18n="emo.trackNote"></div>
+            <div class="mt-row mt-seg"><span data-i18n="emo.freq"></span>
+              <div class="mt-segs" data-for="mtSubsEmoFq" role="group" data-i18n-aria="emo.freq"><button type="button" data-v="low" data-i18n="emo.freqLow" data-i18n-title="emo.freqLowTip"></button><button type="button" data-v="mid" data-i18n="emo.freqMid" data-i18n-title="emo.freqMidTip"></button><button type="button" data-v="high" data-i18n="emo.freqHigh" data-i18n-title="emo.freqHighTip"></button></div>
+              <select class="hide" id="mtSubsEmoFq"><option value="low"></option><option value="mid"></option><option value="high"></option></select>
+            </div>
+            <div class="mt-btns"><button type="button" class="btn sm" id="emoRun" data-i18n="emo.run" data-i18n-title="emo.runTip"></button><button type="button" class="btn sm" id="emoClear" data-i18n="emo.clear" data-i18n-title="emo.clearTip"></button></div>
+            <div class="hide" id="mtSubsEmoBox"><div class="mt-row" data-n data-i18n-title="emo.sizeTip"><span data-i18n="emo.size"></span><input type="range" class="vol" id="mtSubsEmoR" data-fill="left" data-origin="2.2" min="1" max="6" step="0.1" data-i18n-aria="emo.size"><input type="number" id="mtSubsEmo" min="1" max="6" step="0.1" data-i18n-aria="emo.size"></div></div>
+            <div class="mt-line" data-i18n-title="emo.ownTip"><span data-i18n="emo.own"></span><button type="button" class="btn sm" id="emoOwnAdd" data-i18n="emo.ownAdd"></button></div>
+            <div id="emoOwn"></div>
+          </div>
+      </details>
       <details class="mt-sec hide mt-subsec" data-sec="subsFx">
         <summary><span data-i18n="mt.secSubsFx"></span><em id="mtSumSubsFx"></em></summary>
           <div>
@@ -2864,6 +2879,8 @@ __CSS__
   </div>
 </div>
 
+<!-- эмодзи к реплике: web/js/subemoji.js -->
+<div class="fp emo hide" id="emoPop"><input type="search" maxlength="60" autocomplete="off" spellcheck="false" data-i18n-ph="emo.find" data-i18n-aria="emo.find"><div class="emo-grid" role="listbox"></div><div class="emo-none hide" data-i18n="emo.none"></div><button type="button" class="btn sm hide" id="emoOff" data-i18n="emo.off"></button></div>
 <!-- список шрифтов: web/js/fontpick.js -->
 <div class="fp hide" id="fontPop"><input type="search" maxlength="60" autocomplete="off" spellcheck="false" data-i18n-ph="font.find" data-i18n-aria="font.find"><div class="fp-list" role="listbox"><div></div></div><div class="fp-none hide" data-i18n="font.none"></div></div>
 

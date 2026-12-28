@@ -61,6 +61,8 @@ type Subs struct {
 	Join bool `json:"join,omitempty"`
 	// Chunk: «Слов на экране» (subs_chunks.go). 0 — реплика целиком, 1–3 — куски не длиннее стольких слов, -1 — авто
 	Chunk int `json:"chunk,omitempty"`
+	// Emo: высота эмодзи над репликами от высоты строки, 0 — subsEmoSize
+	Emo float64 `json:"emo,omitempty"`
 	// Эффект сразу на все реплики. Просмотр считает те же моменты: subFxState в web/js/subfx.js
 	Fx SubFx `json:"fx"`
 }
@@ -395,6 +397,8 @@ type SubCue struct {
 	// W: начала слов в секундах монтажа из whisper, по одному на слово текста (strings.Fields).
 	// Число слов разошлось с текстом (правка, .srt) — эффект «по слову» раскладывает время равномерно по буквам.
 	W []float64 `json:"w,omitempty"`
+	// E: эмодзи над репликой (subs_emoji.go), пусто — нет
+	E string `json:"e,omitempty"`
 }
 
 var (
@@ -521,7 +525,7 @@ func subsRange(cues []SubCue, offset, dur float64) []SubCue {
 			for _, v := range c.W {
 				w = append(w, v-offset)
 			}
-			out = append(out, SubCue{a, b, text, w})
+			out = append(out, SubCue{a, b, text, w, c.E})
 		}
 	}
 	return out
@@ -562,6 +566,10 @@ func (s Subs) fit() Subs {
 		s.H = min(max(s.H, 0.02), 1)
 		s.Y = max(s.Y, s.H) // рамка целиком в кадре
 	}
+	if s.Emo <= 0 {
+		s.Emo = subsEmoSize
+	}
+	s.Emo = min(max(s.Emo, subsEmoMin), subsEmoMax)
 	if s.Chunk < subsChunkAuto || s.Chunk > subsChunkWords {
 		s.Chunk = 0
 	}

@@ -64,6 +64,7 @@ func (s *Server) routes() *http.ServeMux {
 	s.pdfRoutes(mux)
 	s.toursRoute(mux)
 	s.boardRoutes(mux)
+	s.emojiRoutes(mux)
 	mux.HandleFunc("/thumb", s.thumbHandler)
 	mux.HandleFunc("/wave", s.waveHandler)
 	mux.HandleFunc("/media", s.mediaHandler)

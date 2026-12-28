@@ -133,7 +133,7 @@ function mtCuesFill() {
   while (box.children.length < list.length) {
     const row = document.createElement('div');
     row.className = 'mt-cue';
-    row.innerHTML = '<button class="mt-cue-t" tabindex="-1"></button><textarea rows="1" spellcheck="false"></textarea>';
+    row.innerHTML = '<button class="mt-cue-t" tabindex="-1"></button><textarea rows="1" spellcheck="false"></textarea><button class="mt-cue-e" type="button"></button>';
     box.appendChild(row);
   }
   list.forEach((c, i) => {
@@ -142,8 +142,11 @@ function mtCuesFill() {
     row.classList.toggle('sel', mtCuePicked(i));
     if (row.children[0].textContent !== time) row.children[0].textContent = time;
     if (document.activeElement !== ta && ta.value !== c.t) ta.value = c.t;
+    emoBtn(row.children[2], c);
   });
   $('mtCueCount').textContent = tn(list.length, 'n.cues');
+  emoKeep();
+  emoFillPanel();
   const cur = mtCueCur();
   $('mtCueSplit').disabled = $('mtCueDel').disabled = cur === null;
   $('mtCueMerge').disabled = cur === null || cur + 1 >= list.length;
@@ -225,6 +228,7 @@ function mtCueMerge() {
     list[i].t = `${list[i].t} ${list[i + 1].t}`.trim();
     list[i].b = list[i + 1].b;
     if (w) list[i].w = w; else delete list[i].w;
+    if (!list[i].e && list[i].em !== 'x' && list[i + 1].e) { list[i].e = list[i + 1].e; if (list[i + 1].em) list[i].em = list[i + 1].em; }
     list.splice(i + 1, 1);
     mtCueSel = i;
   });

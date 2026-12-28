@@ -31,6 +31,7 @@ const TOURS = {
     {id: 'mt.pause', sel: '#mtTabs [data-tab="sound"]', kind: 'new'},
     {id: 'mt.lut', sel: '#mtTabs [data-tab="color"]', kind: 'new'},
     {id: 'mt.subfade', sel: '#mtTabs [data-tab="subs"]', kind: 'new'},
+    {id: 'mt.subemo', sel: '#mtTabs [data-tab="subs"]', kind: 'new'},
     {id: 'mt.files', sel: '#mtDrop', kind: 'base'},
     {id: 'mt.tracks', sel: '#tkScroll', kind: 'base'},
     {id: 'mt.tools', sel: ['#tkToolV', '#tkToolC'], kind: 'base'},

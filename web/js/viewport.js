@@ -99,6 +99,7 @@ function mvSubsDraw() {
   const el = $('mvSubs'), s = tkSubs;
   mrSoon();
   mtCueNow();
+  emoPaint(s);
   // куски (subChunks в subfx.js) режутся только из реплик, что видны сейчас: дёшево на каждый кадр
   const now = c => tkAt >= c.a && tkAt < c.b, cues = s && !s.off ? subChunks(mtCueList().filter(now), s.chunk || 0).filter(now) : [], line = c => s.join ? c.t.replace(/\s*\n\s*/g, ' ') : c.t;
   const text = cues.map(line).join('\n').trim();
