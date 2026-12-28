@@ -346,8 +346,8 @@
   .mv-subs-a{display:inline-block;white-space:nowrap}   /* активное слово: scale от середины, поля раздвигают соседей (subFxActPaint) */
   .mv-subs-k::after{content:attr(data-t);position:absolute;left:0;top:0;color:var(--kc);-webkit-text-stroke:0;clip-path:inset(0 calc(100% - var(--kp,0%)) 0 0)}
   .mv-subs-cur{border-left:var(--curw,2px) solid;margin-right:calc(-1 * var(--curw,2px));-webkit-text-stroke:0}
-  .mv-subs.sel{pointer-events:auto;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
-  .mv-subs span{pointer-events:auto;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .mv-subs.sel{pointer-events:auto;cursor:move}
+  .mv-subs span{pointer-events:auto;cursor:move;-webkit-box-decoration-break:clone;box-decoration-break:clone}
   .mv-subs.sel{outline:1px solid var(--acc)}
   .mv-subs i{display:none;position:absolute;box-sizing:border-box;width:11px;height:11px;background:var(--acc);border:1px solid var(--on-acc);border-radius:2px;pointer-events:auto}
   .mv-subs.sel i{display:block}
@@ -423,8 +423,8 @@
   .stage .mv-layer{position:absolute;inset:auto;margin:0;max-width:none;max-height:none;display:block;pointer-events:none}
   .stage .mv-layer.mv-off{visibility:hidden}
   /* над слоем, который нажатие выберет и потянет (mvOver в viewport.js) */
-  .stage.over{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
-  .mv-frame{position:absolute;z-index:2;box-sizing:border-box;border:1px solid var(--acc);cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
+  .stage.over{cursor:move}
+  .mv-frame{position:absolute;z-index:2;box-sizing:border-box;border:1px solid var(--acc);cursor:move}
   .mv-frame i{position:absolute;width:11px;height:11px;margin:-6px;background:var(--acc);border:1px solid var(--on-acc);border-radius:2px}
   .mv-frame i::after{content:"";position:absolute;inset:-7px}
   .mv-frame i[data-c="nw"]{left:0;top:0;cursor:nwse-resize}
@@ -1068,7 +1068,7 @@
   .tk-scroll.razor .tk-clip,.tk-scroll.razor .tk-clip:not(.held) *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-width='4'%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Cpath d='M4 4l11.9 11.9M14.5 9.5 20 4M8.1 15.9 12 12'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2'%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Cpath d='M4 4l11.9 11.9M14.5 9.5 20 4M8.1 15.9 12 12'/%3E%3C/g%3E%3C/svg%3E") 12 12,crosshair}
   .stage.mv-texting,.stage.mv-texting *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='4' d='M5 7V4h14v3M12 4v16M9 20h6'/%3E%3Cpath stroke='%23fff' stroke-width='2' d='M5 7V4h14v3M12 4v16M9 20h6'/%3E%3C/svg%3E") 12 12,text}
   /* фигура — маленький крестик, перо — перо с остриём внизу слева, над первой точкой у пера колечко: путь замкнётся */
-  .stage.mv-shaping,.stage.mv-shaping *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' viewBox='0 0 17 17' fill='none'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8.5 1v15M1 8.5h15'/%3E%3Cpath stroke='%23fff' stroke-width='1' d='M8.5 1.5v14M1.5 8.5h14'/%3E%3C/svg%3E") 8 8,crosshair}
+  .stage.mv-shaping,.stage.mv-shaping *{cursor:crosshair}
   .stage.mv-pen,.stage.mv-pen *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='4' d='M2 22l2.5-8.5L14 4l6 6-9.5 9.5zM2 22l6-6M12 6l6 6'/%3E%3Cpath stroke='%23fff' stroke-width='2' d='M2 22l2.5-8.5L14 4l6 6-9.5 9.5zM2 22l6-6M12 6l6 6'/%3E%3C/svg%3E") 2 22,crosshair}
   .stage.mv-pen.pen-close,.stage.mv-pen.pen-close *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='4' d='M2 22l2.5-8.5L14 4l6 6-9.5 9.5zM2 22l6-6M12 6l6 6'/%3E%3Cpath stroke='%23fff' stroke-width='2' d='M2 22l2.5-8.5L14 4l6 6-9.5 9.5zM2 22l6-6M12 6l6 6'/%3E%3Ccircle cx='19.5' cy='19.5' r='2.8' stroke='%23000' stroke-width='3.5'/%3E%3Ccircle cx='19.5' cy='19.5' r='2.8' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") 2 22,crosshair}
   /* то, что ещё рисуется, всегда видно: светлая линия поверх тёмной подложки, даже на фигуре того же цвета */
@@ -1078,14 +1078,14 @@
   .mv-draw-arm{stroke:var(--acc);stroke-width:1}
   .mv-draw-armu{stroke:rgba(0,0,0,.6);stroke-width:3}
   .mv-pt-under{fill:rgba(0,0,0,.75)}
-  .mv-pt{fill:var(--s1);stroke:var(--acc);stroke-width:1.5;pointer-events:all;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
+  .mv-pt{fill:var(--s1);stroke:var(--acc);stroke-width:1.5;pointer-events:all;cursor:move}
   .mv-pt.h,.mv-pt.first{fill:var(--acc);stroke:rgba(0,0,0,.8);stroke-width:1}
   .mv-pt.first{stroke:#000;stroke-width:1.5}
   /* правка точек (A, в пере — Alt): белая стрелка, как у прямого выбора; рамки слоя нет, над точкой — курсор сдвига */
   .stage.mv-ptsel,.stage.mv-ptsel *,.stage.mv-pen.mv-ptsel,.stage.mv-pen.mv-ptsel *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' stroke='%23000' stroke-width='1.4' stroke-linejoin='round' fill='%23fff'%3E%3Cpath d='M3 1.5v16l4.3-4.1 2.9 6.6 2.7-1.2-2.9-6.4H16z'/%3E%3Crect x='16.5' y='16.5' width='4.5' height='4.5' rx='.6'/%3E%3C/svg%3E") 3 2,default}
   .stage.mv-ptsel .mv-frame{display:none}
   .stage.mv-ptsel.pt-add,.stage.mv-ptsel.pt-add *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='4' d='M2 22l2.5-8.5L14 4l6 6-9.5 9.5zM2 22l6-6M12 6l6 6'/%3E%3Cpath stroke='%23fff' stroke-width='2' d='M2 22l2.5-8.5L14 4l6 6-9.5 9.5zM2 22l6-6M12 6l6 6'/%3E%3C/svg%3E") 2 22,crosshair}
-  .stage.mv-ptsel .mv-pt,.stage.mv-pen.mv-ptsel .mv-pt{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
+  .stage.mv-ptsel .mv-pt,.stage.mv-pen.mv-ptsel .mv-pt{cursor:move}
   .mt-shape-edit{margin:6px 0}
   .stage.mv-pen .mv-pt{pointer-events:none}
   .stage.mv-pen.mv-ptsel .mv-pt{pointer-events:all}
@@ -1098,7 +1098,7 @@
   #mtPenMenu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #mtPenMenu .on{color:var(--acct)}
   /* Градиент: курсор «двигать» (крестик со стрелками) на ручках, поверх курсора любого инструмента */
-  #mtStage .mv-gh,#mtStage .mv-gh *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23000' stroke-width='3' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3Cpath stroke='%23fff' stroke-width='1.2' d='M8 1v14M1 8h14M6 3l2-2 2 2M6 13l2 2 2-2M3 6L1 8l2 2M13 6l2 2-2 2'/%3E%3C/svg%3E") 8 8,move}
+  #mtStage .mv-gh,#mtStage .mv-gh *{cursor:move}
   .ctl-b.mt-more{width:16px;margin-left:-4px}
   .ctl-b.mt-more svg{width:12px;height:12px}
   #mtShapeMenu .on{color:var(--acct)}
