@@ -126,19 +126,24 @@ const qrEccOf = () => qr.ecc === 'auto' ? (qrLogoOn() || qr.mode !== 'plain' ? '
 const qrEsc = s => String(s).replace(/([\\;,:"])/g, '\\$1');                                  // Wi-Fi
 const qrVEsc = s => String(s).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');   // vCard, событие
 // дата из поля или из таблицы: 2026-12-01T10:00, 2026-12-01 10:00, 01.12.2026 10:00 → 20261201T100000
+function qrDay(y, m, d, h, mi) {
+  const p = v => v.padStart(2, '0');
+  if (+m < 1 || +m > 12 || +d < 1 || +d > 31 || +h > 23 || +mi > 59) return '';
+  return y + p(m) + p(d) + (h ? `T${p(h)}${mi}00` : '');
+}
 function qrDate(s) {
   s = String(s || '').trim();
-  let m = s.match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/);
-  if (m) return `${m[1]}${m[2]}${m[3]}` + (m[4] ? `T${m[4]}${m[5]}00` : '');
-  m = s.match(/^(\d\d)\.(\d\d)\.(\d{4})(?:\s+(\d\d?):(\d\d))?/);
-  if (m) return `${m[3]}${m[2]}${m[1]}` + (m[4] ? `T${m[4].padStart(2, '0')}${m[5]}00` : '');
+  let m = s.match(/^(\d{4})[-\/.](\d\d?)[-\/.](\d\d?)(?:[T ]+(\d\d?):(\d\d))?/);
+  if (m) return qrDay(m[1], m[2], m[3], m[4], m[5]);
+  m = s.match(/^(\d\d?)\.(\d\d?)\.(\d{4})(?:,?\s+(\d\d?):(\d\d))?/);
+  if (m) return qrDay(m[3], m[2], m[1], m[4], m[5]);
   return '';
 }
 // текст кода по полям вида; пусто — кодировать нечего
 function qrPayload(kind, f) {
   const v = k => String(f[k] == null ? '' : f[k]).trim();
   switch (kind) {
-    case 'url': { let u = v('url'); if (u && !/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u; return u; }
+    case 'url': { let u = v('url'); if (u && (!/^[a-z][a-z0-9+.-]*:/i.test(u) || /^[a-z0-9.-]+:\d+(?:[\/?#]|$)/i.test(u) && !/^(?:tel|sms|smsto|callto|geo):/i.test(u))) u = 'https://' + u; return u; }
     case 'text': return String(f.text || '').trim() ? String(f.text) : '';
     case 'wifi': {
       if (!v('ssid')) return '';
@@ -176,7 +181,7 @@ function qrPayload(kind, f) {
       return `geo:${+la},${+lo}`;
     }
     case 'event': {
-      if (!v('ename')) return '';
+      if (!v('ename') || ['estart', 'eend'].some(k => v(k) && !qrDate(v(k)))) return '';   // непонятная дата в таблице: строка с ошибкой, а не событие без даты
       const L = ['BEGIN:VEVENT', 'SUMMARY:' + qrVEsc(v('ename'))];
       if (qrDate(v('estart'))) L.push('DTSTART:' + qrDate(v('estart')));
       if (qrDate(v('eend'))) L.push('DTEND:' + qrDate(v('eend')));
@@ -202,6 +207,21 @@ function qrSplitCsv(line, d) {
   out.push(cur);
   return out.map(s => s.trim());
 }
+// строки таблицы: перенос внутри кавычек строку не рвёт. Кавычку не закрыли — делим просто по строкам
+function qrRecords(text, d) {
+  const out = []; let from = 0, q = false, start = true;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') i++; else q = false; } }
+    else if (c === '"' && start) q = true;
+    else if (c === '\n') { out.push(text.slice(from, i).replace(/\r$/, '')); from = i + 1; start = true; }
+    else if (c === d) start = true;
+    else if (c.trim()) start = false;
+  }
+  if (q) return text.split(/\r?\n/).filter(l => l.trim());
+  out.push(text.slice(from));
+  return out.filter(l => l.trim());
+}
 // заголовок столбца → ключ поля текущего вида (или file); не узнали — ''
 function qrColKey(h, kind) {
   h = h.trim().toLowerCase();
@@ -215,10 +235,11 @@ function qrRows(kind = qr.kind, text = qr.list) {
   if (!lines.length) return [];
   const first = lines[0], cnt = c => qrSplitCsv(first, c).length - 1;
   const d = ['\t', ';', ','].sort((a, b) => cnt(b) - cnt(a))[0];
-  const head = cnt(d) > 0 ? qrSplitCsv(first, d).map(h => qrColKey(h, kind)) : [];
+  const head = cnt(d) > 0 ? qrSplitCsv(first, d).map(h => qrColKey(h, kind)) : lines.length > 1 ? [qrColKey(first, kind)] : [];
   const main = QR_MAIN[kind];
+  if (cnt(d) < 1 && head[0] !== main) head.length = 0;   // один столбец: заголовок только с названием главного поля
   if (head.some(k => k && k !== 'file')) {
-    return lines.slice(1).map(l => {
+    return qrRecords(text, d).slice(1).map(l => {
       const cells = qrSplitCsv(l, d), f = {};
       head.forEach((k, i) => { if (k && cells[i] != null) f[k] = cells[i]; });
       if (kind === 'wifi' && f.wsec) f.wsec = qrWords('qr.col.nopass').includes(f.wsec.toLowerCase()) ? 'nopass' : /wep/i.test(f.wsec) ? 'WEP' : 'WPA';

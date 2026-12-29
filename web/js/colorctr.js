@@ -59,7 +59,7 @@ $('ctrFixAAA').onclick = () => ctrFix(7);
 $('ctrSwap').onclick = () => { const o = cl.ctr; [o.fg, o.bg] = [o.bg, o.fg]; ctrDraw(); clSave(); };
 
 for (const [id, k] of [['ctrFgSw', 'fg'], ['ctrBgSw', 'bg']]) {
-  cpField($(id), {live: v => { cl.ctr[k] = cpHex(cpParse(v), false); ctrDraw(); }, done: () => { clSave(); clLibDraw(); }});
+  cpField($(id), {live: v => { cl.ctr[k] = cpHex(cpParse(v), false); ctrDraw(); }, done: () => { cl.ctr[k] = $(id).value; ctrDraw(); clSave(); clLibDraw(); }});
 }
 for (const [id, k] of [['ctrFgEye', 'fg'], ['ctrBgEye', 'bg']]) {
   $(id).onclick = async () => {

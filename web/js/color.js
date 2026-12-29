@@ -674,7 +674,7 @@ $('clPng').onclick = () => dialog(async () => {
   // лёгкий шум на полшага яркости: на плавных переходах в 8 битах иначе видны ступеньки. Ровным заливкам стилей он не нужен
   if (clFxT(cl.g) === 'none') {
     const im = x.getImageData(0, 0, W, H), d = im.data;
-    for (let i = 0; i < d.length; i += 4) { const n = Math.random() - .5; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * 2; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
     x.putImageData(im, 0, 0);
   }
   clSaved(await api('color-save', {ext: 'png', name: clName('png'), data: c.toDataURL('image/png').split(',')[1]}));
@@ -698,7 +698,7 @@ function clPickDraw() {
     <button type="button" class="cl-mini" data-v="${esc(v)}" title="${esc(t('cl.copy'))}" aria-label="${esc(t('cl.copy'))} ${k}">${CL_ICO.copy}</button></div>`).join('');
 }
 $('clFmts').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { clCopy(b.dataset.v); clRecentAdd(cl.pick); clLibDraw(); } });
-cpField($('clPickSw'), {live: v => { cl.pick = v; clPickDraw(); }, done: () => { clSave(); clLibDraw(); }});
+cpField($('clPickSw'), {live: v => { cl.pick = v; clPickDraw(); }, done: () => { cl.pick = $('clPickSw').value; clPickDraw(); clSave(); clLibDraw(); }});   // «Отмена» возвращает прежний цвет в поле
 // контраст двух цветов по WCAG 2, общий расчёт в readable.js
 function clContrast(a, b) { return rdContrast(a, b); }
 // большая плашка: щелчок открывает выбор цвета, как образец рядом с кнопкой

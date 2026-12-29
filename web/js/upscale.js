@@ -41,14 +41,14 @@ async function upRun() {
   const outDir = upOutMode === 'folder' ? $('upOutDir').value.trim() : '';
   upBusy = true; upAbort = new AbortController(); upRender();
   const outs = [];
-  let done = 0, fail = 0, last = '', stopped = false;
+  let done = 0, fail = 0, last = '', stopped = false, noModel = false;
   for (const it of upPending()) {
     it.st = 'run'; it.t0 = Date.now(); upRender();
     const r = await api('up-file', {path: it.path, factor, kind, outDir}, upAbort.signal);
     if (r.aborted) { stopped = true; break; }
     if (r.error) {
       it.st = 'error'; it.msg = r.error; fail++;
-      if (r.needModel) { upNeedModel(r.error); break; }
+      if (r.needModel) { noModel = true; upNeedModel(r.error); break; }
     } else { it.st = 'ok'; it.out = r.path; done++; last = r.path; outs.push(r.path); }
     upRender();
   }
@@ -56,7 +56,7 @@ async function upRun() {
   upBusy = false; upAbort = null; upRender();
   if (stopped) toast({type: 'warn', title: t('upc.stopped'), text: done ? esc(t('upc.done', {n: done})) : '', ttl: 3000});
   else if (done) toast({type: 'ok', title: t('upc.done', {n: done}), text: fail ? esc(t('upc.fail', {n: fail})) : '', ttl: 8000, actions: last ? [{t: t('bgc.show'), fn: () => api('gen-reveal', {path: last})}, {t: t('bd.toBoard'), fn: () => bdTake(outs)}] : []});
-  else if (fail) toast({type: 'warn', title: t('gg.upFail'), text: esc(upFiles.find(f => f.st === 'error').msg), ttl: 8000});
+  else if (fail && !noModel) toast({type: 'warn', title: t('gg.upFail'), text: esc(upFiles.find(f => f.st === 'error').msg), ttl: 8000});
 }
 function upNeedModel(msg) {
   toast({type: 'warn', title: t('gg.upFail'), text: esc(msg), ttl: 8000, actions: [{t: t('gn.err.models'), fn: () => { setTab('gen'); gmOpen(true); }}]});

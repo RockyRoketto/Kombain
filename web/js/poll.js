@@ -55,7 +55,8 @@ async function poll() {
       else { setTab('conv'); addInfos(s.incoming); }
     }
     const conv = s.batch !== 'banner' && s.batch !== 'pdf';
-    (s.files || []).forEach(f => { (conv ? res : s.batch === 'pdf' ? pdfRes : bres)[f.path] = f; });
+    // законченная пачка уже учтена: иначе после «Очистить» её статусы вернулись бы к заново добавленным файлам
+    if (doneSeq === null || s.running || s.batchSeq !== doneSeq) (s.files || []).forEach(f => { (conv ? res : s.batch === 'pdf' ? pdfRes : bres)[f.path] = f; });
     const dl = s.dl || {}, inst = (s.app || {}).install || {};
     if (ffWasActive && !dl.active && !dl.err && s.ffmpeg && hadFF) ffDoneUntil = Date.now() + 8000;
     if (!dl.active) hadFF = !!s.ffmpeg;

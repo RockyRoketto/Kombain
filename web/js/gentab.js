@@ -459,7 +459,7 @@ function gnApply(r, fresh) {
   s.seed = fresh ? '' : String(r.seed);
   gnSave();
   if (!fresh) $('gnMore').open = true;   // зерно и шаги видны, иначе не понять, что вернулось
-  document.querySelectorAll('#gnPresets .gn-pre').forEach(x => x.classList.toggle('on', x.dataset.v === s.preset));
+  gnStyleRender();   // стиля может не быть среди видимых плиток
   document.querySelectorAll('#gnRatio .gn-ratio').forEach(x => x.classList.toggle('on', x.dataset.v === s.ratio));
   $('gnModel').value = s.model;
   gnFields();

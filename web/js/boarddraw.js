@@ -304,10 +304,10 @@ const BD_BREAK = new RegExp('(?<=\\s)(?=\\S)|(?<=[^\\s:/]/)(?=[^\\x00-\\x7f])(?=
 const bdTx = {g: new OffscreenCanvas(1, 1).getContext('2d'), lines: new Map()};
 const bdFont = p => { if (!p.font) return BD_FONT; if (!fontWait.has(p.font)) fontReady(p.font); return `"${p.font}", ${BD_FONT}`; };   // чего в шрифте нет (или его самого на этом компьютере), берётся из обычного
 const bdTextW = (s, font) => { bdTx.g.font = '100px ' + font; return bdTx.g.measureText(s).width; };
-const bdTextWide = p => { const f = bdFont(p); return Math.max(...p.text.split('\n').map(s => bdTextW(s, f))) * p.fs / 100; };
+const bdTextWide = p => { const f = bdFont(p); return Math.max(...(p.text || '').split('\n').map(s => bdTextW(s, f))) * p.fs / 100; };
 function bdLines(p) {
   const wide = Math.max(1, Math.round((p.w - bdPad(p) * 2) / p.fs * 100));
-  const font = bdFont(p), key = p.font ? p.font + '\0' + p.text : p.text;
+  const font = bdFont(p), key = p.font ? p.font + '\0' + (p.text || '') : p.text || '';   // у пустого стикера из файла поля text нет
   let m = bdTx.lines.get(key);
   if (!m) { if (bdTx.lines.size > 500) bdTx.lines.clear(); bdTx.lines.set(key, m = new Map()); }
   let out = m.get(wide);
@@ -315,7 +315,7 @@ function bdLines(p) {
   if (m.size > 40) m.clear();   // пока текст тянут за край, ширина каждый раз новая
   m.set(wide, out = []);
   const fits = s => bdTextW(s.trimEnd(), font) <= wide + 2;
-  for (const par of p.text.split('\n')) {
+  for (const par of (p.text || '').split('\n')) {
     let line = '';
     for (const word of par.split(BD_BREAK)) {
       if (fits(line + word)) { line += word; continue; }

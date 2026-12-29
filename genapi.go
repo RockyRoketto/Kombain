@@ -270,6 +270,12 @@ func (s *Server) genRoutes(mux *http.ServeMux) {
 				return
 			}
 			p.Init, p.Strength, p.Width, p.Height = png, genVarStrength, iw, ih
+			if !body.Inpaint && len(body.Outpaint) == 0 {
+				if p.Init, p.Width, p.Height, err = genInitFit(png, iw, ih, m.Def.Width, m.Def.Height); err != nil {
+					writeJSON(w, map[string]any{"error": err.Error()})
+					return
+				}
+			}
 			if body.Inpaint {
 				mask, err := genMaskData(in.Mask)
 				var patch *genPatch

@@ -143,7 +143,15 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 	}
 	var r rate
 	twoPass := false
-	if target > 0 {
+	soundOnly := target > 0 && si.audio && !si.video && si.graph == "" // песня, в том числе с обложкой: двух проходов по видео нет
+	if soundOnly {
+		abr, err := planSound(target, si.dur, req.ABR)
+		if err != nil {
+			fail(err)
+			return
+		}
+		req.ABR = abr
+	} else if target > 0 {
 		var err error
 		if r, err = planRate(target, si, req); err != nil {
 			fail(err)
@@ -182,7 +190,15 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 		rq.Overwrite = true // файл от первой попытки уже удалён
 		stderr, err = encode(rq, true)
 	}
-	if err == nil && ctx.Err() == nil && target > 0 && !twoPass && fileSize(out) > target {
+	if size := fileSize(out); err == nil && ctx.Err() == nil && soundOnly && size > target { // контейнер или кодек взяли больше расчётного
+		if abr := int(float64(req.ABR)*float64(target)/float64(size)*0.97) / 8 * 8; abr >= 32 {
+			s.set(i, func(fs *FileState) { fs.Pct = 0; fs.Msg = tr("conv.refit") })
+			rq := req
+			rq.ABR, rq.Overwrite = abr, true
+			stderr, err = encode(rq, false)
+		}
+	}
+	if err == nil && ctx.Err() == nil && target > 0 && !twoPass && !soundOnly && fileSize(out) > target {
 		s.set(i, func(fs *FileState) {
 			fs.Pct = 0
 			fs.Msg = tr("conv.refit")
@@ -225,8 +241,7 @@ func (s *Server) convert(ctx context.Context, i int, req StartReq, ffm string) {
 	}
 	size := fileSize(out)
 	if small && !trimmed && size >= srcSize { // обрезанный кусок нужен, даже если не стал легче
-		os.Remove(out)
-		os.Remove(dst) // как и раньше: при перезаписи прошлый результат тоже убираем
+		os.Remove(out) // dst не трогаем: под этим именем мог лежать другой файл человека (clip.mp4 рядом с clip.mov), а не прошлый результат
 		s.kept(i, tr("conv.noGain"))
 		return
 	}

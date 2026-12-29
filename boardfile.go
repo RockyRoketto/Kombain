@@ -251,6 +251,9 @@ type boardItems []boardItem
 
 func (l *boardItems) UnmarshalJSON(b []byte) error {
 	*l = nil
+	if string(b) == "null" { // пустая доска: Go пишет пустой список как null
+		return nil
+	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	if tok, err := d.Token(); err != nil || tok != json.Delim('[') {
 		return errBoardBad

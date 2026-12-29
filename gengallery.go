@@ -16,6 +16,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -239,6 +240,28 @@ func genReadInit(p string) ([]byte, int, int, error) {
 		return nil, 0, 0, errT("err.noFile")
 	}
 	return b, cfg.Width &^ 7, cfg.Height &^ 7, nil
+}
+
+// genInitFit: увеличенную или дорисованную картинку для «Вариаций» уменьшает до размера, который модель рисует
+// (4096×4096 не помещается в видеопамять). До полутора сторон родного размера картинка остаётся как есть.
+func genInitFit(b []byte, w, h, nw, nh int) ([]byte, int, int, error) {
+	area := float64(max(nw*nh, 1024*1024))
+	if float64(w)*float64(h) <= area*2.25 {
+		return b, w, h, nil
+	}
+	img, err := genDecodeNRGBA(b)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	k := math.Sqrt(area / (float64(w) * float64(h)))
+	r8 := func(v int) int { return max(64, int(math.Round(float64(v)*k/8))*8) }
+	dst := image.NewNRGBA(image.Rect(0, 0, r8(w), r8(h)))
+	draw.CatmullRom.Scale(dst, dst.Rect, img, img.Rect, draw.Src, nil)
+	var out bytes.Buffer
+	if err := png.Encode(&out, dst); err != nil {
+		return nil, 0, 0, err
+	}
+	return out.Bytes(), dst.Rect.Dx(), dst.Rect.Dy(), nil
 }
 
 var genThumbSem = make(chan struct{}, 3)

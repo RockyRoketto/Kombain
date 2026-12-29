@@ -75,7 +75,7 @@ var (
 
 // pdfDecorFont: шрифт с кириллицей для текста водяного знака и номеров. pdfcpu сам берёт только свои установленные
 // шрифты, поэтому ставим Arial (или Segoe UI, Tahoma) из системы в свою временную папку, один раз за запуск
-func pdfDecorFont(c context.Context) (string, error) {
+func pdfDecorFont() (string, error) {
 	decorFontOnce.Do(func() {
 		dir := filepath.Join(os.TempDir(), "kombain-pdffonts")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -92,7 +92,8 @@ func pdfDecorFont(c context.Context) (string, error) {
 			if err != nil || len(rep.Fonts) == 0 {
 				continue
 			}
-			if err := font.ReloadUserFonts(c); err != nil {
+			// свой контекст: просмотр «После» отменяет следующий запрос, а ошибка тут запомнилась бы до перезапуска
+			if err := font.ReloadUserFonts(context.Background()); err != nil {
 				decorFontErr = err
 				return
 			}
@@ -142,6 +143,44 @@ func pdfAllPages(n int, skipFirst bool) types.IntSet {
 	return set
 }
 
+// pdfTextErr: ошибка с готовым текстом для человека, pdfErrText показывает её как есть
+type pdfTextErr struct{ error }
+
+// pdfCropPage срезает поля страницы (мм) от того, что человек видит: от прежней обрезки, а не от полного листа,
+// и с учётом поворота страницы (ctx.Crop из pdfcpu не учитывает ни того, ни другого)
+func pdfCropPage(c context.Context, ctx *model.Context, p int, top, right, bottom, left float64) error {
+	d, _, inh, err := ctx.PageDict(c, p, false)
+	if err != nil {
+		return err
+	}
+	if d == nil || inh == nil || inh.MediaBox == nil {
+		return errT("pdf.broken")
+	}
+	b := *inh.MediaBox
+	if cb := inh.CropBox; cb != nil { // обрезка может выходить за лист: видно только общее
+		x0, y0 := max(b.LL.X, cb.LL.X), max(b.LL.Y, cb.LL.Y)
+		x1, y1 := min(b.UR.X, cb.UR.X), min(b.UR.Y, cb.UR.Y)
+		if x1 > x0 && y1 > y0 {
+			b = *types.NewRectangle(x0, y0, x1, y1)
+		}
+	}
+	switch ((inh.Rotate%360 + 360) % 360) / 90 { // поворот по часовой: левая сторона листа на экране сверху
+	case 1:
+		top, right, bottom, left = right, bottom, left, top
+	case 2:
+		top, right, bottom, left = bottom, left, top, right
+	case 3:
+		top, right, bottom, left = left, top, right, bottom
+	}
+	const mm = 72 / 25.4
+	r := types.NewRectangle(b.LL.X+left*mm, b.LL.Y+bottom*mm, b.UR.X-right*mm, b.UR.Y-top*mm)
+	if r.UR.X-r.LL.X < 5*mm || r.UR.Y-r.LL.Y < 5*mm {
+		return pdfTextErr{errT("pdf.cropAll", p)}
+	}
+	d.Update("CropBox", r.Array())
+	return nil
+}
+
 // pdfDecorApply: правки в открытом контексте (без записи и пароля).
 // only > 0 — только эта страница (предпросмотр «после»): номер и «из N» остаются как во всём файле
 func pdfDecorApply(c context.Context, ctx *model.Context, d PDFDecor, conf *model.Configuration, only int) error {
@@ -168,15 +207,21 @@ func pdfDecorApply(c context.Context, ctx *model.Context, d PDFDecor, conf *mode
 			if err := pdfcpu.PropertiesAdd(c, ctx, props); err != nil {
 				return err
 			}
+			// новые свойства пишутся в Info, а старое XMP показало бы в Acrobat прежние
+			if root, err := ctx.Catalog(); err == nil && root != nil {
+				root.Delete("Metadata")
+			}
 		}
 	}
 	if d.Crop.On {
-		box, err := model.ParseBox(fmt.Sprintf("%g %g %g %g abs", d.Crop.Top, d.Crop.Right, d.Crop.Bottom, d.Crop.Left), types.MILLIMETRES)
-		if err != nil {
-			return err
-		}
-		if err := ctx.Crop(c, pagesOf(false), box); err != nil {
-			return err
+		pages := pagesOf(false)
+		for p := 1; p <= ctx.PageCount; p++ { // по порядку: в ошибке будет первая неподходящая страница
+			if !pages[p] {
+				continue
+			}
+			if err := pdfCropPage(c, ctx, p, d.Crop.Top, d.Crop.Right, d.Crop.Bottom, d.Crop.Left); err != nil {
+				return err
+			}
 		}
 	}
 	if d.WM.On {
@@ -199,7 +244,7 @@ func pdfDecorApply(c context.Context, ctx *model.Context, d PDFDecor, conf *mode
 			if strings.TrimSpace(d.WM.Text) == "" {
 				return errors.New("watermark text")
 			}
-			fn, ferr := pdfDecorFont(c)
+			fn, ferr := pdfDecorFont()
 			if ferr != nil {
 				return ferr
 			}
@@ -214,7 +259,7 @@ func pdfDecorApply(c context.Context, ctx *model.Context, d PDFDecor, conf *mode
 		}
 	}
 	if d.Num.On {
-		fn, err := pdfDecorFont(c)
+		fn, err := pdfDecorFont()
 		if err != nil {
 			return err
 		}

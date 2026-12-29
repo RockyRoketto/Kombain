@@ -133,3 +133,4 @@ $('imWmClear').onclick =() => { imWm = ''; imRender(); };
 ['imResize', 'imFormat'].forEach(id => $(id).addEventListener('change', () => { imSync(); imSaveOpts(); }));
 ['imValue', 'imNoUp', 'imQuality', 'imStrip', 'imWmPos', 'imWmSize', 'imWmAlpha'].forEach(id => $(id).addEventListener('change', imSaveOpts));
 imLoadOpts();
+imSync();

@@ -40,7 +40,7 @@ function mixSetK(v, commit) {
 $('mixK').addEventListener('input', () => mixSetK(+$('mixK').value, false));
 $('mixK').addEventListener('change', () => mixSetK(+$('mixK').value, true));
 $('mixKn').addEventListener('input', () => { if ($('mixKn').value !== '') mixSetK(+$('mixKn').value, false); });
-$('mixKn').addEventListener('change', () => { mixSetK(+$('mixKn').value, true); $('mixKn').value = cl.mix.k; });
+$('mixKn').addEventListener('change', () => { if ($('mixKn').value !== '') mixSetK(+$('mixKn').value, true); $('mixKn').value = cl.mix.k; });
 $('mixMode').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { cl.mix.mode = b.dataset.v; mixDraw(); clSave(); } });
 $('mixN').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { cl.mix.n = +b.dataset.v; mixDraw(); clSave(); } });
 $('mixBig').onclick = () => { const c = mixAt(cl.mix, cl.mix.k / 100); clRecentAdd(c); clCopy(clUp(c)); clLibDraw(); };
@@ -51,7 +51,7 @@ $('mixRow').addEventListener('click', e => {
 $('mixCopyRow').onclick = () => clCopy(mixRow().map(clUp).join(', '), t('cl.mixCopied', {n: cl.mix.n}));
 
 for (const [id, k] of [['mixASw', 'a'], ['mixBSw', 'b']]) {
-  cpField($(id), {live: v => { cl.mix[k] = cpHex(cpParse(v), false); mixDraw(); }, done: () => { clSave(); clLibDraw(); }});
+  cpField($(id), {live: v => { cl.mix[k] = cpHex(cpParse(v), false); mixDraw(); }, done: () => { cl.mix[k] = $(id).value; mixDraw(); clSave(); clLibDraw(); }});
 }
 for (const [id, k] of [['mixAEye', 'a'], ['mixBEye', 'b']]) {
   $(id).onclick = async () => {

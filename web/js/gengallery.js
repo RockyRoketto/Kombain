@@ -126,6 +126,7 @@ let ggDrag = null, ggDragDone = false, ggBand = null;
 $('gnGalGrid').addEventListener('dragstart', e => e.preventDefault());
 $('gnGalGrid').addEventListener('pointerdown', e => {
   const g = $('gnGalGrid');
+  ggDragDone = false;   // рамку могли отпустить за сеткой, тогда щелчок не пришёл
   if (e.button !== 0 || gg.pick || e.target.closest('#gnGalMore') || e.offsetX > g.clientWidth) { ggDrag = null; return; }
   const gr = g.getBoundingClientRect();
   ggDrag = {x: e.clientX, y: e.clientY, ax: e.clientX - gr.left + g.scrollLeft, ay: e.clientY - gr.top + g.scrollTop,

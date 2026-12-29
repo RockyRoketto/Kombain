@@ -56,8 +56,12 @@ func pickScreenColor() (string, error) {
 		pShowWindow.Call(win, 4)                                        // SW_SHOWNOACTIVATE
 		ok <- lp.show()
 	})
+	btn := uintptr(0x01)
+	if r, _, _ := pGetSystemMetrics.Call(23); r != 0 { // кнопки мыши переставлены (левша): клавиша приходит физическая
+		btn = 0x02
+	}
 	var pt struct{ X, Y int32 }
-	for i := 0; i < 200 && spDown(0x01); i++ { // щелчок, запустивший пипетку, ещё может быть зажат
+	for i := 0; i < 200 && spDown(btn); i++ { // щелчок, запустивший пипетку, ещё может быть зажат
 		time.Sleep(10 * time.Millisecond)
 	}
 	picked := false
@@ -68,9 +72,9 @@ func pickScreenColor() (string, error) {
 			if spDown(0x1B) { // Esc
 				break
 			}
-			if spDown(0x01) { // левая кнопка
+			if spDown(btn) { // левая кнопка
 				picked = true
-				for spDown(0x01) {
+				for spDown(btn) {
 					time.Sleep(10 * time.Millisecond)
 				}
 				break

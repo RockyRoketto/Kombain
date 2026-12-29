@@ -21,7 +21,7 @@ type sportKit struct {
 // порядок важен: «настольный теннис» раньше «тенниса», «американский футбол» раньше «футбола».
 // Цвета предметов естественные и разные; общей цветовой темы нет. «Футбол» всегда soccer (не американский)
 var sportKits = []sportKit{
-	{[]string{"настольн", "пинг-понг", "пингпонг", "table"}, []string{
+	{[]string{"настольн", "пинг-понг", "пингпонг", "ping-pong", "pingpong", "table-tennis", "tabletennis"}, []string{
 		"a small white table tennis ball", "a table tennis paddle with red rubber", "a second paddle with blue rubber", "a golden trophy", "a stopwatch"}},
 	{[]string{"регби", "rugby", "американск"}, []string{
 		"an oval rugby ball with white stitches", "a blue rugby helmet", "a white mouthguard case", "a golden trophy", "a silver whistle"}},
@@ -65,7 +65,7 @@ var sportKits = []sportKit{
 		"a white goalie mask",
 		"a blue hockey glove",
 		"a golden trophy"}},
-	{[]string{"бокс", "box", "mma", "единоборств"}, []string{
+	{[]string{"бокс", "boxing", "boxer", "kickbox", "mma", "единоборств"}, []string{
 		"a pair of glossy red boxing gloves",
 		"a golden championship belt",
 		"a blue boxing helmet",
@@ -154,6 +154,7 @@ func sportOf(request string) sportKit {
 // sportMatches: все виды спорта, названные в запросе, по порядку sportKits
 func sportMatches(request string) (found []sportKit) {
 	low := strings.ToLower(request)
+	low = strings.NewReplacer("table tennis", "table-tennis", "ping pong", "ping-pong", "пинг понг", "пинг-понг").Replace(low)
 	var words []string
 	for _, w := range regexp.MustCompile(`[^\p{L}\d-]+`).Split(low, -1) {
 		if w != "" {
@@ -253,7 +254,7 @@ var sportBiggest = []string{
 
 var (
 	reSoccerOnly   = regexp.MustCompile(`(?i)регби|rugby|американск|american`)
-	reFootballBoot = regexp.MustCompile(`(?i)\bfootball (boots?|shoes?|cleats?)\b`)
+	reFootballBoot = regexp.MustCompile(`(?i)\bfootball (boots?|shoes?|cleats?|stadiums?|fields?|pitch(?:es)?|players?|jerseys?|shirts?|kits?|goals?|goalposts?|nets?|fans?|match(?:es)?|team|teams|games?|scarf|scarves|goalkeepers?|gloves?|uniforms?|socks?|trophy|cup)\b`)
 	reAmFootball   = regexp.MustCompile(`(?i)\b(american )?football\b`)
 )
 

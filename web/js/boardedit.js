@@ -158,7 +158,7 @@ async function bdShot(list) {
   await Promise.all(list.map(p => fontReady(p.font)));
   const b = bdBox(list);
   if (list.some(bdIsSec)) b.y0 -= BD_SEC_UP;
-  const m = Math.max(0, ...list.filter(bdIsPen).map(p => p.fs / 2));   // толстый маркер и скотч выступают за свой прямоугольник
+  const m = Math.max(0, ...list.filter(bdIsPen).map(p => p.fs / 2), ...list.filter(bdIsArr).map(p => p.fs * 3));   // толстый маркер и скотч выступают за свой прямоугольник
   b.x0 -= m; b.y0 -= m; b.x1 += m; b.y1 += m;
   const w = b.x1 - b.x0, h = b.y1 - b.y0;
   const k = Math.min((list.length > 1 ? 2400 : 4096) / Math.max(w, h), Math.max(...list.map(p => bdIsImg(p) ? bdDens(p) : 2)));

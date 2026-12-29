@@ -90,6 +90,9 @@ func pdfInfo(c context.Context, path, pw string) PDFInfo {
 
 // pdfErrText: понятный текст ошибки
 func pdfErrText(err error) string {
+	if e := (pdfTextErr{}); errors.As(err, &e) {
+		return e.Error()
+	}
 	switch {
 	case errors.Is(err, errPDFPassword):
 		return tr("pdf.needPass")

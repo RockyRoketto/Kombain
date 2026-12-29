@@ -69,8 +69,8 @@ async function pdfCheck(all) {
   try {
     for (let it; (it = pdfFiles.find(f => !f.info));) {
       it.info = {wait: true};
-      const r = await api('pdf-info', {path: it.path, password: $('pdfPass').value});
-      if (pdfFiles.includes(it) && it.info.wait) it.info = r;
+      const pw = $('pdfPass').value, r = await api('pdf-info', {path: it.path, password: pw});
+      if (pdfFiles.includes(it) && it.info.wait) it.info = r.needPass && pw !== $('pdfPass').value ? null : r;   // пароль дописали, пока файл проверялся
       pdfRender();
     }
   } finally { pdfChecking = false; }
@@ -275,12 +275,12 @@ function pdfEstTag(it) {
 
 // итог по пачке для нижней панели: «Сейчас 180 МБ → будет ≈ 42 МБ (−77%)»; '' — показывать обычную подсказку
 function pdfEstTotal() {
-  const fl = pdfEstFiles();
+  const fl = pdfEstFiles().filter(f => { const e = pdfEst[pdfEstKey(f.path)]; return !(e && !e.wait && (e.error || e.needPass)); });   // без прогноза и не будет
   if (!fl.length || fl.some(f => pdfResOf(f.path))) return '';
   let src = 0, dst = 0, wait = 0, approx = false;
   for (const f of fl) {
     const e = pdfEst[pdfEstKey(f.path)];
-    if (!e || e.wait || e.error || e.needPass) { wait++; continue; }
+    if (!e || e.wait) { wait++; continue; }
     src += e.src; dst += e.kept ? e.src : e.size;
     approx = approx || !e.exact;
   }
@@ -467,7 +467,7 @@ function pdfDone(s) {
   let dirs = [...new Set(ok.map(f => dirOf(f.dst)))];
   // «В картинки»: у каждого PDF своя папка страниц; если их несколько, но лежат рядом — открыть общую
   if (pdfRunOp === 'raster' && dirs.length > 1) { const up = [...new Set(dirs.map(d => dirOf(d.replace(/[\\/]+$/, ''))))]; if (up.length === 1) dirs = up; }
-  const made = pdfRunOp === 'pages' ? pdfRunDocs - er.length : new Set(ok.map(f => f.dst.toLowerCase())).size;
+  const made = pdfRunOp === 'pages' && !er.length && !stopped ? pdfRunDocs : new Set(ok.map(f => f.dst.toLowerCase())).size;
   const kept = fl.filter(f => f.status === 'kept');   // «Сжать»: не стало меньше, оригинал как есть
   toast({id: 'done', type: er.length ? 'err' : stopped ? 'warn' : !made && kept.length ? 'info' : 'ok',
     title: stopped ? t('done.stopped') : !made && kept.length ? t('pdf.compNothing') : t(pdfRunOp === 'raster' ? 'pdf.rasDoneTitle' : 'pdf.doneTitle', {n: made}),

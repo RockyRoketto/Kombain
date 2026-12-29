@@ -356,12 +356,14 @@ func (q *genQueue) runTask(parent context.Context, t *GenTask) {
 	// которой потом не хватает на кадр: sd-server падает с «generate_image returned no results». Перед рисованием выгружаем его
 	// и ждём, пока драйвер вернёт память (страница показывает этап «Освобождаю память»).
 	q.set(t, func(t *GenTask) { t.Progress = GenProgress{Stage: "unload"} })
+	llmSrv.busy.Lock() // помощник пишет промт следующей задачи: даём дописать, иначе та упадёт с ошибкой
 	if llmSrv.running() {
 		before := genVRAMUsed()
 		llmSrv.Stop() // ждёт выхода процесса
 		genWaitFree(ctx, before)
 	}
-	llmSrv.Stop()        // и без процесса: отпускает видеокарту в aiGPU
+	llmSrv.Stop() // и без процесса: отпускает видеокарту в aiGPU
+	llmSrv.busy.Unlock()
 	if bgSrv.Running() { // удаление фона держит ~10 ГБ, пока не простоит bgIdle
 		before := genVRAMUsed()
 		bgSrv.Stop()

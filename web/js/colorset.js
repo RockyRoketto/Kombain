@@ -206,7 +206,7 @@ function csShadeDraw() {
   if (document.activeElement !== $('csName')) $('csName').value = sh.name;
   $('csSteps').innerHTML = list.map((c, i) => `<button type="button" class="cs-step${csLight(c) ? ' lt' : ''}${c === sh.base ? ' base' : ''}" data-c="${c}" style="background:${c}" title="${esc(t('cl.copy'))} ${clUp(c)}"><b>${CS_STEPS[i]}</b><span>${clUp(c)}</span></button>`).join('');
 }
-cpField($('csBaseSw'), {live: v => { cs.shade.base = v; csRender(); }, done: () => { csSave(); clLibDraw(); }});
+cpField($('csBaseSw'), {live: v => { cs.shade.base = v; csRender(); }, done: () => { cs.shade.base = $('csBaseSw').value; csSave(); csRender(); clLibDraw(); }});
 $('csBaseHex').addEventListener('change', () => { const c = cpParse($('csBaseHex').value); if (c) { cs.shade.base = cpHex(c, false); csSave(); } csRender(); });
 $('csName').addEventListener('change', () => { cs.shade.name = csName($('csName').value) || 'color'; csSave(); csRender(); });
 for (const id of ['csBaseHex', 'csName']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });

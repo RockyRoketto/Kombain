@@ -137,6 +137,9 @@ func (l *llmServer) start(ctx context.Context, eyes bool) (string, error) {
 	l.mu.Lock()
 	if l.alive() && l.model == model && (l.eyes || !eyes) {
 		base := l.base
+		if l.timer != nil { // иначе таймер простоя от прошлого ответа погасит сервер посреди этого
+			l.timer.Stop()
+		}
 		l.mu.Unlock()
 		return base, nil
 	}
@@ -463,6 +466,20 @@ func llmEnhance(ctx context.Context, request, preset string, n int, refs []GenRe
 	if own && !eyes {
 		return []string{request}, nil, nil
 	}
+	write := func() (err error) {
+		prompts, noChar, err = llmWrite(ctx, request, preset, n, refs, own, part, eyes)
+		return err
+	}
+	if llmShareGPU() {
+		err = write()
+	} else { // помощник выгружает модель картинок из видеопамяти: ждём, пока она дорисует, иначе кадр оборвётся
+		err = underAIWork(ctx, write)
+	}
+	return prompts, noChar, err
+}
+
+// llmWrite: сама работа llmEnhance, помощник занят одним запросом за раз
+func llmWrite(ctx context.Context, request, preset string, n int, refs []GenRef, own, part, eyes bool) (prompts, noChar []string, err error) {
 	l := llmSrv
 	l.busy.Lock()
 	defer l.busy.Unlock()
@@ -470,6 +487,7 @@ func llmEnhance(ctx context.Context, request, preset string, n int, refs []GenRe
 	if err != nil {
 		return nil, nil, err
 	}
+	defer l.idle()
 	block := ""
 	var desc []string
 	if eyes {

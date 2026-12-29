@@ -43,6 +43,7 @@ type srcInfo struct {
 	hdr     bool   // яркость HDR (PQ, HLG)
 	gamut   string // метка основных цветов, которые браузер переводит в свои (gamutOf); пусто — обычные
 	line    string // строка видеопотока из ffmpeg -i
+	movText bool   // субтитры MP4 (mov_text): в MKV копией не ложатся
 
 	// Начало картинки и звука и последний кадр, в секундах от начала файла (hold.go); start — само начало по меткам файла
 	late, lateA, last, start float64
@@ -60,6 +61,7 @@ func probe(ctx context.Context, ffm, src string) srcInfo {
 	mi := parseMediaInfo(string(out))
 	si := srcInfo{dur: mi.Dur, w: mi.W, h: mi.H, fps: mi.FPS, audio: mi.ACodec != "", video: mi.VCodec != "" && !mi.Cover, ahz: mi.AHz, ach: mi.ACh, late: mi.late, lateA: mi.lateA, start: mi.start, discont: mi.discont}
 	si.rotated = rotatedRe.Match(out)
+	si.movText = strings.Contains(string(out), "Subtitle: mov_text")
 	for _, line := range strings.Split(string(out), "\n") {
 		if strings.Contains(line, "Stream #") && strings.Contains(line, "Video:") {
 			si.line = line
@@ -139,6 +141,58 @@ func fitCodecLimits(a []string) {
 	}
 }
 
+// opusLayouts: раскладки, которые принимает Opus. Звук AC3 из фильмов — «5.1(side)», на нём кодек не открывается
+const opusLayouts = "aformat=channel_layouts=7.1|6.1|5.1|5.0|quad|3.0|stereo|mono"
+
+// fitSource подгоняет звук исходника к тому, что кодек вообще принимает: частота, число каналов, раскладка
+func fitSource(a []string, si srcInfo) []string {
+	i := slices.Index(a, "-c:a")
+	if i < 0 || i+1 >= len(a) || slices.Contains(a, "-an") || !si.audio || si.graph != "" {
+		return a
+	}
+	// моно: потолок битрейта у Opus и Vorbis вдвое ниже, выше него кодек не открывается
+	if top := map[string]int{"libopus": 256, "libvorbis": 192}[a[i+1]]; top > 0 && (si.ach == "mono" || si.ach == "1 channels") {
+		if j := slices.Index(a, "-b:a"); j >= 0 && j+1 < len(a) {
+			if k, err := strconv.Atoi(strings.TrimSuffix(a[j+1], "k")); err == nil && k > top {
+				a[j+1] = strconv.Itoa(top) + "k"
+			}
+		}
+	}
+	switch a[i+1] {
+	case "libopus":
+		a = append(a, "-af", opusLayouts)
+	case "libvorbis":
+		if si.ahz > 0 && (si.ahz < 32000 || si.ahz > 48000) {
+			a = append(a, "-ar", "44100")
+		}
+		if manyChannels(si.ach) {
+			a = append(a, "-ac", "6")
+		}
+	case "wmav2":
+		if si.ahz > 48000 {
+			a = append(a, "-ar", "48000")
+		}
+	}
+	return a
+}
+
+// manyChannels: каналов больше шести («7.1», «6.1(back)», «8 channels»)
+func manyChannels(ach string) bool {
+	if n, ok := strings.CutSuffix(ach, " channels"); ok {
+		v, _ := strconv.Atoi(n)
+		return v > 6
+	}
+	return strings.HasPrefix(ach, "7.") || strings.HasPrefix(ach, "6.1")
+}
+
+// evenH: нечётную высоту кодеки с yuv420p не принимают
+func evenH(h string) string {
+	if v, err := strconv.ParseFloat(h, 64); err == nil && v >= 2 {
+		return strconv.Itoa(int(v) / 2 * 2)
+	}
+	return h
+}
+
 func num(s string) string {
 	s = strings.TrimSpace(s)
 	if numRe.MatchString(s) {
@@ -177,6 +231,9 @@ func planRate(target int64, si srcInfo, req StartReq) (rate, error) {
 		need := (60 + float64(ak)) * 1000 / 8 * si.dur / 0.96 / (1 << 20)
 		return rate{}, errT("rate.tooSmall", mbStr(float64(target)/(1<<20)), need+1)
 	}
+	if si.rotated { // размер в файле записан до поворота, а высота применяется к повёрнутому кадру
+		si.w, si.h = si.h, si.w
+	}
 	r := rate{vk: vk, ak: ak, height: num(req.Height)}
 	if r.height != "" || si.w <= 0 || si.h <= 0 {
 		return r, nil
@@ -204,8 +261,23 @@ func planRate(target int64, si srcInfo, req StartReq) (rate, error) {
 	return r, nil
 }
 
+// planSound: битрейт звука, при котором файл без видео уложится в target байт; больше выбранного не берёт
+func planSound(target int64, dur float64, abr int) (int, error) {
+	if dur <= 0 {
+		return 0, errT("rate.noDuration")
+	}
+	if abr <= 0 {
+		abr = 128
+	}
+	k := int(float64(target)*8/1000/dur*0.96) / 8 * 8
+	if k < 32 {
+		return 0, errT("rate.tooSmallSound", mbStr(float64(target)/(1<<20)), mbStr(math.Ceil(32*1000/8*dur/0.96/(1<<20)*10+1)/10))
+	}
+	return min(abr, k), nil
+}
+
 func mbStr(mb float64) string {
-	s := strconv.FormatFloat(mb, 'f', -1, 64)
+	s := strconv.FormatFloat(math.Round(mb*100)/100, 'f', -1, 64) // лимит переведён в байты и обратно: без округления «0,0999994»
 	if currentLang() == langRU {
 		s = strings.Replace(s, ".", ",", 1)
 	}
@@ -267,6 +339,13 @@ func buildArgs(f Format, req StartReq, src, dst string, si srcInfo, safe bool, r
 		h = rc.height
 	}
 	fitCodecLimits(fargs)
+	fargs = fitSource(fargs, si)
+	if f.Ext == "aac" && manyChannels(si.ach) { // файл .aac больше шести каналов не описывает
+		fargs = append(fargs, "-ac", "6")
+	}
+	if f.moving() {
+		h = evenH(h)
+	}
 	if si.joinFPS != "" && fps == "" {
 		fps = si.joinFPS // ровная частота кадров: список кадров сам её не задаёт
 	}
@@ -372,6 +451,9 @@ func buildArgs(f Format, req StartReq, src, dst string, si srcInfo, safe bool, r
 		args = append(args, fargs...)
 	case "video", "vfix", "pro":
 		args = append(args, fargs...)
+		if si.audio && !si.video && si.graph == "" { // обложка песни — не видео: ffmpeg видит в ней 90000 кадров в секунду и падает
+			args = append(args, "-vn")
+		}
 		switch f.codec() {
 		case "libvpx-vp9", "libvpx":
 			// 8 бит (profile 0): работает в любой сборке ffmpeg и в любом браузере.
@@ -420,6 +502,9 @@ func buildArgs(f Format, req StartReq, src, dst string, si srcInfo, safe bool, r
 			args = append(args, "-af", wvBlock)
 		}
 		args = append(args, fargs...)
+		if f.Kind == "copy" && si.movText {
+			args = append(args, "-c:s", "srt")
+		}
 	}
 	if e := strings.TrimSpace(req.Extra); e != "" {
 		args = append(args, strings.Fields(e)...)

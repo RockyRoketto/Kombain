@@ -24,6 +24,8 @@ function pdfPgSync() {
   const sig = fl.map(f => f.path + ':' + f.info.pages).join('|');
   if (sig === pdfPg.sig) return;
   pdfPg.sig = sig;
+  pdfPg.undo = [];   // в старых шагах страницы другого набора файлов: отмена вернула бы убранные и потеряла новые
+  if (!fl.length) pdfPg.dirty = false;
   const alive = new Set(fl.map(f => f.path));
   if (!pdfPg.dirty) {
     pdfPg.items = []; pdfPg.known = new Set(); pdfPg.sel.clear(); pdfPg.undo = []; pdfPg.last = -1;
@@ -417,9 +419,9 @@ document.addEventListener('keydown', e => {
   if (!pgOpen()) return;
   const k = e.key, ctrl = e.ctrlKey || e.metaKey;
   if (k === 'Escape') { if (pgDrag && pgDrag.on) pgDrop(true); else pgClose(); }
-  else if (ctrl && k.toLowerCase() === 'a') { $('pdfPgAll').click(); }
-  else if (ctrl && k.toLowerCase() === 'z') { pgUndo(); }
-  else if (ctrl && k.toLowerCase() === 'd') { pgDup(); }
+  else if (ctrl && e.code === 'KeyA') { $('pdfPgAll').click(); }
+  else if (ctrl && e.code === 'KeyZ') { pgUndo(); }
+  else if (ctrl && e.code === 'KeyD') { pgDup(); }
   else if (k === 'Delete' || k === 'Backspace') { pgDelete(); }
   else if (!ctrl && e.code === 'KeyR') { pgRotate(e.shiftKey ? -90 : 90); }
   else if (e.altKey && k === 'ArrowLeft') { pgShift(-1); }

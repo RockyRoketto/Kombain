@@ -51,6 +51,7 @@ const ceCanvas = (w, h) => { const c = document.createElement('canvas'); c.width
 // ceOpen: o = {path — что правим (PNG с прозрачностью), src — оригинал (не задан — спросить сервер), done(путь) — после сохранения}
 async function ceOpen(o) {
   if (ce.on) return;
+  const seq = ce.seq = (ce.seq || 0) + 1, gone = () => !ce.on || seq !== ce.seq;   // закрыли, а может, уже открыли другую картинку
   Object.assign(ce, {on: true, busy: true, path: o.path, done: o.done || null, strokes: [], redo: [], cur: null, fx: null, pan: null, pen: null, drag: null,
     selA: null, selR: null, selX: 0, selY: 0, ants: null, rc: null});
   cePenDraw();
@@ -63,7 +64,7 @@ async function ceOpen(o) {
   ceState();
   try {
     const im = await ceImg(mediaUrl(o.path) + '&_=' + Date.now());
-    if (!ce.on) return;
+    if (gone()) return;
     ce.w = im.naturalWidth; ce.h = im.naturalHeight;
     ce.cut = ceCanvas(ce.w, ce.h);
     ce.cut.getContext('2d').drawImage(im, 0, 0);
@@ -75,18 +76,20 @@ async function ceOpen(o) {
     let src = o.src;
     if (solid) src = '';
     else if (src === undefined) { const r = await api('cut-src', {path: o.path}); src = r.src || ''; }
+    if (gone()) return;
     await ceSetSrc(src);
-    if (!ce.on) return;
+    if (gone()) return;
     const cv = $('ceCv'); cv.width = ce.w; cv.height = ce.h; ce.cv = cv;
     ceFit();
     ceRender();
   } catch (e) {
+    if (gone()) return;
     ceClose(true);
     toast({type: 'warn', title: t('ce.loadFail'), text: esc(o.path), ttl: 6000});
     return;
   } finally {
-    ce.busy = false;
-    $('ceLoad').classList.add('hide');
+    if (seq === ce.seq) ce.busy = false;
+    if (seq === ce.seq) $('ceLoad').classList.add('hide');
     ceState();
   }
 }
@@ -94,6 +97,7 @@ async function ceOpen(o) {
 // ceSetSrc: оригинал для кисти «Вернуть»; другой формы не годится (растянется криво)
 async function ceSetSrc(src) {
   let orig = null;
+  const seq = ce.seq;
   ce.srcBad = false;
   if (src) {
     try {
@@ -101,6 +105,7 @@ async function ceSetSrc(src) {
       if (Math.abs(orig.naturalWidth / orig.naturalHeight - ce.w / ce.h) > 0.01) { orig = null; ce.srcBad = true; }
     } catch (e) { orig = null; }
   }
+  if (!ce.on || seq !== ce.seq) return;
   ce.src = orig ? src : '';
   const w = ce.w, h = ce.h, n = w * h;
   const cut = ce.cut.getContext('2d').getImageData(0, 0, w, h).data;

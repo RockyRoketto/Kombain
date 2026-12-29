@@ -262,7 +262,7 @@ func TestShrinkPNGKeepsText(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(big, data, 0o644)
-	if _, err := shrinkPNG(context.Background(), ffm, big); err != nil {
+	if _, err := shrinkPNG(context.Background(), ffm, big, ""); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := os.ReadFile(big)

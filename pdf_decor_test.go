@@ -126,7 +126,7 @@ func TestPDFDecorImage(t *testing.T) {
 // needDecorFont: тесты с текстом на странице нужен системный шрифт с кириллицей (Arial и т.п.); на Linux в CI его нет
 func needDecorFont(t *testing.T) {
 	t.Helper()
-	if _, err := pdfDecorFont(context.Background()); err != nil {
+	if _, err := pdfDecorFont(); err != nil {
 		t.Skip("нет системного шрифта с кириллицей: " + err.Error())
 	}
 }

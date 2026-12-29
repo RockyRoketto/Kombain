@@ -183,14 +183,21 @@ func bmkOne(ctx context.Context, ffm, dir, name string, img image.Image) (map[st
 		return nil, err
 	}
 	res := map[string]any{"ok": true, "path": pngPath}
-	if fileSize(pngPath) > bannerLimit {
-		if _, err := shrinkPNG(ctx, ffm, pngPath); err != nil {
-			return nil, fmt.Errorf("%s: %w", tr("banner.shrinkFailed"), err)
+	// PNG ужимается до 256 цветов последним: JPG и WebP кодируются из полноцветного
+	shrink := func() error {
+		if fileSize(pngPath) > bannerLimit {
+			if _, err := shrinkPNG(ctx, ffm, pngPath, ""); err != nil {
+				return fmt.Errorf("%s: %w", tr("banner.shrinkFailed"), err)
+			}
+			res["colors"] = true
 		}
-		res["colors"] = true
+		res["png"] = fileSize(pngPath)
+		return nil
 	}
-	res["png"] = fileSize(pngPath)
 	if !sl.Site {
+		if err := shrink(); err != nil {
+			return nil, err
+		}
 		return res, nil
 	}
 	jpg := filepath.Join(dir, bmkSub[1], name+".jpg")
@@ -202,6 +209,9 @@ func bmkOne(ctx context.Context, ffm, dir, name string, img image.Image) (map[st
 	wfit, err := fitUnderLimit(ctx, bannerWebpQ, func(q int) error { return encWebp(ctx, ffm, pngPath, webp, q) }, webp)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", tr("banner.webpFailed"), err)
+	}
+	if err := shrink(); err != nil {
+		return nil, err
 	}
 	res["jpg"], res["webp"] = fileSize(jpg), fileSize(webp)
 	res["jpgBig"], res["webpBig"] = !jfit, !wfit

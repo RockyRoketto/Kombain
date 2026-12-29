@@ -224,6 +224,8 @@ function bmDateText() {
   const m = +$('bmMonth').value, d = +$('bmDay').value;
   $('bmDateTx').textContent = new Intl.DateTimeFormat(lang === 'ru' ? 'ru' : 'en', {day: 'numeric', month: 'long'}).format(new Date(2024, m - 1, d));
 }
+// сменили язык: дата, путь и подписи плиток собираются в коде
+function bmRelang() { bmDateText(); bmRenderPath(); bmRender(); }
 function bmCalDraw() {
   const el = bmCal.el, now = new Date(), y = now.getFullYear(), m = bmCal.m;
   const loc = lang === 'ru' ? 'ru' : 'en', mn = new Intl.DateTimeFormat(loc, {month: 'long'}).format(new Date(y, m - 1, 1));
@@ -339,7 +341,10 @@ function bmEditStart() {
   bmPeekSet(false);
   let any = false;
   for (const k in bmSt) if (bmSt[k].st === 'ok') { delete bmSt[k]; any = true; }
-  if (any) bmRender();
+  if (any && bmDrag) {   // тянем мышью: новая сетка сорвала бы захват, поэтому сейчас только прячем галочки, а сетку — в конце тяги
+    bmDrag.late = true;
+    document.querySelectorAll('#bmGrid .bm-t.ok').forEach(f => { f.classList.remove('ok'); const o = f.querySelector('.bm-ov'); if (o) o.remove(); });
+  } else if (any) bmRender();
 }
 function bmPeekSet(on) {
   $('bmGrid').classList.toggle('peek', on);
@@ -647,6 +652,7 @@ const bmDragEnd = () => {
   bmDrag = null;
   d.f.classList.remove('drag', 'k100');
   bmGuides(d.f, null, null);
+  if (d.late) bmRender();
 };
 const bmTileUp = e => {
   const c = bmTileClick && bmTileClick.id === e.pointerId && e.type === 'pointerup' ? bmTileClick.kind : '';
