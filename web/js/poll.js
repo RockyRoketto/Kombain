@@ -1,3 +1,16 @@
+// «Стоп» встаёт на место «Старта»: второй щелчок двойного попадал бы в него и обрывал работу, не начав.
+// Щелчок по «Стопу» раньше чем через 0,7 с после его появления не считается.
+const stopSeen = {};
+const STOPS = ['stop', 'bgStop', 'imStop', 'upStop', 'bmStop'];
+function stopMark() {
+  for (const id of STOPS) {
+    if ($(id).classList.contains('hide')) delete stopSeen[id]; else stopSeen[id] = stopSeen[id] || performance.now();
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (b && STOPS.includes(b.id) && performance.now() - (stopSeen[b.id] || 0) < 700) { e.preventDefault(); e.stopPropagation(); }
+}, true);
 $('exitBtn').onclick = async () => {
   await api('exit');
   document.body.innerHTML = `<p style="padding:40px;color:var(--dim);font:15px system-ui">${t('exit.closed')}</p>`;
@@ -32,6 +45,7 @@ function updateButtons() {
   $('pdfAddFiles').disabled = $('pdfAddFolder').disabled = $('pdfClear').disabled = snap.running;
   const anyOk = (snap.files || []).some(f => f.status === 'ok' && f.dst);
   $('openOut').classList.toggle('hide', snap.running || !anyOk);
+  stopMark();
 }
 // итог в нижней панели и заголовок вкладки
 function renderSummary(s) {

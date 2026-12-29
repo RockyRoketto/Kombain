@@ -231,12 +231,17 @@ function bmFxVars(f, sl, ad, p) {
 // ---------- сборка: баннер целиком на холсте ----------
 const bmTpls = {};
 function bmTpl(name) {
-  return bmTpls[name] || (bmTpls[name] = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = `/bannerbg/${name}.png`; }));
+  if (!bmTpls[name]) {
+    bmTpls[name] = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error(t('bm.noLoad'))); i.src = `/bannerbg/${name}.png`; });
+    bmTpls[name].catch(() => delete bmTpls[name]);   // неудачу не запоминаем: иначе баннер не соберётся до перезапуска
+  }
+  return bmTpls[name];
 }
 // пиксели баннера sl (RGBA, как getImageData): шаблон, элемент, картинка — со спрайтами полного размера.
 // PNG из них делает Go: кодировать здесь — секунда на большой баннер
 async function bmFxBanner(sl) {
   const tpl = await bmTpl(sl.name);
+  if (bmFx.el && !bmElCur()) { await bmElLoad(bmFx.el); if (!bmElCur()) throw new Error(t('bm.noElem')); }   // без фона молча не собираем
   const c = document.createElement('canvas'); c.width = sl.w; c.height = sl.h;
   const g = c.getContext('2d');
   g.imageSmoothingQuality = 'high';
@@ -273,8 +278,12 @@ function bmTrimCanvas(img) {
   o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
   return {cv: o, w: o.width, h: o.height, trimmed: o.width !== W || o.height !== H};
 }
-async function bmElLoad(name) {
-  if (!name || bmEls[name]) return;
+const bmElWait = {};   // имя -> идущая загрузка: второй вызов ждёт её, а не уходит с пустым элементом
+function bmElLoad(name) {
+  if (!name || (bmEls[name] && bmEls[name].cv)) return Promise.resolve();
+  return bmElWait[name] = bmElWait[name] || bmElLoad1(name).finally(() => delete bmElWait[name]);
+}
+async function bmElLoad1(name) {
   bmEls[name] = {};
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = `/bannershapes/${encodeURIComponent(name)}.png`; });

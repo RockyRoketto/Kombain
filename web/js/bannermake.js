@@ -27,11 +27,15 @@ const bmPad = n => String(n).padStart(2, '0');
 // прозрачные поля срезаем сразу: в сейв-зону вписывается сама картинка, а не её пустые края
 async function bmTake(file) {
   if (!file) return;
+  // идёт сборка: новая картинка попала бы в половину баннеров (сюда шлют и галерея, и доска)
+  const wait = () => { if (bmBusy) say('warn', t('bm.busyTitle'), t('bm.busyText')); return bmBusy; };
+  if (wait()) return;
   if (!/^image\/(png|jpeg|webp|gif|bmp)$/.test(file.type) && !/\.(png|jpe?g|webp)$/i.test(file.name || '')) {
     say('warn', t('drop.notSuitableTitle'), t('bm.badType')); return;
   }
   try {
     const d = await bmDecode(file);
+    if (wait()) { URL.revokeObjectURL(d.url); return; }
     bmDropImg();
     bmImg = {name: file.name || 'image.png', url: d.url, cv: d.cv, w: d.w, h: d.h, trimmed: d.trimmed, bg: bmHasBg(d.cv) ? 'ask' : ''};
     Object.keys(bmSt).forEach(k => delete bmSt[k]);
@@ -800,36 +804,65 @@ async function bmRun() {
   Object.keys(bmSt).forEach(k => delete bmSt[k]);
   bmOuts = []; $('bmToBoard').classList.add('hide');
   bmRender();
-  const b = await api('bmk-begin', q);
-  if (b.error) { bmBusy = false; bmAbort = null; bmRender(); say('warn', t('bm.failTitle'), esc(b.error)); return; }
-  if (bmFx.el) await bmElLoad(bmFx.el);   // элемент выбран, но ещё не загружен
-  let done = 0, fail = 0, stopped = false;
-  for (const sl of bmSlots) {
-    bmSt[sl.name] = {st: 'run'}; bmRender();
-    // баннер целиком собирает страница (bannerfx.js): шаблон, элемент, картинка, эффекты; сервер сохраняет форматы
-    let pix = null;
-    try { pix = await bmFxBanner(sl); } catch (e) {}
-    if (bmAbort.signal.aborted) { delete bmSt[sl.name]; stopped = true; break; }
-    const r = pix ? await bmFxPut(b.id, sl.name, pix, bmAbort.signal) : {error: t('bm.badFile', {name: sl.name})};
-    if (r.aborted) { delete bmSt[sl.name]; stopped = true; break; }
-    if (r.error) { bmSt[sl.name] = {st: 'error', msg: r.error}; fail++; }
-    else {
-      const big = (r.jpgBig ? ' · ' + t('bm.jpgBig') : '') + (r.webpBig ? ' · ' + t('bm.webpBig') : '');
-      bmSt[sl.name] = {st: 'ok', msg: `PNG ${fmtSize(r.png)}` + (r.jpg ? ` · JPG ${fmtSize(r.jpg)} · WebP ${fmtSize(r.webp)}` : '') + big};
-      if (r.path) bmOuts.push(r.path);
-      done++;
+  const sig = bmAbort.signal;
+  let b = null, bad = '';
+  const outs = {};   // имя -> готовый PNG
+  // два прохода: во втором только то, что не получилось или чего нет на диске (файл был занят, картинка не загрузилась)
+  for (let pass = 0; pass < 2 && !sig.aborted; pass++) {
+    const list = bmSlots.filter(sl => !pass || (bmSt[sl.name] || {}).st === 'error');
+    if (!list.length) break;
+    if (pass) { await Promise.race([new Promise(r => setTimeout(r, 1000)), new Promise(r => sig.addEventListener('abort', r, {once: true}))]); if (sig.aborted) break; }
+    // папку спрашиваем и перед вторым проходом: программа могла снять сборку по простою
+    const nb = await api('bmk-begin', q);
+    if (nb.error) { bad = nb.error; break; }
+    if (b) api('bmk-end', {id: b.id});
+    b = nb;
+    for (const sl of list) {
+      const was = bmSt[sl.name];
+      bmSt[sl.name] = {st: 'run'}; bmRender();
+      const r = await bmBuild(b.id, sl, sig);
+      if (r.path) outs[sl.name] = r.path;
+      if (sig.aborted || r.aborted) { if (was) bmSt[sl.name] = was; else delete bmSt[sl.name]; break; }
+      bmSt[sl.name] = r.error ? {st: 'error', msg: r.error} : {st: 'ok', msg: bmOkMsg(r)};
+      bmRender();
     }
-    bmRender();
+    if (sig.aborted) break;
+    // сверка с диском: «готово» только у баннера, все файлы которого лежат в папке
+    const v = await api('bmk-verify', {id: b.id});
+    for (const n in v.missing || {}) if ((bmSt[n] || {}).st === 'ok') bmSt[n] = {st: 'error', msg: t('bm.lost', {files: v.missing[n].join(', ')})};
+    bad = v.error || '';
   }
-  bmBusy = false; bmAbort = null; bmRender(); bmCheck();
+  if (b) api('bmk-end', {id: b.id});
+  const stopped = sig.aborted;
+  bmBusy = false; bmAbort = null;
+  if (!b) { bmRender(); say('warn', t('bm.failTitle'), esc(bad)); return; }
+  bmOuts = bmSlots.map(s => outs[s.name]).filter(Boolean);
+  bmRender(); bmCheck();
   $('bmToBoard').classList.toggle('hide', !bmOuts.length);
-  const open = async () => { const r = await api('open-dir', {path: b.dir}); if (r.error) say('warn', t('folder.title'), r.error); };
-  const first = bmSlots.map(s => bmSt[s.name]).find(s => s && s.st === 'error');
-  toast({id: 'done', type: fail ? 'err' : stopped ? 'warn' : 'ok',
-    title: stopped ? t('done.stopped') : t('bm.doneTitle', {n: done}),
-    text: esc(b.dir) + (first ? '<br>' + esc(first.msg) : ''),
-    actions: done ? [{t: t('bd.toBoard'), keep: true, fn: () => bdTake(bmOuts)}, {t: t('btn.openFolder'), primary: true, keep: true, fn: open}] : [],
-    ttl: fail ? 0 : 15000});
+  bmReport(b.dir, stopped, bad);
+}
+const bmOkMsg = r => `PNG ${fmtSize(r.png)}` + (r.jpg ? ` · JPG ${fmtSize(r.jpg)} · WebP ${fmtSize(r.webp)}` : '') +
+  (r.jpgBig ? ' · ' + t('bm.jpgBig') : '') + (r.webpBig ? ' · ' + t('bm.webpBig') : '');
+// один баннер: страница рисует его целиком (bannerfx.js), сервер сохраняет форматы. Любой сбой — ответ с error, не исключение
+async function bmBuild(id, sl, sig) {
+  let pix;
+  try { pix = await bmFxBanner(sl); }
+  catch (e) { return {error: t('bm.drawFail', {why: (e && e.message) || t('bm.noLoad')})}; }
+  return sig.aborted ? {aborted: true} : bmFxPut(id, sl.name, pix, sig);
+}
+// итог: сколько собрано из скольких; несобранные — поимённо с причиной, плашка с ними сама не гаснет
+function bmReport(dir, stopped, bad) {
+  const n = bmSlots.length, ok = bmSlots.filter(s => (bmSt[s.name] || {}).st === 'ok');
+  const fail = bmSlots.filter(s => (bmSt[s.name] || {}).st === 'error'), full = ok.length === n && !bad;
+  const open = async () => { const r = await api('open-dir', {path: dir}); if (r.error) say('warn', t('folder.title'), r.error); };
+  const list = fail.slice(0, 5).map(s => `<b style="display:inline;font-size:12.5px;color:var(--tx-em)">${esc(s.name)}</b> — ${esc(bmSt[s.name].msg)}`);
+  if (fail.length > 5) list.push(esc(t('bm.failMore', {n: fail.length - 5})));
+  toast({id: 'done', type: fail.length || bad ? 'err' : stopped ? 'warn' : 'ok',
+    title: full ? t('bm.doneTitle', {n}) : t(stopped ? 'bm.stopTitle' : 'bm.partTitle', {k: ok.length, n}),
+    text: esc(dir) + (bad ? '<br>' + esc(bad) : '') + (full ? '<br>' + esc(t('bm.doneFiles', {p: n, s: bmSlots.filter(s => s.site).length})) : ''),
+    list,
+    actions: bmOuts.length ? [{t: t('bd.toBoard'), keep: true, fn: () => bdTake(bmOuts)}, {t: t('btn.openFolder'), primary: true, keep: true, fn: open}] : [],
+    ttl: full || stopped && !fail.length ? 15000 : 0});
 }
 let bmOuts = [];   // готовые PNG последней сборки: для «На доску»
 $('bmToBoard').onclick = () => bdTake(bmOuts);

@@ -236,6 +236,29 @@ func fitUnderLimit(ctx context.Context, rng [2]int, enc func(q int) error, path 
 	return true, nil
 }
 
+// bannerEnc кодирует картинку from в dst (JPG или WebP) не больше bannerLimit: сначала в папке work, потом готовый файл
+// кладётся на место. Разовый сбой ffmpeg повторяется. false — не влезло даже на худшем качестве.
+func bannerEnc(ctx context.Context, ffm, from, dst, work string) (bool, error) {
+	rng, enc := bannerJpgQ, encJpg
+	if strings.EqualFold(filepath.Ext(dst), ".webp") {
+		rng, enc = bannerWebpQ, encWebp
+	}
+	tmp := filepath.Join(work, "enc"+strings.ToLower(filepath.Ext(dst)))
+	defer os.Remove(tmp)
+	try := func() (bool, error) {
+		return fitUnderLimit(ctx, rng, func(q int) error { return enc(ctx, ffm, from, tmp, q) }, tmp)
+	}
+	fits, err := try()
+	if err != nil && ctx.Err() == nil {
+		time.Sleep(300 * time.Millisecond)
+		fits, err = try()
+	}
+	if err != nil {
+		return false, err
+	}
+	return fits, placeFile(ctx, tmp, dst)
+}
+
 // shrinkPNG уменьшает PNG до размера из имени и перезаписывает его. Возвращает, что сделано.
 // full (если не пусто) — куда положить полноцветную картинку нового размера: из неё кодируются JPG и WebP.
 func shrinkPNG(ctx context.Context, ffm, src, full string) (string, error) {
@@ -243,10 +266,12 @@ func shrinkPNG(ctx context.Context, ffm, src, full string) (string, error) {
 	if !ok {
 		return "", errT("banner.noDims")
 	}
-	dir, name := filepath.Dir(src), filepath.Base(src)
-	tmp, tmp2 := filepath.Join(dir, "_tmp_"+name), filepath.Join(dir, "_tmp2_"+name)
-	defer os.Remove(tmp)
-	defer os.Remove(tmp2)
+	work, err := os.MkdirTemp("", "konv-shrink-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(work)
+	tmp, tmp2 := filepath.Join(work, "size.png"), filepath.Join(work, "colors.png")
 	if err := ffQuiet(ctx, ffm, "-i", src, "-vf", "scale="+w+":"+h+":flags=lanczos",
 		"-frames:v", "1", "-compression_level", "9", "-pred", "mixed", tmp); err != nil {
 		return "", err
@@ -272,7 +297,7 @@ func shrinkPNG(ctx context.Context, ffm, src, full string) (string, error) {
 	if err := copyPNGText(src, out); err != nil {
 		return "", err
 	}
-	if err := replaceFile(ctx, out, src); err != nil {
+	if err := placeFile(ctx, out, src); err != nil {
 		return "", err
 	}
 	return done, nil
@@ -310,74 +335,93 @@ func (s *Server) runBanners(req BannerReq, ffm string) {
 		s.set(i, func(fs *FileState) { fs.Status = "error"; fs.Msg = what; fs.Hint = what + ": " + err.Error() })
 		s.logT("log.bannerError", states[i].Name, what, err)
 	}
-	fullDir, err := os.MkdirTemp("", "konv-banner-") // полноцветные копии ужатых PNG
-	if err == nil {
-		defer os.RemoveAll(fullDir)
+	work, workErr := os.MkdirTemp("", "konv-banner-") // полноцветные копии ужатых PNG и файлы ffmpeg до готовности
+	if workErr == nil {
+		defer os.RemoveAll(work)
 	}
 	for i, st := range states {
 		if ctx.Err() != nil {
 			break
 		}
-		from := st.Path // из чего кодировать JPG и WebP
 		s.set(i, func(fs *FileState) { fs.Status = "running" })
+		if workErr != nil {
+			fail(i, tr("banner.jpgFailed"), workErr)
+			continue
+		}
+		from, enc := st.Path, st.Dst != "" // из чего кодировать JPG и WebP и нужно ли
 		var notes []string
+		// отказ одного шага не отменяет остальные: занятый PNG или JPG не должен оставить без WebP
+		var whats, errs []string
+		miss := func(what string, err error) {
+			whats, errs = append(whats, what), append(errs, what+": "+err.Error())
+			s.logT("log.bannerError", st.Name, what, err)
+		}
 		if st.Msg != "" {
 			notes = append(notes, st.Msg)
 		}
 		if st.SrcSize > bannerLimit {
 			full := ""
-			if fullDir != "" && st.Dst != "" {
-				full = filepath.Join(fullDir, strconv.Itoa(i)+".png")
+			if st.Dst != "" {
+				full = filepath.Join(work, strconv.Itoa(i)+".png")
 			}
 			if isTemp(st.Path) {
 				notes = append(notes, tr("banner.browserCopy"))
-			} else if done, err := shrinkPNG(ctx, ffm, st.Path, full); err != nil {
-				if ctx.Err() == nil {
-					fail(i, tr("banner.shrinkFailed"), err)
-				}
-				continue
 			} else {
-				shrunk++
-				if full != "" {
+				done, err := shrinkPNG(ctx, ffm, st.Path, full)
+				if ctx.Err() != nil {
+					break
+				}
+				if full != "" && fileExists(full) { // PNG мог не замениться, а полноцветная картинка уже есть
 					from = full
 				}
-				notes = append(notes, fmt.Sprintf("PNG %s → %s, %s", fmtKB(st.SrcSize), fmtKB(fileSize(st.Path)), done))
-				s.addLog("[png] %s: %s", st.Name, notes[len(notes)-1])
+				if err != nil {
+					miss(tr("banner.shrinkFailed"), err)
+					enc = enc && from != st.Path // картинки нужного размера нет: JPG из большой был бы не тот
+				} else {
+					shrunk++
+					notes = append(notes, fmt.Sprintf("PNG %s → %s, %s", fmtKB(st.SrcSize), fmtKB(fileSize(st.Path)), done))
+					s.addLog("[png] %s: %s", st.Name, notes[len(notes)-1])
+				}
 			}
 		}
-		if st.Dst != "" {
+		if enc {
 			stem := strings.TrimSuffix(st.Name, filepath.Ext(st.Name))
 			webp := filepath.Join(req.WebpDir, stem+".webp")
 			// JPG и WebP кодируем из полноцветного PNG, не друг из друга и не из ужатого до 256 цветов
-			jfit, err := fitUnderLimit(ctx, bannerJpgQ, func(q int) error {
-				return encJpg(ctx, ffm, from, st.Dst, q)
-			}, st.Dst)
-			if err != nil {
-				if ctx.Err() == nil {
-					fail(i, tr("banner.jpgFailed"), err)
+			jfit, jerr := bannerEnc(ctx, ffm, from, st.Dst, work)
+			if ctx.Err() != nil {
+				break
+			}
+			wfit, werr := bannerEnc(ctx, ffm, from, webp, work)
+			if ctx.Err() != nil {
+				break
+			}
+			if jerr != nil {
+				miss(tr("banner.jpgFailed"), jerr)
+			}
+			if werr != nil {
+				miss(tr("banner.webpFailed"), werr)
+			}
+			if jerr == nil && werr == nil {
+				ok++
+				notes = append(notes, fmt.Sprintf("JPG %s · WebP %s", fmtKB(fileSize(st.Dst)), fmtKB(fileSize(webp))))
+				if !jfit {
+					notes = append(notes, tr("banner.jpgBig"))
 				}
-				continue
-			}
-			wfit, err := fitUnderLimit(ctx, bannerWebpQ, func(q int) error {
-				return encWebp(ctx, ffm, from, webp, q)
-			}, webp)
-			if err != nil {
-				if ctx.Err() == nil {
-					fail(i, tr("banner.webpFailed"), err)
+				if !wfit {
+					notes = append(notes, tr("banner.webpBig"))
 				}
-				continue
+				s.addLog("[ok] %s → JPG + WebP", st.Name)
 			}
-			ok++
-			notes = append(notes, fmt.Sprintf("JPG %s · WebP %s", fmtKB(fileSize(st.Dst)), fmtKB(fileSize(webp))))
-			if !jfit {
-				notes = append(notes, tr("banner.jpgBig"))
-			}
-			if !wfit {
-				notes = append(notes, tr("banner.webpBig"))
-			}
-			s.addLog("[ok] %s → JPG + WebP", st.Name)
 		} else if bannerWanted(st.Path) == "" {
 			notes = append(notes, tr("banner.notListed"))
+		}
+		if len(errs) > 0 {
+			bad++
+			s.set(i, func(fs *FileState) {
+				fs.Status, fs.Msg, fs.Hint = "error", strings.Join(whats, ", "), strings.Join(errs, "\n")
+			})
+			continue
 		}
 		msg := strings.Join(notes, " · ")
 		s.set(i, func(fs *FileState) { fs.Status = "ok"; fs.Pct = 100; fs.Msg = msg; fs.DstSize = fileSize(fs.Path) })

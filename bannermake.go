@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -22,6 +23,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // bmkSlot: шаблон и его сейв-зона X, Y, ZW×ZH: туда вписывается непрозрачная часть картинки, по центру,
@@ -144,11 +146,53 @@ func bmkShapeOK(name string) bool {
 // Баннер целиком (шаблон, элемент, картинка, тени и свечение) собирает страница на холсте: так готовый файл
 // ровно такой, как превью. Сюда приходят готовые пиксели размера шаблона.
 
-// одна сборка за раз: папка из bmk-begin живёт, пока не пришла следующая
-var bmk struct {
+// bmkBuild: идущая сборка от bmk-begin до bmk-end. Всё это время программа занята (s.work): закрытие окна спрашивает,
+// обновление ждёт. Страница пропала и не прислала bmk-end — сборка снимается сама через bmkIdle без запросов.
+type bmkBuild struct {
+	dir   string
+	timer *time.Timer
+	free  func()
+}
+
+const bmkIdle = 2 * time.Minute
+
+var bmk = struct {
 	sync.Mutex
-	id  string
-	dir string
+	m map[string]*bmkBuild
+}{m: map[string]*bmkBuild{}}
+
+// bmkStart заводит сборку в папке dir и отдаёт её номер. Сборок может быть несколько: новая не ломает идущую
+func (s *Server) bmkStart(dir string) string {
+	var b [8]byte
+	rand.Read(b[:])
+	id := hex.EncodeToString(b[:])
+	bmk.Lock()
+	defer bmk.Unlock()
+	bmk.m[id] = &bmkBuild{dir: dir, free: s.work(), timer: time.AfterFunc(bmkIdle, func() { bmkEnd(id) })}
+	return id
+}
+
+// bmkUse: папка сборки id; отодвигает её снятие по простою. "" — такой сборки нет
+func bmkUse(id string) string {
+	bmk.Lock()
+	defer bmk.Unlock()
+	b := bmk.m[id]
+	if b == nil {
+		return ""
+	}
+	b.timer.Reset(bmkIdle)
+	return b.dir
+}
+
+func bmkEnd(id string) {
+	bmk.Lock()
+	b := bmk.m[id]
+	delete(bmk.m, id)
+	bmk.Unlock()
+	if b != nil {
+		b.timer.Stop()
+		b.free()
+	}
 }
 
 // bmkOthers: какие матчи уже лежат в папке дня
@@ -166,6 +210,7 @@ func bmkOthers(day, except string) []string {
 
 // bmkOne сохраняет баннер name из готовой картинки страницы: PNG (больше 500 КБ — в 256 цветов, как во вкладке «Баннеры»),
 // у баннеров сайта ещё JPEG и WebP не больше 500 КБ. Картинка не того размера, что шаблон, — ошибка.
+// Ошибка бывает вместе с ответом: часть форматов сохранилась, часть нет.
 func bmkOne(ctx context.Context, ffm, dir, name string, img image.Image) (map[string]any, error) {
 	sl, ok := bmkSlotOf(name)
 	if !ok {
@@ -178,44 +223,74 @@ func bmkOne(ctx context.Context, ffm, dir, name string, img image.Image) (map[st
 	if err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&buf, img); err != nil {
 		return nil, err
 	}
-	pngPath := filepath.Join(dir, bmkSub[0], name+".png")
-	if err := writeFileAtomic(pngPath, buf.Bytes()); err != nil {
+	// ffmpeg работает во временной папке: ему не помеха ни занятый старый файл, ни сетевой диск.
+	// На место кладёт placeFile: он ждёт, пока файл освободится
+	work, err := os.MkdirTemp("", "konv-bmk-")
+	if err != nil {
 		return nil, err
 	}
-	res := map[string]any{"ok": true, "path": pngPath}
-	// PNG ужимается до 256 цветов последним: JPG и WebP кодируются из полноцветного
-	shrink := func() error {
-		if fileSize(pngPath) > bannerLimit {
-			if _, err := shrinkPNG(ctx, ffm, pngPath, ""); err != nil {
-				return fmt.Errorf("%s: %w", tr("banner.shrinkFailed"), err)
+	defer os.RemoveAll(work)
+	full := filepath.Join(work, name+".png")
+	if err := os.WriteFile(full, buf.Bytes(), 0o644); err != nil {
+		return nil, err
+	}
+	// отказ одного формата не отменяет остальные; что не получилось, перечислено в ошибке
+	res := map[string]any{}
+	var errs []string
+	miss := func(what string, err error) { errs = append(errs, what+": "+err.Error()) }
+	if sl.Site {
+		for i, f := range []struct{ key, ext, bad string }{{"jpg", ".jpg", "banner.jpgFailed"}, {"webp", ".webp", "banner.webpFailed"}} {
+			dst := filepath.Join(dir, bmkSub[i+1], name+f.ext)
+			fits, err := bannerEnc(ctx, ffm, full, dst, work)
+			if err != nil {
+				miss(tr(f.bad), err)
+				continue
 			}
+			res[f.key], res[f.key+"Big"] = fileSize(dst), !fits
+		}
+	}
+	// PNG ужимается до 256 цветов последним: JPG и WebP кодируются из полноцветного.
+	// Не ужался — сохраняем полноцветный: большой файл лучше, чем никакого
+	if fileSize(full) > bannerLimit {
+		if _, err := shrinkPNG(ctx, ffm, full, ""); err != nil {
+			miss(tr("banner.shrinkFailed"), err)
+		} else {
 			res["colors"] = true
 		}
-		res["png"] = fileSize(pngPath)
-		return nil
 	}
-	if !sl.Site {
-		if err := shrink(); err != nil {
-			return nil, err
-		}
-		return res, nil
+	pngPath := filepath.Join(dir, bmkSub[0], name+".png")
+	if err := placeFile(ctx, full, pngPath); err != nil {
+		miss(tr("banner.pngFailed"), err)
+	} else {
+		res["png"], res["path"] = fileSize(pngPath), pngPath
 	}
-	jpg := filepath.Join(dir, bmkSub[1], name+".jpg")
-	jfit, err := fitUnderLimit(ctx, bannerJpgQ, func(q int) error { return encJpg(ctx, ffm, pngPath, jpg, q) }, jpg)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", tr("banner.jpgFailed"), err)
+	if len(errs) > 0 {
+		return res, errors.New(strings.Join(errs, "; "))
 	}
-	webp := filepath.Join(dir, bmkSub[2], name+".webp")
-	wfit, err := fitUnderLimit(ctx, bannerWebpQ, func(q int) error { return encWebp(ctx, ffm, pngPath, webp, q) }, webp)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", tr("banner.webpFailed"), err)
-	}
-	if err := shrink(); err != nil {
-		return nil, err
-	}
-	res["jpg"], res["webp"] = fileSize(jpg), fileSize(webp)
-	res["jpgBig"], res["webpBig"] = !jfit, !wfit
+	res["ok"] = true
 	return res, nil
+}
+
+// bmkFiles: какие файлы должны получиться у баннера, путь от папки матча
+func bmkFiles(sl bmkSlot) []string {
+	out := []string{filepath.Join(bmkSub[0], sl.Name+".png")}
+	if sl.Site {
+		out = append(out, filepath.Join(bmkSub[1], sl.Name+".jpg"), filepath.Join(bmkSub[2], sl.Name+".webp"))
+	}
+	return out
+}
+
+// bmkMissing сверяет папку матча с набором: баннер → каких файлов нет на диске (или они пустые)
+func bmkMissing(dir string) map[string][]string {
+	out := map[string][]string{}
+	for _, sl := range bmkSlots {
+		for _, f := range bmkFiles(sl) {
+			if fileSize(filepath.Join(dir, f)) <= 0 {
+				out[sl.Name] = append(out[sl.Name], filepath.ToSlash(f))
+			}
+		}
+	}
+	return out
 }
 
 func (s *Server) bmkRoutes(mux *http.ServeMux) {
@@ -347,25 +422,42 @@ func (s *Server) bmkRoutes(mux *http.ServeMux) {
 				return
 			}
 		}
-		var id [8]byte
-		rand.Read(id[:])
-		bmk.Lock()
-		bmk.id, bmk.dir = hex.EncodeToString(id[:]), dir
-		out := map[string]any{"id": bmk.id, "dir": dir}
-		bmk.Unlock()
-		writeJSON(w, out)
+		writeJSON(w, map[string]any{"id": s.bmkStart(dir), "dir": dir})
+	}))
+
+	// сверка: каких файлов набора нет в папке. Сборка продолжается: недостающее страница собирает ещё раз
+	mux.HandleFunc("/api/bmk-verify", s.api(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ID string `json:"id"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		dir := bmkUse(body.ID)
+		if dir == "" {
+			writeJSON(w, map[string]any{"error": tr("err.badRequest")})
+			return
+		}
+		writeJSON(w, map[string]any{"missing": bmkMissing(dir)})
+	}))
+
+	mux.HandleFunc("/api/bmk-end", s.api(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ID string `json:"id"`
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		bmkEnd(body.ID)
+		writeJSON(w, map[string]any{"ok": true})
 	}))
 
 	// готовый баннер: ?id=…&name=…, тело — пиксели RGBA без премультипликации (getImageData), ровно W×H×4 байт.
 	// Сырые пиксели, а не PNG: сжимать PNG на странице долго (секунда на 4056x496), а пережимаем мы его всё равно сами.
 	mux.HandleFunc("/api/bmk-one", s.api(func(w http.ResponseWriter, r *http.Request) {
+		defer s.work()()
 		q := r.URL.Query()
 		id, name := q.Get("id"), q.Get("name")
-		bmk.Lock()
-		dir, cur := bmk.dir, bmk.id
-		bmk.Unlock()
+		dir := bmkUse(id)
 		sl, ok := bmkSlotOf(name)
-		if id == "" || id != cur || !ok {
+		if dir == "" || !ok {
+			io.Copy(io.Discard, r.Body) // не дочитать тело — страница увидит обрыв связи вместо ответа
 			writeJSON(w, map[string]any{"error": tr("err.badRequest")})
 			return
 		}
@@ -382,9 +474,12 @@ func (s *Server) bmkRoutes(mux *http.ServeMux) {
 			return
 		}
 		res, err := bmkOne(r.Context(), ffm, dir, name, img)
+		bmkUse(id)
 		if err != nil {
-			writeJSON(w, map[string]any{"error": err.Error()})
-			return
+			if res == nil {
+				res = map[string]any{}
+			}
+			res["error"] = err.Error()
 		}
 		writeJSON(w, res)
 	}))
