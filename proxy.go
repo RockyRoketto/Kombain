@@ -83,7 +83,7 @@ func proxyStem(p string, piece proxyPiece) (string, bool) {
 		return "", false
 	}
 	if piece.Rev {
-		key += fmt.Sprintf("|rev|%.3f|%.3f", piece.From, piece.Len)
+		key += fmt.Sprintf("|rev2|%.3f|%.3f", piece.From, piece.Len)
 	}
 	if s := piece.size(); s > 0 {
 		key += fmt.Sprintf("|scale|%d", s)
@@ -93,6 +93,8 @@ func proxyStem(p string, piece proxyPiece) (string, bool) {
 	}
 	if piece.Snd {
 		key += "|snd"
+	} else {
+		key += "|c2" // метка цвета полная; у прежних копий её не было
 	}
 	sum := sha256.Sum256([]byte(key))
 	return filepath.Join(proxyDir(), hex.EncodeToString(sum[:12])), true
@@ -125,6 +127,8 @@ type proxyOpts struct {
 	decoder           string
 	from, cut         float64
 	fix               []string // фильтры «Убрать шум»
+	si                srcInfo  // метка цвета, начало и конец картинки
+	part              bool     // часть обратного куска: звук без сжатия, его сожмёт склейка
 }
 
 // proxyArgs: копия начинается с нуля и длится столько же, поэтому время на шкале совпадает с оригиналом
@@ -133,45 +137,71 @@ func proxyArgs(src, dst string, o proxyOpts) []string {
 	if o.video && o.decoder != "" {
 		args = append(args, "-c:v", o.decoder)
 	}
+	o.si.video = o.video
+	hold := o.si.hold(o.from, o.cut, o.si.fps, o.rev)
 	if o.cut > 0 {
-		args = append(args, "-ss", secs(o.from), "-t", secs(o.cut))
+		if ss := o.from - hold.back; ss > 0 {
+			args = append(args, "-ss", secs(ss))
+		}
+		args = append(args, "-t", secs(hold.read))
+	} else {
+		hold = srcHold{shift: hold.shift} // весь файл: метки времени те же, что в оригинале
 	}
 	args = append(args, "-i", src)
 	af, rate := o.fix, "128k"
 	if af != nil {
 		af, rate = append([]string{soundFormat}, af...), "192k"
 	}
+	af = append(slices.Clone(hold.sound), af...)
+	if hold.shift != "" {
+		af = append([]string{hold.shift, "aresample=async=1:first_pts=0"}, af...)
+	}
 	if o.rev {
 		af = append(af, "areverse")
 	}
+	sound := func(codec string) []string {
+		if o.part {
+			return []string{"-c:a", "pcm_s16le", "-ac", "2"}
+		}
+		return []string{"-c:a", codec, "-b:a", rate, "-ac", "2"}
+	}
+	mp4 := []string{"-movflags", "+faststart", "-f", "mp4", dst}
+	if o.part {
+		mp4 = []string{"-f", "mov", dst}
+	}
 	var flip []string
-	if af != nil {
+	if len(af) > 0 {
 		flip = []string{"-af", strings.Join(af, ",")}
 	}
 	if !o.video {
 		args = append(append(args, "-map", "0:a:0", "-vn"), flip...)
-		return append(args, "-c:a", "aac", "-b:a", rate, "-ac", "2", "-movflags", "+faststart", "-f", "mp4", dst)
+		return append(append(args, sound("aac")...), mp4...)
 	}
 	width := "iw"
 	if o.scale > 0 {
 		width = fmt.Sprintf("iw/%d", o.scale)
 	}
-	vf, pix := "scale='trunc(min(1280,"+width+")/2)*2':-2", "yuv420p"
+	before, matrix, after := copyColor(o.si.line, o.si.h)
+	vf, pix := strings.Join(append(slices.Clone(hold.video), before+"scale='trunc(min(1280,"+width+")/2)*2':-2"+matrix), ","), "yuv420p"
 	if o.alpha {
 		pix = "yuva420p"
 	}
 	if o.rev {
 		vf += ",reverse" // после уменьшения: так кадры займут меньше памяти
 	}
-	args = append(args, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf+",format="+pix)
+	args = append(args, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf+",format="+pix+after)
 	args = append(args, flip...)
 	// частые опорные кадры: перемотка и шаг по кадрам без задержки
 	if o.alpha {
 		args = append(args, "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", "-b:v", "0", "-crf", "36", "-g", "15", "-auto-alt-ref", "0")
-		return append(args, "-c:a", "libopus", "-b:a", rate, "-ac", "2", "-f", "webm", dst)
+		box := "webm"
+		if o.part {
+			box = "matroska"
+		}
+		return append(append(args, sound("libopus")...), "-f", box, dst)
 	}
 	args = append(args, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-g", "15")
-	return append(args, "-c:a", "aac", "-b:a", rate, "-ac", "2", "-movflags", "+faststart", "-f", "mp4", dst)
+	return append(append(args, sound("aac")...), mp4...)
 }
 
 // proxyStatus: первый вызов запускает копию, следующие сообщают, как идут дела
@@ -247,6 +277,9 @@ func (j *proxyJob) make(ctx context.Context, ffm string) error {
 	if o.video {
 		si := probe(ctx, ffm, j.src)
 		o.decoder = si.decoder
+		if o.si = si; j.piece.Rev && si.audio {
+			o.si.last = lastFrame(ctx, ffm, j.src, si.dur, si.start)
+		}
 		if si.alpha {
 			o.alpha, ext = true, ".webm"
 		}
@@ -269,15 +302,16 @@ func (j *proxyJob) make(ctx context.Context, ffm string) error {
 }
 
 // encodeReverse считает кусок с конца по частям и склеивает их: так реверс длинного клипа не съедает всю память
+// Звук в частях без сжатия: AAC добавляет в начало каждой 23 мс, и картинка отставала на кадр, а с каждой частью и больше.
 func (j *proxyJob) encodeReverse(ctx context.Context, ffm, tmp string, o proxyOpts) error {
 	dir := tmp + ".d"
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	ext := ".mp4"
+	ext := ".mov"
 	if o.alpha {
-		ext = ".webm"
+		ext = ".mkv"
 	}
 	total := max(o.cut, 0.001)
 	n := max(int(math.Ceil(total/proxySegment)), 1)
@@ -287,6 +321,7 @@ func (j *proxyJob) encodeReverse(ctx context.Context, ffm, tmp string, o proxyOp
 		start := max(o.from, end-proxySegment)
 		part := o
 		part.from, part.cut = start, end-start
+		part.part = true
 		name := fmt.Sprintf("p%d%s", i, ext)
 		fmt.Fprintf(&list, "file '%s'\n", name)
 		if err := j.encode(ctx, ffm, proxyArgs(j.src, filepath.Join(dir, name), part), float64(i)*proxySegment, part.cut, total); err != nil {
@@ -297,11 +332,15 @@ func (j *proxyJob) encodeReverse(ctx context.Context, ffm, tmp string, o proxyOp
 	if err := os.WriteFile(listFile, []byte(list.String()), 0o644); err != nil {
 		return err
 	}
-	args := []string{"-hide_banner", "-nostdin", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-y", "-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy"}
+	args := []string{"-hide_banner", "-nostdin", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-y", "-f", "concat", "-safe", "0", "-i", listFile, "-c:v", "copy"}
+	rate := "128k"
+	if o.fix != nil {
+		rate = "192k"
+	}
 	if o.alpha {
-		args = append(args, "-f", "webm", tmp)
+		args = append(args, "-c:a", "libopus", "-b:a", rate, "-f", "webm", tmp)
 	} else {
-		args = append(args, "-movflags", "+faststart", "-f", "mp4", tmp)
+		args = append(args, "-c:a", "aac", "-b:a", rate, "-movflags", "+faststart", "-f", "mp4", tmp)
 	}
 	return j.encode(ctx, ffm, args, total, 0, total)
 }

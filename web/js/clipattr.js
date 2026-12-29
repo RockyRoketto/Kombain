@@ -98,8 +98,11 @@ function fzClip() {
   return ok.filter(c => tkSel.has(c.id)).pop() || ok.pop() || null;
 }
 let fzBusy = false;
+// кто начинается не раньше этого, уезжает вправо: ближе полукадра к началу клип не режется (tkSplit), значит едет целиком
+const fzFrom = x => x - .5 / tkFps() - TK_EPS;
 // кадр композиции собирает движок: пустота в нём прозрачная. Кадр тот же, что в просмотре: последний начавшийся
-function fzComp(c, x) {
+async function fzComp(c, x) {
+  await mtDrawWait();
   const fps = tkFps(), last = Math.max(cmDur(tkCompOf(c.comp)) - 1 / fps, 0), at = Math.floor(Math.max(mvSrc(c, x), 0) * fps + 1e-3) / fps;
   return api('snapshot-montage', {project: cpProject(c.comp), at: Math.min(at, last), still: true});
 }
@@ -110,7 +113,7 @@ async function fzGo() {
   if (!c) return;
   const x = tkAt, id = c.id, home = tkTab;
   // запертые дорожки стоят на месте, но пару с запертой половиной сдвиг разлучил бы
-  if (tkShiftStuck(tkTracks.filter(row => !row.lock).flatMap(row => row.clips).filter(o => o.at >= x - TK_EPS))) return;
+  if (tkShiftStuck(tkTracks.filter(row => !row.lock).flatMap(row => row.clips).filter(o => o.at >= fzFrom(x)))) return;
   // у реверса на границе кадра виден предыдущий по файлу
   const at = c.reverse ? Math.max(mvSrc(c, x) - .5 / mvFps(c), 0) : mvSrc(c, x) + .001;
   fzBusy = true;
@@ -133,7 +136,7 @@ function fzInsert(c, x, path, item) {
   for (const f of ['x', 'y', 'w', 'h', 'label', ...CA_GROUPS.color.fields, ...CA_GROUPS.fx.fields, ...CA_GROUPS.frame.fields]) if (c[f] !== undefined) still[f] = c[f];
   const tr = tkTrackOf(c);
   tkSplitAll(tkGroup(c), x);
-  for (const row of tkTracks) if (!row.lock) for (const o of row.clips) if (o.at >= x - TK_EPS) o.at = tkRound(o.at + FZ_LEN);
+  for (const row of tkTracks) if (!row.lock) for (const o of row.clips) if (o.at >= fzFrom(x)) o.at = tkRound(o.at + FZ_LEN);
   tkMarkers = tkMarkers.map(m => m >= x - TK_EPS ? tkRound(m + FZ_LEN) : m);
   if (tkIn !== null && tkIn > x + TK_EPS) tkIn = tkRound(tkIn + FZ_LEN);
   if (tkOut !== null && tkOut > x + TK_EPS) tkOut = tkRound(tkOut + FZ_LEN);

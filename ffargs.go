@@ -40,6 +40,13 @@ type srcInfo struct {
 	rotated bool   // в файле метка поворота на 90°: кадр ляжет боком к тому, что написано в w и h
 	deep    bool   // больше 8 бит на канал: кадр занимает больше памяти
 	matrix  string // у файла нет метки матрицы: какую считать его цветом (matrixGuess)
+	hdr     bool   // яркость HDR (PQ, HLG)
+	gamut   string // метка основных цветов, которые браузер переводит в свои (gamutOf); пусто — обычные
+	line    string // строка видеопотока из ffmpeg -i
+
+	// Начало картинки и звука и последний кадр, в секундах от начала файла (hold.go); start — само начало по меткам файла
+	late, lateA, last, start float64
+	discont                  bool // MPEG-TS, MPEG-PS
 
 	inputs  []string // монтаж: все входы вместе с их параметрами вместо одного src (montPlan)
 	graph   string   // монтаж: граф фильтров с выходами [v] и [a]
@@ -51,13 +58,15 @@ func probe(ctx context.Context, ffm, src string) srcInfo {
 	hide(cmd)
 	out, _ := cmd.CombinedOutput()
 	mi := parseMediaInfo(string(out))
-	si := srcInfo{dur: mi.Dur, w: mi.W, h: mi.H, fps: mi.FPS, audio: mi.ACodec != "", video: mi.VCodec != "" && !mi.Cover, ahz: mi.AHz, ach: mi.ACh}
+	si := srcInfo{dur: mi.Dur, w: mi.W, h: mi.H, fps: mi.FPS, audio: mi.ACodec != "", video: mi.VCodec != "" && !mi.Cover, ahz: mi.AHz, ach: mi.ACh, late: mi.late, lateA: mi.lateA, start: mi.start, discont: mi.discont}
 	si.rotated = rotatedRe.Match(out)
 	for _, line := range strings.Split(string(out), "\n") {
 		if strings.Contains(line, "Stream #") && strings.Contains(line, "Video:") {
+			si.line = line
 			si.alpha = alphaRe.MatchString(line)
 			si.deep = deepRe.MatchString(line)
 			si.matrix = matrixGuess(line, mi.H)
+			si.hdr, si.gamut = hdrRe.MatchString(line), gamutOf(line)
 			break
 		}
 	}
@@ -401,8 +410,14 @@ func buildArgs(f Format, req StartReq, src, dst string, si srcInfo, safe bool, r
 		}
 		videoFilters(vf)
 	default:
+		wv := slices.Contains(fargs, "wavpack")
 		if si.graph != "" { // только звук
+			if wv {
+				si.graph = strings.Replace(si.graph, "[a]", ","+wvBlock+"[a]", 1)
+			}
 			args = append(args, montGraphArgs(si, "")...)
+		} else if wv {
+			args = append(args, "-af", wvBlock)
 		}
 		args = append(args, fargs...)
 	}
@@ -411,3 +426,6 @@ func buildArgs(f Format, req StartReq, src, dst string, si srcInfo, safe bool, r
 	}
 	return append(args, dst)
 }
+
+// wvBlock: WavPack берёт размер блока по первому куску звука, а у MP3 и монтажа он бывает короче разрешённого, и файл не собирался
+const wvBlock = "asetnsamples=n=4096:p=0"

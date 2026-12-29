@@ -162,7 +162,8 @@ func tlFadeFirst(kind string, d int, fps float64) string {
 }
 
 // extend: клип читает файл дальше своих краёв на длину стыков. Сколько в файле нет, добирает стоп-кадр:
-// в конце его даёт tpad в tlClipChain, в начале — поле pad. У фото кадр один и тот же, его хватает всегда.
+// в конце его даёт tpad в tlClipChain, в начале — поле pad. У фото начало добирает только pad:
+// ключи и прорисовка фигуры должны начаться на месте клипа, а не раньше его.
 func (c *tlClip) extend(fps float64) {
 	if n := c.tin.ext(); n > 0 {
 		take := float64(n) / fps * c.Speed
@@ -175,6 +176,8 @@ func (c *tlClip) extend(fps float64) {
 			if !c.Reverse {
 				c.from -= take
 			}
+		} else {
+			take = 0
 		}
 		c.cut += take
 		c.pad = max(n-int(take/c.Speed*fps+0.5), 0)

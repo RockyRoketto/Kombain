@@ -113,6 +113,9 @@ func saveMontFrame(ffm string, p Project, at float64, to ...string) (string, err
 	}
 	si, err := timelineInfo(context.Background(), ffm, p, Format{Kind: "anim"})
 	if err != nil {
+		if s := err.Error(); s == tr("mont.rangeEmpty") || s == tr("mont.noClips") {
+			err = errT("mont.frameEmpty")
+		}
 		return "", err
 	}
 	lead := p.lead()
@@ -130,7 +133,7 @@ func saveMontFrame(ffm string, p Project, at float64, to ...string) (string, err
 	tmp := filepath.Join(dir, fmt.Sprintf(".frame-%d.tmp", time.Now().UnixNano()))
 	defer os.Remove(tmp)
 	args := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y"}, si.inputs...)
-	args = append(args, montGraphArgs(si, "")...)
+	args = append(args, montGraphArgs(si, pngColor(si.hdr, si.gamut))...)
 	if si.alpha {
 		args = append(args, "-pix_fmt", "rgba")
 	}
@@ -198,6 +201,15 @@ func grabFrame(ffm, src string, at float64, proxy bool, filter string, to ...str
 		}
 	}
 	at = max(at, 0)
+	if _, rest, ok := strings.Cut(string(probeOut), "Video:"); ok {
+		line, _, _ := strings.Cut(rest, "\n")
+		if m := matrixGuess(line, parseMediaInfo(string(probeOut)).H); m != "" && !imageExt[strings.ToLower(filepath.Ext(src))] {
+			filter = strings.TrimSuffix(matrixTag(m)+","+filter, ",") // HD без метки: те же цвета, что в просмотре
+		}
+		if c := pngColor(hdrRe.MatchString(line), gamutOf(line)); c != "" {
+			filter = strings.TrimPrefix(filter+","+c, ",")
+		}
+	}
 	seek := at
 	if m := startRe.FindSubmatch(probeOut); m != nil && !proxy {
 		if start, _ := strconv.ParseFloat(string(m[1]), 64); start > 0 {

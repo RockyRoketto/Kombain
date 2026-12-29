@@ -664,21 +664,26 @@ function tkSnapBy(list, pts) {
   if (bestAt >= 0) line.style.transform = `translateX(${TK_HEAD + bestAt * tkPps}px)`;
   return best;
 }
+// Начала клипов стоят на кадрах, а длина бывает любой (файл, скорость): сосед начинается до полукадра раньше или позже конца.
+// Это стык вплотную, а не наезд: так же считают просмотр (mvJoins) и сборка (tlPlace).
+const tkSlack = () => mvJoinGap() / 2 + TK_EPS;
 // Ближайшее свободное место для группы. list: [{c, tr}], c.at — откуда считается сдвиг, want — желаемый сдвиг.
 function tkSpot(list, want, onlyLater) {
   const skip = new Set(list.map(x => x.c));
   const others = x => x.tr.clips.filter(o => !skip.has(o));
+  const slack = tkSlack();
   const free = d => list.every(x => {
-    const a = x.c.at + d, b = a + tkLen(x.c);
-    return others(x).every(o => b <= o.at + TK_EPS || a >= tkEnd(o) - TK_EPS);
+    const a = tkRound(x.c.at + d), b = a + tkLen(x.c);
+    return others(x).every(o => a < o.at ? b <= o.at + slack : a > o.at && a >= tkEnd(o) - slack);
   });
   const low = -Math.min(...list.map(x => x.c.at));
-  if (want >= low && free(want)) return want;
+  want = Math.max(tkRound(want), low);   // целыми кадрами, чтобы клипы группы не разошлись между собой при округлении
+  if (free(want)) return want;
   const cand = [];
-  for (const x of list) for (const o of others(x)) cand.push(tkEnd(o) - x.c.at, o.at - tkLen(x.c) - x.c.at);
+  for (const x of list) for (const o of others(x)) cand.push(tkRound(tkEnd(o) - x.c.at), tkRound(o.at - tkLen(x.c) - x.c.at));
   cand.sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
   for (const d of cand) if (d >= low && (!onlyLater || d >= want) && free(d)) return d;
-  return Math.max(want, low);
+  return want;
 }
 // клипы дорожки не должны заезжать друг на друга: следующий сдвигается вправо
 function tkPush(tr) {
@@ -686,9 +691,10 @@ function tkPush(tr) {
   tkCascade(tr);
 }
 function tkCascade(tr) {
+  const slack = tkSlack();
   for (let i = 1; i < tr.clips.length; i++) {
     const end = tkEnd(tr.clips[i - 1]);
-    if (tr.clips[i].at < end - TK_EPS) tr.clips[i].at = end;
+    if (tr.clips[i].at < end - slack) tr.clips[i].at = tkRound(end);
   }
 }
 
@@ -772,11 +778,16 @@ function tkCutHere() {
   const list = (tkSel.size ? tkSelected() : tkClips()).filter(c => hit(c) && !tkLocked(c));
   if (list.length) tkDo(() => tkSplitAll(list, tkAt));
 }
+// место на сетке f после сдвига влево. Ровно полкадра у всех клипов округляется вниз: иначе один встал бы раньше, другой позже, и они наехали бы друг на друга
+const tkBackTo = (x, f) => Math.max(Math.round(x * f - 1e-4) / f, 0);
+// c стоит на той же дорожке после g. По началу, а не по концу g: у клипа с длиной не по кадрам сосед начинается чуть раньше его конца (tkRound)
+const tkAfter = (c, g) => c.at > g.at;
 function tkDrop(ripple) {
+  const f = tkFps();   // сетка до удаления: если убран клип, задававший частоту, остальные стоят всё ещё на прежней
   for (const tr of tkTracks) {
     const gone = tr.clips.filter(c => tkSel.has(c.id)).sort((a, b) => b.at - a.at);
     tr.clips = tr.clips.filter(c => !tkSel.has(c.id));
-    if (ripple) for (const g of gone) for (const c of tr.clips) if (c.at >= tkEnd(g) - TK_EPS) c.at -= tkLen(g);
+    if (ripple) for (const g of gone) for (const c of tr.clips) if (tkAfter(c, g)) c.at = tkBackTo(c.at - tkLen(g), f);
   }
   tkSel.clear();
 }
@@ -785,7 +796,7 @@ function tkRemove(ripple) {
   // со сдвигом: кто поедет влево следом за удалённым
   const moved = ripple ? tkTracks.flatMap(tr => {
     const gone = tr.clips.filter(c => tkSel.has(c.id));
-    return tr.clips.filter(c => !tkSel.has(c.id) && gone.some(g => c.at >= tkEnd(g) - TK_EPS));
+    return tr.clips.filter(c => !tkSel.has(c.id) && gone.some(g => tkAfter(c, g)));
   }) : [];
   if (!tkShiftStuck(moved)) tkDo(() => tkDrop(ripple));
 }
@@ -802,13 +813,24 @@ function tkCopy() {
   tkBoard = tkSelected().map(c => { const tr = tkTrackOf(c); return Object.assign({}, c, {track: tkTracks.indexOf(tr), kind: tr.kind}); });
 }
 // вставить копии так, чтобы самая ранняя начиналась в at; занято — ближайшее свободное место правее
+// Куда встанут копии: номер исходной дорожки → дорожка здесь. Своя, если она есть и открыта, иначе свободная того же вида или новая.
+// Клипы с двух дорожек на одну не ложатся (вставка в композицию, где дорожек меньше): они накрыли бы друг друга.
+function tkInsertRows(list) {
+  const out = new Map(), used = new Set(), kinds = new Map(list.map(s => [s.track, tkBoardKind(s)]));
+  const fits = (tr, kind) => tr && tr.kind === kind && !tr.lock && !used.has(tr), take = (n, tr) => { used.add(tr); out.set(n, tr); };
+  const src = [...kinds.keys()].sort((a, b) => a - b), here = tkTracks.slice();
+  for (const n of src) if (fits(here[n], kinds.get(n))) take(n, here[n]);
+  for (const n of src) if (!out.has(n)) take(n, tkTracks.find(tr => fits(tr, kinds.get(n))) || tkNewRow(kinds.get(n)));
+  return out;
+}
 function tkInsert(list, at) {
   const fits = list.filter(c => !c.comp || tkCompFits(c.comp));
   if (fits.length < list.length) say('warn', t('tk.compNoTitle'), t('tk.compNo'));
   list = fits;
   if (!list.length) return;
+  at = tkRound(at);
   tkDo(() => {
-    const first = Math.min(...list.map(c => c.at)), fresh = new Map();
+    const first = Math.min(...list.map(c => c.at)), fresh = new Map(), rows = tkInsertRows(list);
     const items = list.map(s => {
       const c = Object.assign({}, s, {id: tkNext++, at: s.at - first + at});
       delete c.track; delete c.kind;
@@ -816,8 +838,7 @@ function tkInsert(list, at) {
         if (!fresh.has(c.link)) fresh.set(c.link, tkNext++);
         c.link = fresh.get(c.link);
       }
-      const own = tkTracks[s.track];
-      return {c, tr: tkOpenRow(own && own.kind === tkBoardKind(s) ? own : null, tkBoardKind(s))};
+      return {c, tr: rows.get(s.track)};
     });
     const d = tkSpot(items, 0, true);
     items.forEach(x => { x.c.at = tkRound(x.c.at + d); x.tr.clips.push(x.c); });
@@ -955,12 +976,12 @@ function tkTrimDrag(e, grab, side, alone) {
   const before = tkState(), min = 1 / tkFps(), list = alone ? [grab] : tkGroup(grab);
   const items = list.map(c => {
     const o = Object.assign({}, c), oEnd = tkEnd(c), near = tkTrackOf(c).clips.filter(x => x !== c);
-    const prev = near.filter(x => tkEnd(x) <= c.at + TK_EPS).reduce((a, x) => Math.max(a, tkEnd(x)), 0);
-    const next = near.filter(x => x.at >= oEnd - TK_EPS).reduce((a, x) => Math.min(a, x.at), Infinity);
+    const prev = near.filter(x => x.at < c.at).reduce((a, x) => Math.max(a, tkEnd(x)), 0);
+    const next = near.filter(x => x.at > c.at).reduce((a, x) => Math.min(a, x.at), Infinity);
     // сколько файла можно открыть за этим краем, в секундах дорожки
     const roomL = tkPhoto(c) ? Infinity : (c.reverse ? c.src - c.from - c.len : c.from) / c.speed;
     const roomR = tkPhoto(c) ? Infinity : (c.reverse ? c.from : c.src - c.from - c.len) / c.speed;
-    return {c, o, oEnd, el: tkEls.get(c.id), low: side === 'l' ? Math.max(prev - o.at, -roomL) : o.at + min - oEnd, high: side === 'l' ? oEnd - min - o.at : Math.min(next - oEnd, roomR)};
+    return {c, o, oEnd, el: tkEls.get(c.id), low: side === 'l' ? Math.max(Math.min(prev - o.at, 0), -roomL) : o.at + min - oEnd, high: side === 'l' ? oEnd - min - o.at : Math.min(Math.max(next - oEnd, 0), roomR)};
   });
   const edge0 = side === 'l' ? grab.at : tkEnd(grab), pts = tkSnapPts(new Set(list.map(c => c.id)));
   const low = Math.max(...items.map(x => x.low)), high = Math.min(...items.map(x => x.high));

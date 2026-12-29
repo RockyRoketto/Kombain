@@ -165,7 +165,7 @@ func TestSaveFrameExact(t *testing.T) {
 		// at → номер кадра при 25 кадрах в секунду
 		for at, n := range map[float64]int{0: 0, .04: 1, .059: 1, 1: 25, 1.019: 25, 1.039: 25, 2.5: 62, 3.96: 99, 5: 99} {
 			ref := filepath.Join(d, fmt.Sprintf("ref-%s-%d.png", name, n))
-			snapMake(t, ffm, "-i", p, "-vf", fmt.Sprintf(`select=eq(n\,%d)`, n), "-frames:v", "1", "-fps_mode", "passthrough", ref)
+			snapMake(t, ffm, "-i", p, "-vf", fmt.Sprintf(`select=eq(n\,%d),`, n)+pngColor(false, ""), "-frames:v", "1", "-fps_mode", "passthrough", ref)
 			out, err := saveFrame(ffm, p, at, name == "a.ts") // TS окно само не играет, только через копию
 			if err != nil {
 				t.Fatalf("%s %v: %v", name, at, err)
@@ -186,7 +186,7 @@ func TestSaveFrameStartOffset(t *testing.T) {
 	p := filepath.Join(d, "off.mp4")
 	snapMake(t, ffm, "-f", "lavfi", "-i", "testsrc2=s=320x240:r=25:d=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-qp", "0", "-output_ts_offset", "3", p)
 	ref := filepath.Join(d, "ref.png")
-	snapMake(t, ffm, "-i", p, "-vf", `select=eq(n\,25)`, "-frames:v", "1", "-fps_mode", "passthrough", ref)
+	snapMake(t, ffm, "-i", p, "-vf", `select=eq(n\,25),`+pngColor(false, ""), "-frames:v", "1", "-fps_mode", "passthrough", ref)
 	want, _ := os.ReadFile(ref)
 	for _, c := range []struct {
 		at    float64

@@ -470,7 +470,7 @@ function mvPrep() {
     const done = () => { const stop = mv.probes.get(key); mv.probes.delete(key); if (stop) stop(); mvShow(); };
     const from = sfSource(c);
     mv.probes.set(key, attachMedia(el, c.path, mtFile(c.path).kind !== 'a', {
-      ...from, proxy: !!(from.proxy || from.scale),
+      ...from, proxy: !!(from.proxy || from.scale || mtFile(c.path).tint),
       ready(proxy) { st.ok = true; st.proxy = !!proxy; done(); mtCopies(); },
       wait(pct) { st.proxy = true; st.pct = pct; mvNotes(); },
       fail(text) { st.fail = text || t('pv.cantPlay'); done(); },
@@ -667,10 +667,16 @@ function mvShow() {
   mrSoon();   // читаемость текста и субтитров на этом кадре (mtread.js)
   mvFrameDraw();
 }
+// Последний кадр картинки, когда звук в файле длиннее: за ним браузер при перемотке показывает случайный кадр из последних.
+// Копия реверса и композиции целая. У клипа без отдельного звука звук идёт из этого же <video>, его обрывать нельзя.
+function mvLast(c) {
+  const it = !c.reverse && !c.copy && c.part === 'v' && mtFile(c.path);
+  return it && it.last > 0 ? it.last + .5 / mvFps(c) : Infinity;
+}
 // Один слой держится на курсоре времени. Внутри композиции n время её, скорости уровней перемножаются
 const MV_SLOW = .0625, MV_FAST = 16;   // медленнее и быстрее браузер играть не умеет
 function mvSync(e, c, now, n) {
-  const el = e.el, want = mvTime(c, mvcAt(n)), dur = el.duration || Infinity, own = c.speed * (n ? n.rate : 1);
+  const el = e.el, want = mvTime(c, mvcAt(n)), dur = Math.min(el.duration || Infinity, mvLast(c)), own = c.speed * (n ? n.rate : 1);
   // назад <video> играть не умеет: кадры берутся перемоткой. Так же держится крайний кадр композиции и слишком медленный слой
   if (!mv.playing || mv.holding || mv.rate < 0 || (n && n.held) || own * mv.rate < MV_SLOW) {
     if (!el.paused) el.pause();
@@ -678,11 +684,13 @@ function mvSync(e, c, now, n) {
     const calm = Math.min(Math.max(own, MV_SLOW), MV_FAST);
     if (el.playbackRate !== calm) el.defaultPlaybackRate = el.playbackRate = calm;
     // +1 мс: ровно на границе кадра браузер округляет время вниз и показывает предыдущий кадр, а в результате будет этот
-    if (Math.abs(el.currentTime - Math.max(want, 0)) > .5 / mvFps(c)) videoSeek(el, Math.min(Math.max(want, 0) + .001, dur));
+    const to = Math.min(Math.max(want, 0) + .001, dur);
+    if (Math.abs(el.currentTime - to) > .5 / mvFps(c)) videoSeek(el, to);
     return;
   }
   if (want >= dur - .02) {   // картинка в файле кончилась раньше клипа: держится последний кадр, как в результате
     if (!el.paused) el.pause();
+    if (Math.abs(el.currentTime - dur) > 1.5 / mvFps(c) && !el.seeking) videoSeek(el, dur);
     return;
   }
   if (want < 0) {   // стык с переходом раньше начала файла: держится первый кадр, как стоп-кадр в результате
@@ -859,6 +867,7 @@ $('mtLoop').onclick = () => { mv.loop = !mv.loop; mtV.loop = mv.loop; $('mtLoop'
 const mtShotRun = async (btn, board) => {
   if (mv.file) { if (mv.fileReady) saveShot(btn, mtV, mv.file.path, board); return; }
   btn.disabled = true;
+  await mtDrawWait();
   const r = await api('snapshot-montage', {project: mtProject(tkDocOf(tkTab)).project, at: Math.min(tkAt, Math.max(tkTotal() - 1 / tkFps(), 0)), board});
   btn.disabled = false;
   shotDone(r, board);
@@ -1157,6 +1166,7 @@ function mvFileShow(it) {
     $('mvSeek').classList.remove('hide');
     mvPicture(it.kind === 'a' ? thumbUrl(it.path, 0, 1280) : '');
     mv.fileStop = attachMedia(mtV, it.path, it.kind !== 'a', {
+      proxy: !!it.tint,
       ready() { if (mv.file !== me) return; mv.fileReady = true; mvNote(''); mtV.classList.toggle('hide', it.kind === 'a'); $('mtShot').disabled = $('mtBoard').disabled = it.kind === 'a'; mvFileDraw(); },
       wait(pct) { if (mv.file === me) mvNote(t('pv.preparing', {pct: Math.round(pct)})); },
       fail(text) { if (mv.file === me) mvNote(text); },

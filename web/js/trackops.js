@@ -174,5 +174,6 @@ function tkGapClose() {
   }
   if (d <= TK_EPS) { say('info', t('tk.gapClose'), t('tk.gapStuck')); return; }
   tkGapSel = null;
-  tkDo(() => moving.forEach(c => { c.at = Math.max(c.at - d, 0); }));
+  const f = tkFps();
+  tkDo(() => moving.forEach(c => { c.at = tkBackTo(c.at - d, f); }));
 }

@@ -153,7 +153,7 @@ function spMove(c, it, start) {
   if (c.marks) c.marks = c.marks.map(s => s - start).filter(s => s >= 0);
   if (c.kf) c.kf = Object.fromEntries(Object.entries(c.kf).map(([p, l]) => [p, l.map(k => ({...k, s: k.s - start}))]));
 }
-const spFree = (tr, c) => tr.clips.every(o => tkEnd(c) <= o.at + TK_EPS || c.at >= tkEnd(o) - TK_EPS);
+const spFree = (tr, c) => tr.clips.every(o => c.at < o.at ? tkEnd(c) <= o.at + tkSlack() : c.at > o.at && c.at >= tkEnd(o) - tkSlack());
 // дорожка для музыки: прошлая «Музыка», если там свободно, или пустая сразу под голосом, иначе новая на этом же месте
 function spRow(tr, c) {
   const i = tkTracks.indexOf(tr) + 1, next = tkTracks[i], name = t('sp.track');

@@ -76,13 +76,24 @@ function chromaMake() {
   gl.uniform1i(u.lut, 1);   // таблица на своём месте: две текстуры разного вида на одном нельзя
   return {cv, gl, u, lut: null};
 }
+// холст больше не нужен: видеокарта освобождается сразу, а не когда до него дойдёт сборщик мусора (браузер держит не больше 16 таких)
+function chromaDrop(src, l) {
+  l.cv.remove();
+  chromaLayers.delete(src);
+  if (!l.gl.isContextLost()) l.gl.getExtension('WEBGL_lose_context')?.loseContext();
+}
 function chromaLayer(src) {
   let l = chromaLayers.get(src);
-  if (l) return l;
+  if (l && !l.gl.isContextLost()) return l;
+  const seen = !!l;
+  if (l) chromaDrop(src, l);   // браузер отобрал видеокарту (много холстов, сон, сбой драйвера): старый холст остался бы чёрным
   l = chromaMake();
   if (!l) return null;
   chromaLayers.set(src, l);
   mvCv.appendChild(l.cv);
+  const cv = l.cv;
+  cv.addEventListener('webglcontextlost', () => { if (cv.isConnected) mvLook(); });
+  if (seen) return l;
   // на паузе кадр меняется только после перемотки или загрузки
   ['seeked', 'loadeddata', 'load'].forEach(n => src.addEventListener(n, () => mvLook()));
   return l;
@@ -175,7 +186,7 @@ function chromaShow(src, c, used) {
 // Что в этом кадре не показано, прячется; слой от удалённого элемента убирается совсем
 function chromaSweep(used) {
   for (const [src, l] of chromaLayers) {
-    if (!src.isConnected) { l.cv.remove(); chromaLayers.delete(src); }
+    if (!src.isConnected) chromaDrop(src, l);
     else if (!used.has(l.cv)) l.cv.classList.add('hide');
   }
 }

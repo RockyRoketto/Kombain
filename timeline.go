@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 	"unicode/utf8"
 )
 
@@ -277,12 +279,14 @@ type tlClip struct {
 	Clip
 	montClip
 	photo      bool
-	start, end int          // границы на дорожке, в кадрах
-	whole      int          // длина клипа в кадрах до меток вывода: плавность считается от неё
-	head       int          // сколько кадров клипа срезала метка начала
-	input      int          // номер входа ffmpeg
-	tin, tout  tlEdge       // переходы на краях, см. tlTransitions
-	pad        int          // сколько кадров стоп-кадра в начале: на стык не хватило файла
+	start, end int    // границы на дорожке, в кадрах
+	whole      int    // длина клипа в кадрах до меток вывода: плавность считается от неё
+	head       int    // сколько кадров клипа срезала метка начала
+	input      int    // номер входа ffmpeg
+	tin, tout  tlEdge // переходы на краях, см. tlTransitions
+	pad        int    // сколько кадров стоп-кадра в начале: на стык не хватило файла
+	joinIn     bool   // на краю клипа переход: плавность он заменяет, даже если метка вывода оставила переход за кадром
+	joinOut    bool
 	noise      noiseProfile // шум файла, если у клипа включено «Убрать шум»
 	lut        string       // временный .cube для ffmpeg с учтённой силой (tlLuts)
 	cmdAt      float64      // у корректировки: секунда ролика, с которой она идёт; к ней прибавляются метки sendcmd
@@ -353,6 +357,9 @@ func tlRead(ctx context.Context, ffm string, p Project) ([][]tlClip, error) {
 				si, ok := known[c.Path]
 				if !ok {
 					si = probe(ctx, ffm, c.Path)
+					if si.video && si.audio {
+						si.last = lastFrame(ctx, ffm, c.Path, si.dur, si.start)
+					}
 					known[c.Path] = si
 				}
 				if !si.video && !si.audio {
@@ -482,6 +489,13 @@ func tlPlace(tracks [][]tlClip, fps float64) ([][]tlClip, int) {
 		out = append(out, kept)
 	}
 	tlAdjTrim(out, total)
+	for t, list := range out { // по целому монтажу: после tlCut сосед и сам переход уже могли уйти
+		full := slices.Clone(list)
+		tlTransitions([][]tlClip{full}, fps)
+		for i := range list {
+			out[t][i].joinIn, out[t][i].joinOut = full[i].tin.n > 0, full[i].tout.n > 0
+		}
+	}
 	return out, total
 }
 
@@ -519,8 +533,9 @@ func tlCut(tracks [][]tlClip, fps float64, a, b int) (out [][]tlClip, found bool
 				c.cut = float64(hi-lo) / fps
 				c.si.dur = c.cut
 			case c.Reverse: // кадры идут от конца куска: до метки начала лежит его конец, после метки конца его начало
-				c.from += rest
+				end := c.from + length - skip
 				c.cut = max(length-skip-rest, c.Speed/fps)
+				c.from = max(end-c.cut, 0) // при скорости последний кадр бывает неполным: держится конец куска, а не начало
 			default:
 				c.from += skip
 				c.cut = max(length-skip, c.Speed/fps)
@@ -555,7 +570,30 @@ func timelineInfo(ctx context.Context, ffm string, p Project, f Format) (srcInfo
 			return srcInfo{}, err
 		}
 	}
-	return tlPlan(tracks, p, f)
+	si, err := tlPlan(tracks, p, f)
+	if strings.Contains(si.graph, tlUntag) && !knowsAlphaMode(ffm) {
+		si.graph = strings.ReplaceAll(si.graph, ","+tlUntag, "")
+	}
+	return si, err
+}
+
+// tlUntag: premultiply помечает кадры «цвет умножен на прозрачность», и пометка остаётся, даже когда прозрачности уже нет. Слой с тенью
+// или прозрачностью поверх такого клипа ffmpeg складывал с ним как умноженный: тень заливала весь кадр. Снимается перед форматом без прозрачности.
+// Именно straight: с unspecified ffmpeg всё равно согласует вход под «умноженный» и делит цвет верхнего слоя пополам.
+const tlUntag = "setparams=alpha_mode=straight"
+
+var alphaModes sync.Map // путь и время ffmpeg → bool
+
+// knowsAlphaMode: старые сборки ffmpeg такой пометки не ставят и параметра не знают
+func knowsAlphaMode(ffm string) bool {
+	key, _ := fileKey(ffm)
+	if v, ok := alphaModes.Load(key); ok {
+		return v.(bool)
+	}
+	out, _ := runQuiet(ffm, 15*time.Second, "-hide_banner", "-h", "filter=setparams")
+	known := strings.Contains(string(out), "alpha_mode")
+	alphaModes.Store(key, known)
+	return known
 }
 
 // tlNoise измеряет шум файлов, у клипов которых включено «Убрать шум»
@@ -654,7 +692,8 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 		return srcInfo{}, err
 	}
 	tlTransitions(tracks, fps)
-	var anyAudio, anyVideo, alpha, deep bool
+	var anyAudio, anyVideo, alpha, deep, hdr, seenVideo bool
+	gamut := ""
 	keep := tlKeepsAlpha(f)
 	var first string
 	for _, list := range tracks {
@@ -668,6 +707,17 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 			anyVideo = anyVideo || c.si.video
 			alpha = alpha || c.clear(keep)
 			deep = deep || (c.si.video && c.si.deep)
+			if c.si.video && c.Adj == nil {
+				hdr = hdr || c.si.hdr
+				if !c.photo { // общая для всех видео, иначе обычная
+					if !seenVideo {
+						gamut = c.si.gamut
+					} else if gamut != c.si.gamut {
+						gamut = ""
+					}
+					seenVideo = true
+				}
+			}
 		}
 	}
 	if first == "" { // одни пустые композиции
@@ -692,12 +742,14 @@ func tlPlan(tracks [][]tlClip, p Project, f Format) (srcInfo, error) {
 		if err != nil {
 			return srcInfo{}, err
 		}
-		if adj && !keep && f.Kind != "anim" { // прозрачности в файле не будет: корректировка видит то же, что зритель, слои на чёрном
+		// Прозрачности в файле не будет: слои ложатся на чёрное, как в просмотре. Иначе кодек просто отбросил бы её, и полупрозрачное
+		// над пустотой (тень, край текста, ProRes 4444) вышло бы сплошным. GIF прозрачность хранит, но без полутонов.
+		if !keep && f.Kind != "anim" && (adj || f.Kind != "gif") {
 			alpha = false
 		}
 	}
 
-	si := srcInfo{w: w, h: h, fps: fps, still: still, video: wantV, audio: wantA, dur: float64(total) / fps, alpha: wantV && (alpha || p.glass)}
+	si := srcInfo{w: w, h: h, fps: fps, still: still, video: wantV, audio: wantA, dur: float64(total) / fps, alpha: wantV && (alpha || p.glass), hdr: hdr, gamut: gamut}
 	if err := b.take(tracks, w, h, false, wantV, wantA); err != nil {
 		return srcInfo{}, err
 	}
@@ -789,7 +841,11 @@ func tlInput(c tlClip, fps float64) []string {
 		return append(a, "-loop", "1", "-framerate", rateStr(fps), "-t", secs(c.cut), "-i", c.path)
 	}
 	lead := c.lead(fps)
-	return append(a, "-ss", secs(c.from-lead), "-t", secs(c.cut+lead), "-i", c.path)
+	h := c.hold(fps)
+	if ss := c.from - lead - h.back; ss > 0 {
+		a = append(a, "-ss", secs(ss))
+	}
+	return append(a, "-t", secs(h.read), "-i", c.path)
 }
 
 // tlVideoGraph: у каждой дорожки своя склейка, потом они ложатся друг на друга.
@@ -821,6 +877,7 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 			mainFmt = "yuv444p10le"
 		}
 	}
+	exact := alpha && deep // сводит tlOver10
 	var graph []string
 	under := ""
 	for n, lay := range layers {
@@ -892,7 +949,7 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 			if !c.si.video {
 				continue
 			}
-			if !bottom && blend == "" && len(join) == 0 {
+			if !bottom && blend == "" && !exact && len(join) == 0 {
 				pos, first = c.start, c.start
 			}
 			if c.start > pos {
@@ -918,7 +975,7 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 			}
 			pos = c.end
 		}
-		if (bottom || blend != "") && pos < total { // blend ждёт кадры обоих входов, поэтому слой с режимом идёт всю длину монтажа
+		if (bottom || blend != "" || exact) && pos < total { // blend и maskedmerge ждут кадры обоих входов, поэтому такой слой идёт всю длину монтажа
 			join = append(join, empty(total-pos))
 		}
 		out := "[t" + l + "]"
@@ -952,7 +1009,12 @@ func tlVideoGraph(tracks [][]tlClip, w, h int, fps float64, total int, alpha, de
 			graph = append(graph, tlBlendGraph(under, out, base, top, l, upperFmt, rgb, blend)...)
 			under, out = base, top
 		}
-		graph = append(graph, under+out+"overlay=format=auto:eof_action=pass"+next)
+		if exact { // время — номер кадра, как в tlAdjGraph: разошедшиеся метки добавили бы лишние кадры
+			tb := "settb=1/" + rateStr(fps) + ",setpts=N,"
+			graph = append(graph, tlOver10(under+tb, out+tb, l)+",settb=AVTB"+next)
+		} else {
+			graph = append(graph, under+out+"overlay=format=auto:eof_action=pass"+next)
+		}
 		under = next
 	}
 	if last := len(graph) - 1; h >= hdLines && tag == "" { // цвет вложенной композиции переведёт внешний монтаж
@@ -1054,6 +1116,26 @@ func tlWeakGraph(in, color, mask, id, pix, rgb string) []string {
 	}
 }
 
+// tlOver10: слой top поверх under в 10 битах, когда прозрачны оба. Свой overlay для этого у ffmpeg есть, но цвет там, где под слоем
+// не сплошное, он делит на 255 вместо 1023: полупрозрачное над пустотой выходило вчетверо темнее. Здесь то же сведение через маску:
+// нижнее умножено на свою прозрачность, у верхнего она в маске. Считается в RGB, прозрачность отдельно, как в tlLightGraph:
+// фильтр premultiply помечает поток «умноженным», и новый ffmpeg сам умножил бы соседние входы ещё раз. Оба входа идут кадр в кадр одинаковой длины.
+func tlOver10(under, top, id string) string {
+	n := func(s string) string { return "[" + s + id + "]" }
+	const pix, rgb = "yuva444p10le", "gbrp10le"
+	parts := func(in, color, a1, a2 string) string { // цвет, прозрачность тремя каналами и она же одним
+		return in + "format=" + pix + ",split=2" + n(color+"x") + n(color+"y") + ";" + n(color+"x") + "scale,format=" + rgb + n(color) + ";" +
+			n(color+"y") + "alphaextract,format=gray10le,split=2" + n(a1+"x") + n(a2) + ";" + n(a1+"x") + "scale,format=" + rgb + n(a1) + ";"
+	}
+	return parts(top, "qt", "qm", "qa") + parts(under, "qu", "qp", "qb") +
+		n("qu") + n("qp") + "blend=all_mode=multiply" + n("qw") + ";" +
+		n("qw") + n("qt") + n("qm") + "maskedmerge" + n("qr") + ";" +
+		n("qb") + n("qa") + "blend=all_mode=screen,split=2" + n("qs") + n("qz") + ";" +
+		n("qs") + "scale,format=" + rgb + n("qd") + ";" +
+		n("qr") + n("qd") + "blend=all_mode=divide" + n("qv") + ";" +
+		n("qv") + n("qz") + "alphamerge,scale,format=" + pix
+}
+
 // tlLightGraph: plus-lighter в монтаже с прозрачностью. Складываются цвет, умноженный на прозрачность, и сама прозрачность:
 // на прозрачном слой остаётся собой, на непрозрачном светит.
 func tlLightGraph(under, top, out, l, pix, rgb string) []string {
@@ -1076,8 +1158,9 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 	keyed, graded := c.KeyColor != "", c.graded()
 	deep := c.deepColor()
 	if c.si.matrix != "" { // до всех переводов в RGB
-		chain = append(chain, "setparams=colorspace="+c.si.matrix)
+		chain = append(chain, matrixTag(c.si.matrix))
 	}
+	chain = append(chain, c.held(fps)...) // до всего, что смотрит на время кадра
 	if keyed {
 		chain = append(chain, c.keyChain()...)
 	}
@@ -1087,7 +1170,7 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 	// ключи кадрирования тоже требуют слоя с прозрачностью: полосы встают с точностью до точки, без огрубления цвета 4:2:0
 	fx := c.Blur > 0 || c.ShadowA > 0 || c.Keys.fxKeyed() || c.Keys.cropKeyed()
 	if keyed && flat && !fx { // с эффектами чёрное подставляется после них
-		chain = append(chain, "format=yuva444p", "premultiply=inplace=1")
+		chain = append(chain, "format=yuva444p", "premultiply=inplace=1", tlUntag)
 	}
 	faded := c.faded()
 	if (keyed || graded || fx || faded) && pix == "" {
@@ -1114,6 +1197,10 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 		box.X, box.Y, box.W, box.H = tlFitBox(cw, ch, w, h)
 	}
 	anim = anim && box.W > 0
+	room := 0
+	if fx {
+		room = tlRoom(c, box, w, h, anim)
+	}
 	// под прозрачным у композиции лежит чёрное: без premultiply масштаб и поворот подмешали бы его к краям
 	cw, ch := c.size()
 	soft := c.sub != nil && (anim || box.W > 0 || cw != w || ch != h)
@@ -1132,10 +1219,10 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 	var layer kfLayer
 	if anim { // место на кадре ставится позже, на каждом кадре клипа
 		var prep []string
-		prep, layer = kfPrep(c, box, w, h, fps, boxBg)
+		prep, layer = kfPrep(c, box, w, h, room, fps, boxBg)
 		chain = append(chain, prep...)
 	} else if box.W > 0 {
-		chain = append(chain, tlBoxChain(box, w, h, boxBg)...)
+		chain = append(chain, tlBoxChain(tlGrow(box, w, h, room), w+2*room, h+2*room, boxBg)...)
 	} else if cw != w || ch != h {
 		chain = append(chain, fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=%s", w, h, w, h, boxBg))
 	}
@@ -1144,9 +1231,9 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 	}
 	late := anim || c.Keys.fxKeyed() // эффекты с ключами считаются после выбора кадров клипа: у них время в кадрах клипа
 	effects := func() {
-		chain = append(chain, tlFxChain(c, w, h, fps, work, !anim && box.W > 0)...)
+		chain = append(chain, tlFxChain(c, w, h, room, fps, work, !anim && box.W > 0)...)
 		if bg == "black" { // под слоем ничего нет: прозрачное становится чёрным
-			chain = append(chain, "premultiply=inplace=1")
+			chain = append(chain, "premultiply=inplace=1", tlUntag)
 		}
 		chain = append(chain, "format="+pix)
 	}
@@ -1154,7 +1241,8 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 		effects()
 	}
 	rate := rateStr(fps)
-	chain = append(chain, "setsar=1", "fps="+rate)
+	chain = append(chain, "setsar=1")
+	chain = append(chain, "fps="+rate)
 	if c.Reverse {
 		chain = append(chain, "reverse")
 	}
@@ -1171,7 +1259,7 @@ func tlClipChain(c tlClip, w, h int, fps float64, pix, bg string, flat bool) str
 		"setpts=PTS-STARTPTS")
 	if anim {
 		box.Keys = c.Keys
-		chain = append(chain, kfPlace(tlClip{Clip: box, montClip: c.montClip, head: c.head - c.tin.ext()}, layer, w, h, fps)...)
+		chain = append(chain, kfPlace(tlClip{Clip: box, montClip: c.montClip, head: c.head - c.tin.ext()}, layer, w, h, room, fps)...)
 		unsoft()
 	}
 	if fx && late {
@@ -1195,6 +1283,20 @@ func tlSpeed(speed, lead float64, rate string) []string {
 		return []string{"settb=AVTB", fmt.Sprintf("setpts=(PTS-%s/TB)/%s-0.001/(%s*TB)", secs(lead), s, rate), fps + ":start_time=0"}
 	}
 	return []string{"settb=AVTB", fmt.Sprintf("setpts=PTS/%s-0.001/(%s*TB)", s, rate), fps}
+}
+
+// hold: как читать файл, если клип заходит туда, где картинки ещё или уже нет (hold.go)
+func (c tlClip) hold(fps float64) srcHold {
+	lead := c.lead(fps)
+	return c.si.hold(c.from-lead, c.cut+lead, fps, c.Reverse)
+}
+
+// held: фильтры первого и последнего кадра. У фото, масок и композиций картинка есть всегда.
+func (c tlClip) held(fps float64) []string {
+	if c.photo || c.Adj != nil || c.sub != nil {
+		return nil
+	}
+	return c.hold(fps).video
 }
 
 // lead: у клипа со скоростью метка вывода или стык с переходом попадают и между кадрами файла. Показывать надо кадр, который уже идёт,
@@ -1230,12 +1332,61 @@ func tlOpChain(c tlClip, w, h int, fps float64, pix string, deep, flat bool) []s
 	chain := []string{fmt.Sprintf("format=%s,split=3%s%s%s;%sscale=2:2,format=%s,geq=lum=%s,scale=%d:%d:flags=neighbor%s;%salphaextract,format=%s%s;%s%sblend=all_mode=multiply%s;%s%salphamerge",
 		work, l("oa"), l("ob"), l("oc"), l("oc"), gray, val, w, h, l("om"), l("ob"), gray, l("ox"), l("ox"), l("om"), l("oy"), l("oa"), l("oy"))}
 	if flat {
-		chain = append(chain, "premultiply=inplace=1")
+		chain = append(chain, "premultiply=inplace=1", tlUntag)
 	}
 	if pix != "" {
 		chain = append(chain, "format="+pix)
 	}
 	return chain
+}
+
+// tlRoom: поле вокруг кадра для размытия и тени. Слой, который заходит за край кадра, раньше обрезался по кадру ещё до них, и у края
+// он таял, а тень оттуда пропадала. С полем эффекты видят слой целиком, как в просмотре, лишнее срезается после. 0 — поле не нужно.
+func tlRoom(c tlClip, box Clip, w, h int, anim bool) int {
+	k := c.Keys
+	peak := func(list []Key, static float64) float64 {
+		for i, x := range list {
+			if v := math.Abs(x.V); i == 0 || v > static {
+				static = v
+			}
+		}
+		return math.Abs(static)
+	}
+	blur, shade := peak(k.blur(), c.Blur), 0.0
+	if c.ShadowA > 0 || len(k.shadowA()) > 0 {
+		shade = 3.5*peak(k.shadowB(), c.ShadowB) + max(peak(k.shadowX(), c.ShadowX), peak(k.shadowY(), c.ShadowY))
+	}
+	if blur == 0 && shade == 0 {
+		return 0
+	}
+	if !anim {
+		a := box.Rot * math.Pi / 180
+		bw, bh := box.W*float64(w), box.H*float64(h)
+		dx := (math.Abs(bw*math.Cos(a)) + math.Abs(bh*math.Sin(a))) / 2
+		dy := (math.Abs(bw*math.Sin(a)) + math.Abs(bh*math.Cos(a))) / 2
+		cx, cy := (box.X+box.W/2)*float64(w), (box.Y+box.H/2)*float64(h)
+		// размытый слой, уходящий за кадр дальше 2σ, верно считается и без поля (tlFxChain)
+		far := 2 * blur * float64(h)
+		if shade > 0 || len(k.blur()) > 0 || box.Rot != 0 || box.cropped() {
+			far = math.Inf(1)
+		}
+		fine := func(out float64) bool { return out < 1 || out >= far }
+		if fine(dx-cx) && fine(cx+dx-float64(w)) && fine(dy-cy) && fine(cy+dy-float64(h)) {
+			return 0
+		}
+	}
+	return int(math.Ceil((3.5*blur+shade)*float64(h)/2))*2 + 2
+}
+
+// tlGrow: та же рамка в долях кадра с полем room
+func tlGrow(c Clip, w, h, room int) Clip {
+	if room == 0 {
+		return c
+	}
+	m, fw, fh := float64(room), float64(w+2*room), float64(h+2*room)
+	c.X, c.W = (c.X*float64(w)+m)/fw, c.W*float64(w)/fw
+	c.Y, c.H = (c.Y*float64(h)+m)/fh, c.H*float64(h)/fh
+	return c
 }
 
 const tlMaxBlur = 0.2 // размытие и мягкость тени: σ не больше этой доли высоты кадра
@@ -1245,9 +1396,10 @@ const tlMaxBlur = 0.2 // размытие и мягкость тени: σ не 
 // Ключи (Keys.B, SA, SX, SY, SB): смещение тени — выражение в crop (x и y он считает на каждом кадре), σ размытия и непрозрачность
 // тени шлёт sendcmd на ходу (gblur и lutrgb принимают новые значения), см. tlFxCmds. Фильтры с командами названы через @, чтобы команды не задели чужие.
 // still — рамка слоя на месте (без ключей): с тех сторон, где он выходит за кадр, край не тает, как в просмотре.
-func tlFxChain(c tlClip, w, h int, fps float64, pix string, still bool) []string {
+func tlFxChain(c tlClip, w, h, room int, fps float64, pix string, still bool) []string {
 	var chain []string
 	k := c.Keys
+	fw, fh := w+2*room, h+2*room                                                                        // кадр вместе с полем
 	sigma := func(v float64) string { return strconv.FormatFloat(max(v*float64(h), 0.01), 'f', 3, 64) } // нулевое σ gblur считает ошибкой
 	margin := func(s, off float64) int { return int(math.Ceil((3.5*s+math.Abs(off))*float64(h))) + 2 }
 	var cmds []fxCmd
@@ -1273,9 +1425,12 @@ func tlFxChain(c tlClip, w, h int, fps float64, pix string, still bool) []string
 	if c.Blur > 0 || len(k.blur()) > 0 {
 		f := track(k.blur(), c.Blur)
 		m := margin(top(k.blur(), c.Blur), 0)
+		if room > 0 { // поле уже есть, и в нём сам слой
+			m = 0
+		}
 		// без поля gblur повторяет крайние точки: для слоя, уходящего за кадр дальше 2σ, это и есть вид из браузера
 		ml, mr, mt, mb := m, m, m, m
-		if over := 2 * c.Blur; still && len(k.blur()) == 0 && c.Rot == 0 && c.CropL+c.CropT+c.CropR+c.CropB == 0 {
+		if over := 2 * c.Blur; still && room == 0 && len(k.blur()) == 0 && c.Rot == 0 && c.CropL+c.CropT+c.CropR+c.CropB == 0 {
 			ox := over * float64(h) / float64(w) // σ считается от высоты кадра
 			if c.X <= -ox {
 				ml = 0
@@ -1296,9 +1451,9 @@ func tlFxChain(c tlClip, w, h int, fps float64, pix string, still bool) []string
 			cmds = append(cmds, fxCmd{name, []string{"sigma", "sigmaV"}, func(n int) string { return sigma(f(n)) }})
 		}
 		chain = append(chain, "premultiply=inplace=1", // иначе цвет прозрачных полей затемняет край
-			fmt.Sprintf("pad=%d:%d:%d:%d:color=black@0", w+ml+mr, h+mt+mb, ml, mt),
+			fmt.Sprintf("pad=%d:%d:%d:%d:color=black@0", fw+ml+mr, fh+mt+mb, ml, mt),
 			name+"=sigma="+sigma(f(0))+":sigmaV="+sigma(f(0))+":steps=3",
-			fmt.Sprintf("crop=%d:%d:%d:%d", w, h, ml, mt),
+			fmt.Sprintf("crop=%d:%d:%d:%d", fw, fh, ml, mt),
 			"unpremultiply=inplace=1")
 	}
 	if c.ShadowA > 0 || len(k.shadowA()) > 0 {
@@ -1329,9 +1484,16 @@ func tlFxChain(c tlClip, w, h int, fps float64, pix string, still bool) []string
 			soft = "," + name + "=sigma=" + sigma(fb(0)) + ":sigmaV=" + sigma(fb(0)) + ":steps=3"
 		}
 		a, s, o := fmt.Sprintf("[fa%d]", c.input), fmt.Sprintf("[fb%d]", c.input), fmt.Sprintf("[fc%d]", c.input)
-		chain = append(chain, fmt.Sprintf("split=2%s%s;%sformat=rgba,pad=%d:%d:%d:%d:color=black@0,%s=r=%d:g=%d:b=%d:a=val*%s%s,crop=%d:%d:%s:%s,format=%s%s;%s%soverlay=format=auto,format=%s",
-			a, s, a, w+2*m, h+2*m, m, m, lut, r, g, b, strconv.FormatFloat(fa(0), 'f', 4, 64), soft, w, h,
-			shift(k.shadowX(), c.ShadowX), shift(k.shadowY(), c.ShadowY), pix, o, o, s, pix))
+		over := o + s + "overlay=format=auto"
+		if strings.Contains(pix, "10") {
+			over = tlOver10(o, s, strconv.Itoa(c.input))
+		}
+		chain = append(chain, fmt.Sprintf("split=2%s%s;%sformat=rgba,pad=%d:%d:%d:%d:color=black@0,%s=r=%d:g=%d:b=%d:a=val*%s%s,crop=%d:%d:%s:%s,format=%s%s;%s,format=%s",
+			a, s, a, fw+2*m, fh+2*m, m, m, lut, r, g, b, strconv.FormatFloat(fa(0), 'f', 4, 64), soft, fw, fh,
+			shift(k.shadowX(), c.ShadowX), shift(k.shadowY(), c.ShadowY), pix, o, over, pix))
+	}
+	if room > 0 {
+		chain = append(chain, fmt.Sprintf("crop=%d:%d:%d:%d", w, h, room, room))
 	}
 	if cmd := tlFxCmds(cmds, c.shown(), fps, 0); cmd != "" {
 		chain = append([]string{cmd}, chain...)
@@ -1406,10 +1568,10 @@ func tlKeyChain(c Clip) []string {
 	return chain
 }
 
-// keyChain: удаление фона клипа. colorkey пишет прозрачность заново, а у композиции она своя: их надо перемножить, как в просмотре.
+// keyChain: удаление фона клипа. colorkey пишет прозрачность заново, а у композиции и у файла с прозрачностью она своя: их надо перемножить, как в просмотре.
 func (c tlClip) keyChain() []string {
 	chain := tlKeyChain(c.Clip)
-	if c.sub == nil {
+	if c.sub == nil && !c.si.alpha {
 		return chain
 	}
 	l := func(s string) string { return fmt.Sprintf("[%s%d]", s, c.input) }
@@ -1435,19 +1597,20 @@ func tlGradeChain(c tlClip, fps float64, deep bool) []string {
 	}
 	k := c.Keys
 	keyed := k.gradeKeyed()
+	var tracks [6][]Key
+	for i := range tracks {
+		tracks[i] = c.kfTrack(k.pickG(i))
+	}
 	// значения в секунду t от начала кадров клипа
 	at := func(t float64) (bri, con, mid, sat, temp, tint float64) {
-		s := c.from + t // секунда файла: -ss ставит начало на метку клипа
-		if c.photo {
-			s = t + float64(c.head)/fps
-		}
-		v := func(list []Key, static float64) float64 {
-			if len(list) == 0 {
+		s := c.keyTime(t, fps)
+		v := func(i int, static float64) float64 {
+			if len(tracks[i]) == 0 {
 				return static
 			}
-			return kfAt(list, s)
+			return kfAt(tracks[i], s)
 		}
-		return v(k.pickG(0), c.ColBri), v(k.pickG(1), c.ColCon), v(k.pickG(2), c.ColMid), v(k.pickG(3), c.ColSat), v(k.pickG(4), c.ColTemp), v(k.pickG(5), c.ColTint)
+		return v(0, c.ColBri), v(1, c.ColCon), v(2, c.ColMid), v(3, c.ColSat), v(4, c.ColTemp), v(5, c.ColTint)
 	}
 	curve := func(gain, bri, con, mid float64) string {
 		return fmt.Sprintf("maxval*clip((pow(clip(val/maxval*%s,0,1),%s)-0.5)*%s+0.5+(%s),0,1)+0.5",
@@ -1530,10 +1693,10 @@ func tlFades(c tlClip, fps float64, fade, setpts string, alpha bool) []string {
 	head := float64(c.head) / fps
 	shownTo := head + float64(c.frames())/fps
 	in, out := min(c.FadeIn, whole), min(c.FadeOut, whole)
-	if c.tin.n > 0 { // край с переходом: плавность заменяет он
+	if c.joinIn { // край с переходом: плавность заменяет он
 		in = 0
 	}
-	if c.tout.n > 0 {
+	if c.joinOut {
 		out = 0
 	}
 	shift := float64(c.head-c.tin.ext()) / fps // у стыка клип начинается раньше своего места
@@ -1619,6 +1782,10 @@ func tlBoxChain(c Clip, w, h int, bg string) []string {
 	return append(chain, fmt.Sprintf("pad=%d:%d:%d:%d:color=%s", w, h, vx, vy, bg))
 }
 
+// tlEven: метки времени звука подряд, по счёту отсчётов. adelay даёт всей добавленной тишине одну метку, дальше её отбрасывали,
+// и звук ролика начинался с дыры: плеер её пропускал по меткам, а другие программы сдвигали весь звук к началу.
+const tlEven = "asetpts=N/SR/TB"
+
 // tlAudioGraph: каждый клип встаёт на своё место задержкой, потом всё смешивается. Сумма не приглушается:
 // громкость клипа не должна зависеть от числа клипов на других дорожках. Где звуки накладываются, пики сдерживает лимитер.
 // tag — как у tlVideoGraph. Во вложенной композиции лимитера нет: сумму сдержит внешний монтаж.
@@ -1632,7 +1799,14 @@ func tlAudioGraph(tracks [][]tlClip, fps float64, total int, tag string) []strin
 				continue
 			}
 			sounds = append(sounds, c)
-			chain := []string{"asetpts=PTS-STARTPTS", fmt.Sprintf("aformat=sample_rates=%d:channel_layouts=stereo", tlAudioHz)}
+			// дыры в звуке файла и его поздний старт становятся тишиной: иначе скорость и реверс сдвинули бы остальное
+			chain := []string{fmt.Sprintf("aresample=%d:async=1:first_pts=0", tlAudioHz), fmt.Sprintf("aformat=sample_rates=%d:channel_layouts=stereo", tlAudioHz)}
+			if h := c.hold(fps); !c.photo && c.sub == nil { // файл прочитан с запасом или его звук начинается позже
+				if h.shift != "" {
+					chain = append([]string{h.shift}, chain...)
+				}
+				chain = append(chain, h.sound...)
+			}
 			if lead := c.lead(fps); lead > 0 { // картинке нужен целый кадр, звуку лишнее
 				chain = append(chain, "atrim=start="+secs(lead), "asetpts=PTS-STARTPTS")
 			}
@@ -1647,7 +1821,7 @@ func tlAudioGraph(tracks [][]tlClip, fps float64, total int, tag string) []strin
 				fmt.Sprintf("atrim=end_sample=%d", samples(c.shown()-c.pad)),
 				"asetpts=PTS-STARTPTS")
 			if c.pad > 0 { // начало стыка, на которое не хватило файла: тишина
-				chain = append(chain, fmt.Sprintf("adelay=delays=%dS:all=1", samples(c.pad)))
+				chain = append(chain, fmt.Sprintf("adelay=delays=%dS:all=1,"+tlEven, samples(c.pad)))
 			}
 			chain = append(chain, levelChain(c.Level)...)
 			if c.Keys != nil && len(c.Keys.V) > 0 {
@@ -1657,7 +1831,7 @@ func tlAudioGraph(tracks [][]tlClip, fps float64, total int, tag string) []strin
 			}
 			chain = append(chain, tlFades(c, fps, "afade", "asetpts", false)...)
 			chain = append(chain, tlTransFades(c, fps)...)
-			chain = append(chain, fmt.Sprintf("adelay=delays=%dS:all=1", samples(c.start-c.tin.ext())))
+			chain = append(chain, fmt.Sprintf("adelay=delays=%dS:all=1,"+tlEven, samples(c.start-c.tin.ext())))
 			label := fmt.Sprintf("[s%s%d]", tag, len(mix))
 			graph = append(graph, c.audio()+strings.Join(chain, ",")+label)
 			mix = append(mix, label)
@@ -1674,7 +1848,9 @@ func tlAudioGraph(tracks [][]tlClip, fps float64, total int, tag string) []strin
 	}
 	limiter := ""
 	if tag == "" && (loud || tlSoundsMeet(sounds)) {
-		limiter = "alimiter=level=0:limit=0.95:latency=1,"
+		// Тишина до конца ролика добавляется до лимитера и с запасом: после него apad не срабатывал, звук кончался раньше картинки,
+		// а MXF вместе с ним терял последние кадры. Последние 5 мс лимитер с latency оставляет у себя.
+		limiter = "apad=whole_dur=" + secs(float64(total)/fps+0.1) + ",alimiter=level=0:limit=0.95:latency=1,"
 	}
 	return append(graph, fmt.Sprintf("%samix=inputs=%d:duration=longest:normalize=0,%s%s", strings.Join(mix, ""), len(mix), limiter, tail))
 }

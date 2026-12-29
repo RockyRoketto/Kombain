@@ -226,7 +226,8 @@ async function mtShapeSeqMake(x, c, stale) {
   return {path: r.path, n, fps, urls};
 }
 const mtShapeTurn = new Map();
-async function mtShapeRedraw(c) {
+const mtShapeRedraw = c => mtDrawn(mtShapePaint(c));   // textclip.js
+async function mtShapePaint(c) {
   const turn = (mtShapeTurn.get(c.id) || 0) + 1, x = c.shape;
   mtShapeTurn.set(c.id, turn);
   const stale = () => { const now = tkAnyClip(c.id); return !now || now.shape !== x || mtShapeTurn.get(c.id) !== turn; };

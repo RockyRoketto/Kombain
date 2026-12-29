@@ -133,6 +133,7 @@ func tlSubOf(d Comp, tracks [][]tlClip) *tlSub {
 			if c.si.video {
 				s.si.video = true
 				s.si.deep = s.si.deep || c.si.deep
+				s.si.hdr = s.si.hdr || c.si.hdr
 				s.clear = s.clear || c.clear(false)
 				s.soft = s.soft || c.clear(true)
 			}

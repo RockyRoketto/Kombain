@@ -243,17 +243,19 @@ function mvFlatDraw(g, c, src, at, d, sum = false) {
     g.globalCompositeOperation = mvfMode(c.blend);
   };
   g.save();
-  if (L && L.circle) {   // мягкий круг: слой на отдельном холсте, лишнее стирается
+  if (L && L.circle || c.shA && op < 1) {   // мягкий круг: слой на отдельном холсте, лишнее стирается. Тень полупрозрачного слоя тоже: сквозь него она не видна
     const cv = mvf.tmp || (mvf.tmp = document.createElement('canvas')), k = cv.getContext('2d');
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } else k.clearRect(0, 0, W, H);
     paint(k);
-    const N = 30, R = Math.hypot(W, H) / 2 * 2.5, fill = k.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R);
-    for (let j = 0; j <= N; j++) fill.addColorStop(j / N, `rgba(0,0,0,${Math.min(Math.max(L.circle(j / N * 2.5), 0), 1).toFixed(3)})`);
-    k.save();
-    k.globalCompositeOperation = 'destination-in';
-    k.fillStyle = fill;
-    k.fillRect(0, 0, W, H);
-    k.restore();
+    if (L && L.circle) {
+      const N = 30, R = Math.hypot(W, H) / 2 * 2.5, fill = k.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R);
+      for (let j = 0; j <= N; j++) fill.addColorStop(j / N, `rgba(0,0,0,${Math.min(Math.max(L.circle(j / N * 2.5), 0), 1).toFixed(3)})`);
+      k.save();
+      k.globalCompositeOperation = 'destination-in';
+      k.fillStyle = fill;
+      k.fillRect(0, 0, W, H);
+      k.restore();
+    }
     put();
     g.drawImage(cv, 0, 0);
   } else { put(); paint(g); }
@@ -373,7 +375,7 @@ function mvFlatShow(drawn) {
   const {cv, g} = mvf, d = mvCanvasDims(), k = Math.min(1, mvCv.clientWidth * (devicePixelRatio || 1) / d.w) / mvQual;
   const w = Math.max(Math.round(d.w * k), 2), h = Math.max(Math.round(d.h * k), 2);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  cv.style.zIndex = (top + 1) * 4 + 3;   // над всеми слоями своей дорожки (mvTrPlace)
+  cv.style.zIndex = (top + 1) * 4 + 4;   // над всеми слоями своей дорожки (mvTrPlace) и над плашкой цвета перехода (mvTrFrame): она в холсте уже есть
   mvFlat(tkTracks, g, tkAt, {top, drawn});
   cv.classList.remove('hide');
 }

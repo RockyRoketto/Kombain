@@ -255,8 +255,8 @@ function subFxKarPaint(span, cues, line, fx, at, s) {
   const o = layer && layer.getBoundingClientRect(), html = [];
   for (const {c, ch} of span._kar || []) {
     const u = at - c.a;
-    if (m === 'fill') {
-      for (const k of ch) k.el.style.setProperty('--kp', subFxKarEase((u - k.t) / k.d, smooth) * 100 + '%');
+    if (m === 'fill') {   // всегда равномерно: \\kf в ролике (subsKarFill) иначе не умеет
+      for (const k of ch) k.el.style.setProperty('--kp', subFxKarEase((u - k.t) / k.d, true) * 100 + '%');
       continue;
     }
     const tops = {};

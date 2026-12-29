@@ -17,10 +17,10 @@ function mtItem(path, size) {
   return it;
 }
 async function mtRead(it) {
-  const mi = await api('info', {path: it.path});
+  const mi = await api('info', {path: it.path, last: true});
   it.dur = mi.dur; it.w = mi.rotated ? mi.h : mi.w; it.h = mi.rotated ? mi.w : mi.h; it.fps = mi.fps;
   it.size = it.size || mi.size || 0;
-  it.audio = !!mi.acodec;
+  it.audio = !!mi.acodec; it.tint = !!mi.tint; it.last = mi.last || 0;   // tint: цвет верный только у копии (proxy.go, tagMisread)
   it.kind = IMAGES.test(it.name) ? 'p' : mi.vcodec && !mi.cover ? 'v' : mi.acodec ? 'a' : '';
   it.bad = !!mi.error || !it.kind || (it.kind !== 'p' && !(it.dur > 0));
   cmFresh();
@@ -1042,7 +1042,11 @@ function mtProject(d = tkMainDoc()) {
   return {project, dur: Math.max(b - a, 0), paths: own.flat().filter(c => mtInRange(c, d)).sort((x, y) => x.at - y.at).flatMap(c => mtPathsOf(c))};
 }
 const mtListOf = paths => [...new Map(paths.map(p => [mtKey(p), mtFile(p) || {path: p}])).values()];
-$('mtSend').onclick = () => {
+let mtSending = false;
+$('mtSend').onclick = async () => {
+  if (mtSending) return;
+  mtSending = true;
+  try { await mtDrawWait(); } finally { mtSending = false; }
   const m = tkMainDoc(), all = tkLiveOf(m);
   if (!all.length) { say('warn', t('start.emptyTitle'), t('mt.empty')); return; }
   const bad = all.flatMap(c => mtPathsOf(c)).map(mtFile).filter(it => it && it.bad);

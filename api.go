@@ -73,6 +73,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/info", s.api(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Path string `json:"path"`
+			Last bool   `json:"last"` // монтажу нужен ещё последний кадр
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		s.mu.Lock()
@@ -82,7 +83,11 @@ func (s *Server) routes() *http.ServeMux {
 			writeJSON(w, MediaInfo{Error: tr("err.ffmpegMissing")})
 			return
 		}
-		writeJSON(w, getMediaInfo(ffm, body.Path))
+		mi := getMediaInfo(ffm, body.Path)
+		if body.Last && mi.VCodec != "" && mi.ACodec != "" && !mi.Cover {
+			mi.Last = lastFrame(r.Context(), ffm, body.Path, mi.Dur, mi.start)
+		}
+		writeJSON(w, mi)
 	}))
 
 	// чем кодировать видео: что нашла пробная кодировка

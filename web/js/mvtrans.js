@@ -7,7 +7,9 @@
 // Переходы всех дорожек: id клипа → {i, o}, край {k: вид, h, cut}. У стыка h — половина перехода (столько за краем и столько до него),
 // у свободного края весь переход внутри клипа. all: и выключенные дорожки (плашки на дорожке, trpanel.js)
 function mvTrMap(all, tracks = tkTracks) {
-  const out = new Map(), ok = t => t && TK_TRANS.includes(t.k) && t.d > 0, dur = t => Math.min(t.d, TK_TRANS_MAX);
+  const out = new Map(), ok = t => t && TK_TRANS.includes(t.k) && t.d > 0;
+  // длины целыми кадрами и с тем же округлением, что в tlTransitions: иначе переход, ужатый под длину клипа, расходился с роликом на кадр
+  const f = tkFps(), fr = s => Math.floor(s * f + .5 + 1e-6), dur = (t, half = 1) => fr(Math.min(t.d, TK_TRANS_MAX) / half);
   for (const tr of tracks) {
     if (tr.off && !all) continue;
     const list = [...tr.clips].sort((a, b) => a.at - b.at), e = list.map(() => ({i: null, o: null}));
@@ -15,19 +17,18 @@ function mvTrMap(all, tracks = tkTracks) {
     const meet = (a, b) => !a.adj && !b.adj && Math.abs(tkEnd(a) - b.at) < mvJoinGap() && (tr.kind === 'a' || (a.blend || '') === (b.blend || ''));
     list.forEach((c, n) => {
       const prev = n > 0 && meet(list[n - 1], c), next = n + 1 < list.length && meet(c, list[n + 1]);
-      if (ok(c.trIn)) e[n].i = prev ? {k: c.trIn.k, h: dur(c.trIn) / 2, cut: true} : {k: c.trIn.k, h: dur(c.trIn), cut: false};
+      if (ok(c.trIn)) e[n].i = prev ? {k: c.trIn.k, h: dur(c.trIn, 2), cut: true} : {k: c.trIn.k, h: dur(c.trIn), cut: false};
       if (ok(c.trOut) && !next) e[n].o = {k: c.trOut.k, h: dur(c.trOut), cut: false};
       if (n > 0 && e[n].i && e[n].i.cut) e[n - 1].o = {...e[n].i};
     });
     // переходы клипа не заходят друг на друга, у стыка половина одна на двоих
     list.forEach((c, n) => {
-      const {i, o} = e[n], a = i ? i.h : 0, b = o ? o.h : 0, len = tkLen(c);
-      if (a + b > len) { if (i) i.h = a * len / (a + b); if (o) o.h = b * len / (a + b); }
+      const {i, o} = e[n], a = i ? i.h : 0, b = o ? o.h : 0, len = fr(tkEnd(c)) - fr(c.at);
+      if (a + b > len) { if (i) i.h = Math.floor(a * len / (a + b)); if (o) o.h = Math.floor(b * len / (a + b)); }
     });
     for (let n = 1; n < list.length; n++) if (e[n].i && e[n].i.cut) e[n].i.h = e[n - 1].o.h = Math.min(e[n].i.h, e[n - 1].o.h);
     list.forEach((c, n) => {
-      const {i, o} = e[n], half = .5 / tkFps();
-      const x = {i: i && i.h >= half ? i : null, o: o && o.h >= half ? o : null};
+      const s = x => x && x.h > 0 ? {...x, h: x.h / f} : null, x = {i: s(e[n].i), o: s(e[n].o)};
       if (x.i || x.o) out.set(c.id, x);
     });
   }
@@ -94,10 +95,10 @@ function mvTrLook(st) {
     const [ax, a0, a1] = part, [b0, b1] = me ? [a0, a1] : a0 === lo ? [a1, hi] : [lo, a0];
     L.poly = ax === 'x' ? MV_FAR_RECT(b0, lo, b1, hi) : MV_FAR_RECT(lo, b0, hi, b1);
   } else if (k.startsWith('slide')) {
-    // A уезжает, B въезжает следом; что ушло за кадр, срезано, как в движке
+    // A уезжает, B въезжает следом. Едет сам кадр: чего в нём не было видно, то и не покажется, как в движке
     const v = me ? -(1 - P) : P;
     [L.dx, L.dy] = {slideleft: [v, 0], slideright: [-v, 0], slideup: [0, v], slidedown: [0, -v]}[k];
-    L.poly = MV_FAR_RECT(0, 0, 1, 1);
+    L.poly = MV_FAR_RECT(L.dx, L.dy, L.dx + 1, L.dy + 1);
   } else if (k === 'circleopen' || k === 'circleclose') {
     // у xfade край круга мягкий: доля A = smoothstep(r + p)
     const open = k === 'circleopen', p = open ? (P - .5) * 3 : (.5 - P) * 3;

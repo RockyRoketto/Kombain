@@ -211,9 +211,10 @@ func secArg(v float64) string { return strconv.FormatFloat(v, 'f', 3, 64) }
 
 // sepInArgs: кусок файла в WAV ровно нужной длины. aresample: звук, который начинается позже картинки, остаётся на своём
 // месте; apad: звук короче картинки дополняется тишиной, иначе у клипа не хватило бы файла.
-func sepInArgs(src, wav string, start, length float64) []string {
-	return []string{"-ss", secArg(start), "-i", src, "-map", "0:a:0", "-vn", "-af", "aresample=async=1:first_pts=0,apad",
-		"-t", secArg(length), "-ar", strconv.Itoa(sepHz), "-ac", "2", "-c:a", "pcm_s16le", wav}
+func sepInArgs(mi MediaInfo, src, wav string, start, length float64) []string {
+	in, af := soundCut(mi, start, length)
+	return append(in, "-i", src, "-map", "0:a:0", "-vn", "-af", af+",apad",
+		"-t", secArg(length), "-ar", strconv.Itoa(sepHz), "-ac", "2", "-c:a", "pcm_s16le", wav)
 }
 
 // sepOutArgs: голос как есть, музыка — исходный звук минус голос
@@ -319,7 +320,7 @@ func sepRun(ctx context.Context, ffm, src, home, model string, from, to float64)
 	}
 	defer os.RemoveAll(dir)
 	in := func(name string) string { return filepath.Join(dir, name) }
-	if err := sepFFmpeg(ctx, ffm, sepInArgs(src, in("in.wav"), start, length)...); err != nil {
+	if err := sepFFmpeg(ctx, ffm, sepInArgs(getMediaInfo(ffm, src), src, in("in.wav"), start, length)...); err != nil {
 		return res, err
 	}
 	sepSet(func(st *sepStatus) { st.Stage = "wait" })

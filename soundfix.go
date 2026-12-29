@@ -199,10 +199,12 @@ func (p noiseProfile) chain(level int) []string {
 // soundLog прогоняет кусок звука через фильтры и отдаёт то, что напечатал ffmpeg
 func soundLog(ctx context.Context, ffm, src string, from, length float64, filters []string) (string, error) {
 	args := []string{"-hide_banner", "-nostdin", "-nostats"}
+	pre := []string{soundFormat}
 	if length > 0 {
-		args = append(args, "-ss", secs(from), "-t", secs(length))
+		in, af := soundCut(getMediaInfo(ffm, src), from, length)
+		args, pre = append(args, in...), []string{af, soundFormat}
 	}
-	args = append(args, "-i", src, "-map", "0:a:0", "-vn", "-af", strings.Join(append([]string{soundFormat}, filters...), ","), "-f", "null", "-")
+	args = append(args, "-i", src, "-map", "0:a:0", "-vn", "-af", strings.Join(append(pre, filters...), ","), "-f", "null", "-")
 	cmd := exec.CommandContext(ctx, ffm, args...)
 	hide(cmd)
 	var log strings.Builder

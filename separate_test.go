@@ -110,7 +110,7 @@ func TestSepSum(t *testing.T) {
 	}
 	// звук короче картинки
 	must("-f", "lavfi", "-i", "color=d=4:s=64x64:r=10", "-f", "lavfi", "-i", "sine=f=440:d=2:r=48000", "-c:a", "aac", p("a.mp4"))
-	must(sepInArgs(p("a.mp4"), p("in.wav"), 1, 3)...)
+	must(sepInArgs(MediaInfo{}, p("a.mp4"), p("in.wav"), 1, 3)...)
 	must("-f", "lavfi", "-i", "sine=f=900:d=3:r=44100", "-ac", "2", "-filter:a", "volume=0.5", p("voc.wav"))
 	must(sepOutArgs(p("in.wav"), p("voc.wav"), p("v.flac"), p("m.flac"))...)
 	must("-i", p("v.flac"), "-i", p("m.flac"), "-filter_complex", "amix=2:normalize=0", "-c:a", "pcm_s16le", p("sum.wav"))

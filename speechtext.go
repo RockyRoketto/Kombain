@@ -230,9 +230,10 @@ func speechPrune() {
 }
 
 // speechCutArgs: кусок звука файла. aresample: звук, который начинается позже картинки, остаётся на своём месте.
-func speechCutArgs(src string, from, to float64, rate, out string) []string {
-	return []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-ss", secArg(from), "-t", secArg(to - from), "-i", src, "-map", "0:a:0", "-vn",
-		"-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", rate, "-c:a", "pcm_s16le", "-f", "wav", out}
+func speechCutArgs(mi MediaInfo, src string, from, to float64, rate, out string) []string {
+	in, af := soundCut(mi, from, to-from)
+	return append(append([]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y"}, in...), "-i", src, "-map", "0:a:0", "-vn",
+		"-af", af, "-ac", "1", "-ar", rate, "-c:a", "pcm_s16le", "-f", "wav", out)
 }
 
 func speechRun(ctx context.Context, ffm string, q speechText) error {
@@ -253,7 +254,7 @@ func speechRun(ctx context.Context, ffm string, q speechText) error {
 	q.From = max(q.From-speechPad, 0)
 	q.To += speechPad
 	wav := filepath.Join(work, "audio.wav")
-	cmd := exec.CommandContext(ctx, ffm, speechCutArgs(q.Path, q.From, q.To, "16000", wav)...)
+	cmd := exec.CommandContext(ctx, ffm, speechCutArgs(getMediaInfo(ffm, q.Path), q.Path, q.From, q.To, "16000", wav)...)
 	hide(cmd)
 	if err := runTied(cmd); err != nil {
 		if ctx.Err() != nil {
@@ -303,7 +304,7 @@ func (s *Server) speechWavHandler(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	b, _ := runQuiet(ffm, soundLevelTimeout, speechCutArgs(p, from, to, "48000", "-")...)
+	b, _ := runQuiet(ffm, soundLevelTimeout, speechCutArgs(getMediaInfo(ffm, p), p, from, to, "48000", "-")...)
 	if len(b) == 0 {
 		http.NotFound(w, r)
 		return

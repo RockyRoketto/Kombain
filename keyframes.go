@@ -200,10 +200,11 @@ func kfExpr(list []Key, fps float64, T string) string {
 // kfLayer: размеры слоя на холсте: сам слой lw×lh с отступом m, холст pw×ph не меньше кадра
 type kfLayer struct{ lw, lh, pw, ph, m int }
 
+// room: сколько точек оставить вокруг кадра для эффектов (tlRoom).
 // kfPrep: слой с ключами до времени клипа: размер самой большой рамки, кадрирование, холст с запасом.
 // Срезанное кадрированием становится фоном, рамка при этом не меняется, как в tlBoxChain.
 // Ключи кадрирования: слой целиком на холсте, а срезанное закрашивают четыре полосы drawbox (kfCropBars).
-func kfPrep(tc tlClip, c Clip, w, h int, fps float64, bg string) ([]string, kfLayer) {
+func kfPrep(tc tlClip, c Clip, w, h, room int, fps float64, bg string) ([]string, kfLayer) {
 	even := func(v float64) int { return int(math.Round(v/2)) * 2 }
 	big := c.W
 	if len(c.Keys.W) > 0 {
@@ -213,7 +214,7 @@ func kfPrep(tc tlClip, c Clip, w, h int, fps float64, bg string) ([]string, kfLa
 		}
 	}
 	L := kfLayer{lw: max(even(big*float64(w)), 2), lh: max(even(big*c.H/c.W*float64(h)), 2), m: 2}
-	L.pw, L.ph = max(w, L.lw+2*L.m), max(h, L.lh+2*L.m)
+	L.pw, L.ph = max(w+2*room, L.lw+2*L.m), max(h+2*room, L.lh+2*L.m)
 	chain := []string{fmt.Sprintf("scale=%d:%d", L.lw, L.lh)}
 	if c.Keys.cropKeyed() {
 		chain = append(chain, fmt.Sprintf("pad=%d:%d:%d:%d:color=%s", L.pw, L.ph, L.m, L.m, bg))
@@ -229,13 +230,22 @@ func kfPrep(tc tlClip, c Clip, w, h int, fps float64, bg string) ([]string, kfLa
 	return append(chain, fmt.Sprintf("pad=%d:%d:%d:%d:color=%s", L.pw, L.ph, L.m+cl, L.m+ct, bg)), L
 }
 
-// fileSecond: секунда файла у кадра, который стоит в цепочке клипа до скорости и реверса на t секунд от первого кадра.
+// keyTime: секунда клипа на дорожке у кадра, который стоит в цепочке клипа до скорости и реверса на t секунд от первого кадра.
 // -ss ставит начало на метку клипа; у картинки время идёт от начала клипа с поправкой на метку начала вывода.
-func (c tlClip) fileSecond(t, fps float64) float64 {
+// Ключи берутся на времени дорожки (kfTrack): в реверсе плавность идёт от ключа, который раньше на дорожке, а не в файле.
+func (c tlClip) keyTime(t, fps float64) float64 {
 	if c.photo {
 		return t + float64(c.head)/fps
 	}
-	return c.from + t
+	s := c.from + t - c.From
+	if c.Reverse { // кадр начинается на дорожке там, где в файле кончается
+		n := c.Len
+		if n <= 0 {
+			n = c.srcLen()
+		}
+		s = n - s - 1/fps
+	}
+	return s / c.Speed
 }
 
 // kfCropBars: кадрирование по ключам. Каждая сторона — полоса drawbox фоновым цветом поверх слоя на холсте, её размеры sendcmd
@@ -244,12 +254,12 @@ func (c tlClip) fileSecond(t, fps float64) float64 {
 // ширина 0 у drawbox означает «во весь кадр».
 func kfCropBars(tc tlClip, c Clip, L kfLayer, fps float64, bg string) []string {
 	k := c.Keys
-	lists := [4][]Key{k.KL, k.KR, k.KT, k.KB}
+	lists := [4][]Key{tc.kfTrack(k.KL), tc.kfTrack(k.KR), tc.kfTrack(k.KT), tc.kfTrack(k.KB)}
 	stat := [4]float64{c.CropL, c.CropR, c.CropT, c.CropB}
 	// доли сторон в секунду t
 	sides := func(t float64) [4]float64 {
 		var v [4]float64
-		s := tc.fileSecond(t, fps)
+		s := tc.keyTime(t, fps)
 		for i := range v {
 			v[i] = stat[i]
 			if len(lists[i]) > 0 {
@@ -310,7 +320,7 @@ func (k *Keys) cropKeyed() bool { return k != nil && len(k.KL)+len(k.KR)+len(k.K
 
 // kfPlace: слой с ключами после времени клипа: углы холста на своё место в каждом кадре, потом кадр нужного размера.
 // Порядок как в просмотре (mvPlace): размер вокруг середины рамки, поворот вокруг неё же, место на кадре.
-func kfPlace(c tlClip, L kfLayer, w, h int, fps float64) []string {
+func kfPlace(c tlClip, L kfLayer, w, h, room int, fps float64) []string {
 	T := fmt.Sprintf("(in+%d)", c.head-1) // in у perspective считает кадры с единицы
 	prop := func(list []Key, static float64) string {
 		if len(list) == 0 {
@@ -324,19 +334,23 @@ func kfPlace(c tlClip, L kfLayer, w, h int, fps float64) []string {
 	kx := fmt.Sprintf("%s*%s", bw, kfNum(float64(w)/float64(L.lw)))         // точек кадра на точку слоя
 	ky := fmt.Sprintf("%s*%s", bw, kfNum(c.H/c.W*float64(h)/float64(L.lh))) // по вертикали
 	a := fmt.Sprintf("(%s)*%s", rot, kfNum(math.Pi/180))
+	off := ""
+	if room > 0 {
+		off = "+" + strconv.Itoa(room)
+	}
 	var opts []string
 	for i, sy := range []int{0, L.ph} {
 		for j, sx := range []int{0, L.pw} {
 			ax, ay := kfNum(float64(sx-L.m)-float64(L.lw)/2), kfNum(float64(sy-L.m)-float64(L.lh)/2)
-			x := fmt.Sprintf("%s*%d+%s*%s*cos(%s)-%s*%s*sin(%s)", cx, w, kx, ax, a, ky, ay, a)
-			y := fmt.Sprintf("%s*%d+%s*%s*sin(%s)+%s*%s*cos(%s)", cy, h, kx, ax, a, ky, ay, a)
+			x := fmt.Sprintf("%s*%d%s+%s*%s*cos(%s)-%s*%s*sin(%s)", cx, w, off, kx, ax, a, ky, ay, a)
+			y := fmt.Sprintf("%s*%d%s+%s*%s*sin(%s)+%s*%s*cos(%s)", cy, h, off, kx, ax, a, ky, ay, a)
 			n := i*2 + j
 			opts = append(opts, fmt.Sprintf("x%d=%s:y%d=%s", n, x, n, y))
 		}
 	}
 	// запятые внутри выражений экранированы для графа ffmpeg
 	expr := strings.ReplaceAll(strings.Join(opts, ":"), ",", `\,`)
-	return []string{"perspective=" + expr + ":sense=destination:eval=frame", fmt.Sprintf("crop=%d:%d:0:0", w, h)}
+	return []string{"perspective=" + expr + ":sense=destination:eval=frame", fmt.Sprintf("crop=%d:%d:0:0", w+2*room, h+2*room)}
 }
 
 // tlVolKeys: громкость по ключам. Выражение volume считается на каждый кусок звука (eval=frame): куски по 1024 отсчёта,

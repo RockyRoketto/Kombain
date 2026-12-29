@@ -150,7 +150,23 @@ async function mtTextSeqMake(x, c, stale) {
   if (r.error) { say('err', t('mt.secText'), r.error); return null; }
   return {path: r.path, n, fps, urls};
 }
-async function mtTextRedraw(c) {
+// Картинки надписей и фигур рисуются не сразу, кадры анимации — секунды. Кому нужен готовый монтаж (в конвертер, снимок), ждёт mtDrawWait:
+// иначе в ролик ушла бы прежняя надпись
+const mtDrawing = new Set();
+function mtDrawn(p) {
+  const q = p.catch(() => {}).then(() => { mtDrawing.delete(q); });
+  mtDrawing.add(q);
+  return p;
+}
+const mtDrawBusy = () => mtDrawing.size > 0 || !!mtTextBoxTimer || !!mtShapeBoxTimer;
+async function mtDrawWait() {
+  while (mtDrawBusy()) {
+    if (mtDrawing.size) await Promise.all([...mtDrawing]);
+    else await new Promise(r => setTimeout(r, 30));   // рамку только что тянули, отрисовка вот-вот начнётся
+  }
+}
+const mtTextRedraw = c => mtDrawn(mtTextPaint(c));
+async function mtTextPaint(c) {
   const turn = (mtTextTurn.get(c.id) || 0) + 1, text = c.text;
   mtTextTurn.set(c.id, turn);
   const stale = () => { const now = tkAnyClip(c.id); return !now || now.text !== text || mtTextTurn.get(c.id) !== turn; };

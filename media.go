@@ -33,18 +33,38 @@ type MediaInfo struct {
 	Cover  bool    `json:"cover"` // «видео» — это обложка (mp3 и т.п.)
 	Size   int64   `json:"size"`
 	Error  string  `json:"error,omitempty"`
+
+	Tint bool    `json:"tint"`           // метку цвета браузер прочтёт иначе, чем ffmpeg (tagMisread)
+	Last float64 `json:"last,omitempty"` // на какой секунде последний кадр картинки, если его спросили (hold.go)
+
+	late, lateA, start float64 // начало картинки и звука от начала файла и само его начало (hold.go)
+	discont            bool    // MPEG-TS, MPEG-PS
 }
 
 var (
 	vStreamRe = regexp.MustCompile(`Video: (\w+)`)
 	sizeRe    = regexp.MustCompile(`, (\d{2,5})x(\d{2,5})[ ,\[]`)
 	fpsRe     = regexp.MustCompile(`([\d.]+) fps`)
+	lateRe    = regexp.MustCompile(`, start (\d+(?:\.\d+)?)`)
+	discontRe = regexp.MustCompile(`Input #0, mpeg(?:ts)?,`)
 	aStreamRe = regexp.MustCompile(`Audio: (\w+)[^,]*(?:, (\d+) Hz)?(?:, ([^,]+))?`)
 )
 
 func parseMediaInfo(out string) MediaInfo {
 	var mi MediaInfo
 	mi.Rotated = rotatedRe.MatchString(out)
+	mi.discont = discontRe.MatchString(out)
+	if m := startRe.FindStringSubmatch(out); m != nil {
+		mi.start, _ = strconv.ParseFloat(m[1], 64)
+	}
+	lateOf := func(line string) float64 { // начало потока ffmpeg пишет, только когда оно не ноль
+		m := lateRe.FindStringSubmatch(line)
+		if m == nil {
+			return 0
+		}
+		at, _ := strconv.ParseFloat(m[1], 64)
+		return max(at-mi.start, 0)
+	}
 	if m := durRe.FindStringSubmatch(out); m != nil {
 		h, _ := strconv.ParseFloat(m[1], 64)
 		mn, _ := strconv.ParseFloat(m[2], 64)
@@ -67,12 +87,15 @@ func parseMediaInfo(out string) MediaInfo {
 				mi.FPS, _ = strconv.ParseFloat(m[1], 64)
 			}
 			mi.Cover = strings.Contains(line, "attached pic")
+			mi.Tint = !mi.Cover && tagMisread(line, mi.H)
+			mi.late = lateOf(line)
 		}
 		if mi.ACodec == "" && strings.Contains(line, "Audio:") {
 			if m := aStreamRe.FindStringSubmatch(line); m != nil {
 				mi.ACodec = m[1]
 				mi.AHz, _ = strconv.Atoi(m[2])
 				mi.ACh = strings.TrimSpace(m[3])
+				mi.lateA = lateOf(line)
 			}
 		}
 	}
