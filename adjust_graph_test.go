@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -39,11 +40,11 @@ func TestOldGraphs(t *testing.T) {
 		"10 бит/wav":         "4d646c8f901a",
 		"10 бит/gif":         "64861b1ccf74",
 		"10 бит/кадр":        "07cfd126ed49",
-		"корректировка/mp4":  "f37208a4bf98",
-		"корректировка/webm": "169fec206678",
+		"корректировка/mp4":  "7f478464806c",
+		"корректировка/webm": "edf705566579",
 		"корректировка/wav":  "5b978f8b888e",
-		"корректировка/gif":  "edd16362993a",
-		"корректировка/кадр": "bb05168bb02b",
+		"корректировка/gif":  "550a190a38ea",
+		"корректировка/кадр": "1d720af166bc",
 		"10 бит/mp4":         "c7205b6d5e2b",
 		"10 бит/webm":        "6ce94740acd4",
 		"ключи/mp4":          "55eb961c90c2",
@@ -102,6 +103,8 @@ func TestOldGraphs(t *testing.T) {
 			if si.still > 0 {
 				text += fmt.Sprint(si.still)
 			}
+			// путь к маске корректировки у каждой системы свой (папка кэша и разделитель), в сумму он не входит
+			text = strings.ReplaceAll(text, subsDir()+string(filepath.Separator), "SUBS/")
 			sum := sha256.Sum256([]byte(strings.ReplaceAll(text, tmp, "TMP")))
 			key := name + "/" + ext
 			if got := hex.EncodeToString(sum[:6]); got != want[key] {
