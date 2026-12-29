@@ -3,6 +3,20 @@
 English version of CHANGELOG.md, with the same "## X.Y" sections. release.cmd adds new versions at the top.
 A section goes into the GitHub release text and into the program's update windows when English is selected.
 
+## 9.4
+
+- Editor: compositions. Several clips fold into one (Ctrl+G) with their own tracks inside.
+- Editor: an adjustment layer changes color, LUT, blur and pixelation of everything below it, over the whole frame or a chosen area.
+- Edit by text: cross out words in the transcript and they are cut from the audio, video and subtitles.
+- Editor: "Cut pauses", "Duck under voice", "Split into voice and music", "Remove noise" and "Even out loudness".
+- Editor: LUT from a .cube file, freeze frame, J K L keys, track lock and name, 9:16 with a blurred background, "Live photo" for a batch of pictures.
+- Editor: a new look for the inspector and tracks, custom clip colors and effect badges.
+- Subtitles: "Letter fade" and "From blur" effects, color emoji above the lines.
+- H.264 and H.265 video can be encoded by the graphics card.
+- Safe zones: Facebook and new TV zones.
+- Many fixes: the editor preview matches the rendered video more closely, and banner sets always build complete.
+- Projects with compositions or an adjustment layer need the new version, so colleagues should update too.
+
 ## 9.3
 
 - Board: presentation mode. Sections become full-screen slides, reorder them in a list, F5 starts the show.
